@@ -36,7 +36,7 @@ Decisions affecting the Template Library, Catalog, or shared packages consumed b
 - [0075 - Provenance of a generated Task lives in its parent-link comment, as a hint and never as proof](./0075-provenance-in-parent-link-comment.md): Template ref, Revision and Generation Run id in the link comment Atomize already writes; checked against fields nobody can forge before any change; rejects tags, a custom field and a local-only log.
 - [0076 - Undo removes only the undoer's own untouched Tasks, with no override](./0076-undo-is-creator-only-and-untouched-only.md): whole Generation Runs from the last 30 days, sent to the recycle bin, with the execute confirmation; Azure DevOps permissions stay the boundary; a Security-API-gated override is the upgrade path.
 - [0077 - A Template Set is a third Catalog item kind that routes each Story to its first matching Template](./0077-template-set-is-a-catalog-item-kind.md): an ordered list of Template refs, first match wins, overlaps reported not rejected; rejects a workspace-file list and most-specific matching.
-- [0078 - New Template fields arrive in a minor Format Version, and writers use the lowest one a file needs](./0078-new-fields-arrive-in-a-minor-format-version.md): `taskDefaults` is format 1.1 and needs it declared, so older releases say "too old" instead of "unknown key"; files without new fields stay 1.0.
+- [0078 - New optional Template fields stay in the current format, and an unknown field gets an upgrade hint](./0078-new-fields-stay-in-current-format-with-upgrade-hint.md): `taskDefaults` joins format 1.0; unknown fields say "check the spelling, or upgrade"; rejects a minor Format Version per field.
 
 ## CLI
 
