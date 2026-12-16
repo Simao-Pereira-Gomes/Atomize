@@ -64,7 +64,7 @@ _Avoid_: template catalog when referring to the whole library; Catalog is only t
 The named inventory of Templates, Mixins and Template Sets available from built-in, linked, user, and project scopes.
 
 **Linked Catalog**:
-A read-only Catalog that lives outside the user's machine and workspace, such as in a git repo, and is registered so its items join the Catalog. Linked items outrank built-in items and are outranked by user and project items. Its items carry plain names like any other Catalog item, so a name shared with another source is a Catalog Override. Registering one is *linking* it, by a user for themselves or by a project for its team.
+A read-only Catalog that lives outside the user's machine and workspace, such as in a git repo, and is registered so its items join the Catalog. Linked items outrank built-in items and are outranked by user and project items. Its items carry plain names like any other Catalog item, so a name shared with another source is a Catalog Override. Registering one is *linking* it, by a user for themselves or by a project for its team. Atomize reaches a Linked Catalog through the user's own git access and holds no credentials for it.
 _Avoid_: "remote catalog" (remote means an HTTPS install source), "git catalog", "registry".
 
 **Workspace Root**:
