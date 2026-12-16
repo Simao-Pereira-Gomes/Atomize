@@ -57,11 +57,15 @@ _Avoid_: "template group" or "bundle".
 A reusable partial Template that contributes Tasks during composition.
 
 **Template Library**:
-The module that owns Template discovery, composition, validation entry points, and persistence across built-in, user, project, file, and remote sources.
+The module that owns Template discovery, composition, validation entry points, and persistence across built-in, linked, user, project, file, and remote sources.
 _Avoid_: template catalog when referring to the whole library; Catalog is only the named-template inventory.
 
 **Catalog**:
-The named inventory of Templates, Mixins and Template Sets available from built-in, user, and project scopes.
+The named inventory of Templates, Mixins and Template Sets available from built-in, linked, user, and project scopes.
+
+**Linked Catalog**:
+A read-only Catalog that lives outside the user's machine and workspace, such as in a git repo, and is registered so its items join the Catalog. Linked items outrank built-in items and are outranked by user and project items. Registering one is *linking* it.
+_Avoid_: "remote catalog" (remote means an HTTPS install source), "git catalog", "registry".
 
 **Workspace Root**:
 The directory Atomize treats as the boundary for project-scoped state. A Workspace Root may be marked explicitly by an `.atomize` directory or inferred from the surrounding repository when no explicit Atomize marker exists.
