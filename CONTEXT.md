@@ -45,6 +45,14 @@ The author's own version of a Template or Mixin, declared by `version`. Free tex
 Optional free-form context attached to a Template for its authors and maintainers. Template Notes are distinct from estimation guidelines and from a Task's description.
 _Avoid_: using "notes" to refer to Task details.
 
+**Task Defaults**:
+Values a Template or Mixin declares once and applies to each of its Tasks: tags and custom fields are added to each Task's own, while assignment, priority and activity fill in only where a Task leaves them unset. When several apply, the closest wins: the Task's own value, then its Mixin's, then its Template's, then the `extends` parent's.
+_Avoid_: "template tags" for Task Defaults tags; a Template's top-level tags are Catalog discovery tags and never reach a Task.
+
+**Template Set**:
+An ordered list of Templates used together in one Generation Run: each Story is assigned to the first Template in the list whose filter it matches, and Stories matching more than one are reported as overlaps. A Template Set is itself a Catalog item.
+_Avoid_: "template group" or "bundle".
+
 **Mixin**:
 A reusable partial Template that contributes Tasks during composition.
 
@@ -53,7 +61,7 @@ The module that owns Template discovery, composition, validation entry points, a
 _Avoid_: template catalog when referring to the whole library; Catalog is only the named-template inventory.
 
 **Catalog**:
-The named inventory of Templates and Mixins available from built-in, user, and project scopes.
+The named inventory of Templates, Mixins and Template Sets available from built-in, user, and project scopes.
 
 **Workspace Root**:
 The directory Atomize treats as the boundary for project-scoped state. A Workspace Root may be marked explicitly by an `.atomize` directory or inferred from the surrounding repository when no explicit Atomize marker exists.
@@ -93,6 +101,10 @@ Offline Task generation evaluated against a Mock Story. Produces a resolved Task
 Task generation dry-run evaluated against a real Story fetched from a Platform Adapter. Produces a resolved Task list without creating Work Items on any platform.
 _Avoid_: "live run": Live Preview never creates Tasks.
 
+**Generation Run**:
+One confirmed execution of a Template or Template Set against a set of Stories, from confirmation until it completes, stops or fails.
+_Avoid_: calling a dry run, Live Preview or Mock Preview a Generation Run; none of them creates Tasks.
+
 **Partly Created Story**:
 A Story that a Generation Run stopped part-way through (cancelled, or given up after its stall deadline): some of its planned Tasks exist and the rest were never created. `excludeIfHasTasks` still skips it, since it has child Tasks, so finishing it takes a Resume.
 _Avoid_: "failed Story": nothing failed, the run stopped; a Story whose children were made by hand or by an older Template is not a Partly Created Story just because its children differ from the plan.
@@ -100,6 +112,14 @@ _Avoid_: "failed Story": nothing failed, the run stopped; a Story whose children
 **Resume**:
 Finishing named Partly Created Stories: Atomize plans each Story's Tasks again from the Story as it is now and creates only the planned Tasks whose title isn't already among the Story's child Tasks of the Template's Task type. It never updates or deletes a child, and it only applies to Stories the user names, never to a whole filter.
 _Avoid_: "retry", which reruns a failed Story from scratch; "rebalance": a Resume keeps the estimates the plan gives the new Tasks.
+
+**Plan Drift**:
+The difference between a Story's existing Atomize-created Tasks and the plan Atomize would make for it today: a changed Story Estimate, a newer Template Revision, or missing or extra Tasks. Plan Drift is only reported, never corrected automatically.
+_Avoid_: "drift" alone, or "out of sync".
+
+**Undo**:
+Removing a Generation Run's Tasks that the person undoing it created and that nobody has changed since. Tasks that were changed are kept and reported; no other Task is ever touched. Removed Tasks go to the platform's recycle bin.
+_Avoid_: "rollback" or "revert", which suggest restoring changed fields; Undo only removes untouched Tasks.
 
 **Connection Profile**:
 A named Azure DevOps connection record, with its non-secret fields and default stored in the shared Atomize connections file. The CLI and Atomize Studio both read and write that file and resolve the profile's token through compatible OS credential-manager entries, using their own native credential APIs rather than a shared keychain implementation. Studio supports only OS-keyring-backed tokens: a CLI profile using the optional insecure keyfile fallback must be rotated in Studio before Studio can use it, which converts its token marker to the shared keyring strategy. The first Azure DevOps profile becomes the default, and later default changes are explicit.
