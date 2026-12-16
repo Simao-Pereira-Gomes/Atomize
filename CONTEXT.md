@@ -57,11 +57,23 @@ _Avoid_: "template group" or "bundle".
 A reusable partial Template that contributes Tasks during composition.
 
 **Template Library**:
-The module that owns Template discovery, composition, validation entry points, and persistence across built-in, user, project, file, and remote sources.
+The module that owns Template discovery, composition, validation entry points, and persistence across built-in, linked, user, project, file, and remote sources.
 _Avoid_: template catalog when referring to the whole library; Catalog is only the named-template inventory.
 
 **Catalog**:
-The named inventory of Templates, Mixins and Template Sets available from built-in, user, and project scopes.
+The named inventory of Templates, Mixins and Template Sets available from built-in, linked, user, and project scopes.
+
+**Linked Catalog**:
+A read-only Catalog that lives outside the user's machine and workspace, such as in a git repo, and is registered so its items join the Catalog. Linked items outrank built-in items and are outranked by user and project items. Its items carry plain names like any other Catalog item, so a name shared with another source is a Catalog Override. Registering one is *linking* it, by a user for themselves or by a project for its team. Atomize reaches a Linked Catalog through the user's own git access and holds no credentials for it.
+_Avoid_: "remote catalog" (remote means an HTTPS install source), "git catalog", "registry".
+
+**Catalog Root**:
+The folder whose kind folders hold a Catalog's Templates, Mixins and Template Sets. For a Linked Catalog it is the repo root or a subfolder of the repo.
+_Avoid_: "source root".
+
+**Catalog Manifest**:
+An optional file at a Linked Catalog's Catalog Root that renames its kind folders. A Linked Catalog never needs one.
+_Avoid_: "registry manifest".
 
 **Workspace Root**:
 The directory Atomize treats as the boundary for project-scoped state. A Workspace Root may be marked explicitly by an `.atomize` directory or inferred from the surrounding repository when no explicit Atomize marker exists.
