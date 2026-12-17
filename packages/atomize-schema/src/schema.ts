@@ -27,6 +27,20 @@ const DateOrMacroSchema = z
     "Use an ISO 8601 date (YYYY-MM-DD, optionally with a time) or @Today, @StartOfDay, @StartOfMonth, @StartOfWeek or @StartOfYear with an optional integer offset such as @Today-7.",
   ] });
 
+/**
+ * Unknown fields are rejected everywhere, and reported with a hint that covers both a typo and a
+ * field added in a newer release (ADR-0078).
+ */
+function unknownFieldError(issue: { code: string; keys?: string[] }): string | undefined {
+  if (issue.code !== "unrecognized_keys") return undefined;
+  const names = (issue.keys ?? []).map((key) => `"${key}"`).join(", ");
+  return `unknown field ${names}: check the spelling, or upgrade Atomize if this field was added in a newer release`;
+}
+
+function fieldObject<T extends z.ZodRawShape>(shape: T) {
+  return z.object(shape, { error: unknownFieldError }).strict();
+}
+
 /** Matches ADO reference names like "Custom.ClientTier" or "System.Tags". */
 const REFERENCE_NAME_RE = /^[A-Za-z][A-Za-z0-9_.]*\.[A-Za-z][A-Za-z0-9_]*$/;
 
@@ -73,7 +87,7 @@ const MULTI_VALUE_FIELD_OPERATORS = new Set<ConditionOperator>(["contains", "not
 
 export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
   z.union([
-    z.object({
+    fieldObject({
       field: z
         .string()
         .min(1)
@@ -93,7 +107,7 @@ export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
         });
       }
     }),
-    z.object({
+    fieldObject({
       customField: z
         .string()
         .regex(
@@ -106,13 +120,13 @@ export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
       operator: ConditionOperatorSchema,
       value: ConditionValueSchema,
     }).strict(),
-    z.object({
+    fieldObject({
       all: z
         .array(ConditionSchema)
         .min(1, "all requires at least one clause")
         .describe("Sub-conditions that must all match (logical AND)."),
     }).strict(),
-    z.object({
+    fieldObject({
       any: z
         .array(ConditionSchema)
         .min(1, "any requires at least one clause")
@@ -149,7 +163,7 @@ export const SavedQuerySchema = z
     "State filters, tags, area or iteration paths, assignedTo, date filters or priority alongside savedQuery produce a validation warning and are ignored; the query controls the returned Stories. workItemTypes is allowed because it declares the query's Work Item types rather than filtering them.",
   ] });
 
-export const FilterCriteriaSchema = z.object({
+export const FilterCriteriaSchema = fieldObject({
   team: z
     .string()
     .describe(
@@ -243,7 +257,7 @@ export const FilterCriteriaSchema = z.object({
   }),
 }).strict();
 
-export const EstimationPercentConditionSchema = z.object({
+export const EstimationPercentConditionSchema = fieldObject({
   condition: ConditionSchema.describe(
     "Condition evaluated against the parent story. Applied when this condition matches.",
   ).meta({ "x-atomize-guide": "conditional-estimation" }),
@@ -254,9 +268,94 @@ export const EstimationPercentConditionSchema = z.object({
     .describe("Estimation percentage used when this condition matches (0–100).").meta({ "x-atomize-guide": "conditional-estimation" }),
 }).strict();
 
+const CustomFieldValueSchema = z.union([z.string(), z.number(), z.boolean()]);
+
+/** Shared by a Task's `customFields` and Task Defaults' `customFields`: every key must be a reference name. */
+function checkCustomFieldReferenceNames(
+  fields: Record<string, string | number | boolean> | undefined,
+  ctx: z.RefinementCtx,
+): undefined {
+  if (!fields) return undefined;
+  for (const key of Object.keys(fields)) {
+    if (!REFERENCE_NAME_RE.test(key)) {
+      ctx.addIssue({
+        code: "custom",
+        message: `Invalid field reference name "${key}". Expected format: "Namespace.FieldName" (e.g. "Custom.ClientTier").`,
+        params: { code: "INVALID_CUSTOM_FIELD_REFERENCE" },
+      });
+    }
+  }
+  return undefined;
+}
+
 export const DEFAULT_MAX_REPEAT = 20;
 
-export const TaskDefinitionSchema = z.object({
+/**
+ * Attributes declared once on a Template or Mixin and applied to each of its Tasks. Each field
+ * reuses the matching Task field's shape and rules.
+ */
+export const TaskDefaultsSchema = fieldObject({
+  tags: z
+    .array(z.string())
+    .describe("Tags added to every Task, after the Task's own tags. Duplicates are removed.")
+    .meta({ "x-atomize-rules": [
+      "Combined: a Task's own tags come first, then the Task Defaults' tags, with duplicates removed.",
+      "These are Task tags. The Template's top-level tags are Catalog discovery tags and never reach a Task.",
+    ] })
+    .optional().meta({ "x-atomize-guide": "task-defaults" }),
+  assignTo: z
+    .string()
+    .describe("Assignment for every Task that leaves assignTo unset. A Task opts out with '@Unassigned'.")
+    .meta({ "x-atomize-rules": [
+      "Fill-in: used only where a Task leaves assignTo unset. Special values such as @ParentAssignee, @Me and @Unassigned resolve per Story, as on a Task.",
+    ] })
+    .optional().meta({
+      "x-atomize-guide": "task-defaults",
+      examples: ["@ParentAssignee", "@Me", "lead@company.com"],
+    }),
+  priority: z
+    .number()
+    .describe("Priority for every Task that leaves priority unset.")
+    .meta({ "x-atomize-rules": ["Fill-in: used only where a Task leaves priority unset."] })
+    .optional().meta({ "x-atomize-guide": "task-defaults" }),
+  activity: z
+    .string()
+    .describe("Activity for every Task that leaves activity unset (e.g. 'Development', 'Testing').")
+    .meta({ "x-atomize-rules": ["Fill-in: used only where a Task leaves activity unset."] })
+    .optional().meta({ "x-atomize-guide": "task-defaults" }),
+  customFields: z
+    .record(z.string(), CustomFieldValueSchema)
+    .describe(
+      "Azure DevOps custom fields set on every Task. Keys must be in 'Namespace.FieldName' format (e.g. 'Custom.ClientTier').",
+    )
+    .optional()
+    .superRefine(checkCustomFieldReferenceNames)
+    .meta({ "x-atomize-rules": [
+      "Combined by reference name: a Task's own value for a field wins over the default; the Task still receives the other default fields.",
+      "Every key must be a platform field reference in Namespace.FieldName format, such as Custom.ClientTier.",
+      "Values support the same Story interpolation as a Task's customFields.",
+      "Online Validation verifies these references against the project, as it does a Task's.",
+    ] }).meta({
+      "x-atomize-guide": "task-defaults",
+      examples: [{ "Custom.ClientTier": "Enterprise", "Custom.ReleaseVersion": "{{ story.customFields['Custom.ReleaseVersion'] }}" }],
+    }),
+}).strict();
+
+export type TaskDefaults = z.infer<typeof TaskDefaultsSchema>;
+
+const TaskDefaultsFieldSchema = TaskDefaultsSchema
+  .describe(
+    "Task Defaults: attributes declared once and applied to each Task this Template produces, including inherited and Mixin Tasks. Added to format 1.0; releases before it report it as an unrecognized key.",
+  )
+  .meta({ "x-atomize-rules": [
+    "Closest value wins: the Task's own value, then its Mixin's Task Defaults, then this Template's, then the extends parent's.",
+    "tags and customFields are combined; assignTo, priority and activity fill in only where a Task leaves them unset.",
+    "A Mixin's own Task Defaults apply only to the Mixin's Tasks.",
+  ] })
+  .optional()
+  .meta({ "x-atomize-guide": "task-defaults" });
+
+export const TaskDefinitionSchema = fieldObject({
   id: z
     .string()
     .describe(
@@ -389,24 +488,12 @@ export const TaskDefinitionSchema = z.object({
     ] })
     .optional().meta({ "x-atomize-guide": "tasks" }),
   customFields: z
-    .record(z.string(), z.union([z.string(), z.number(), z.boolean()]))
+    .record(z.string(), CustomFieldValueSchema)
     .describe(
       "Azure DevOps custom fields to set on the task. Keys must be in 'Namespace.FieldName' format (e.g. 'Custom.ClientTier').",
     )
     .optional()
-    .superRefine((fields, ctx) => {
-      if (!fields) return undefined;
-      for (const key of Object.keys(fields)) {
-        if (!REFERENCE_NAME_RE.test(key)) {
-          ctx.addIssue({
-            code: "custom",
-            message: `Invalid field reference name "${key}". Expected format: "Namespace.FieldName" (e.g. "Custom.ClientTier").`,
-            params: { code: "INVALID_CUSTOM_FIELD_REFERENCE" },
-          });
-        }
-      }
-      return undefined;
-    })
+    .superRefine(checkCustomFieldReferenceNames)
     .meta({ "x-atomize-rules": [
       "Every key must be a platform field reference in Namespace.FieldName format, such as Custom.ClientTier.",
       "Azure DevOps single-line and multi-line text fields accept strings; only multi-line fields accept newlines. Boolean fields require booleans; decimal fields require numbers; integer fields require whole numbers.",
@@ -514,7 +601,7 @@ export function isConvertibleStoryEstimate(
   return typeof value === "number" || (value.trim() !== "" && Number.isFinite(Number(value)));
 }
 
-export const EstimationConfigSchema = z.object({
+export const EstimationConfigSchema = fieldObject({
   strategy: z
     .enum(["percentage"])
     .optional()
@@ -592,7 +679,7 @@ export const ValidationModeSchema = z
   .enum(["strict", "lenient"])
   .describe("'strict' treats blocking validation warnings as errors; 'lenient' (default) allows warnings. Non-blocking advisories remain warnings in both modes.");
 
-export const ValidationConfigSchema = z.object({
+export const ValidationConfigSchema = fieldObject({
   mode: ValidationModeSchema.describe(
     "'strict' treats blocking validation warnings as errors; 'lenient' (default) allows warnings. Non-blocking advisories remain warnings in both modes.",
   ).optional().meta({ "x-atomize-guide": "validation" }),
@@ -665,7 +752,7 @@ export const ValidationConfigSchema = z.object({
     .optional().meta({ "x-atomize-guide": "validation" }),
   requiredTasks: z
     .array(
-      z.object({
+      fieldObject({
         title: z
           .string()
           .describe(
@@ -688,7 +775,7 @@ export const ValidationConfigSchema = z.object({
     .optional().meta({ "x-atomize-guide": "validation" }),
 }).strict();
 
-export const MetadataSchema = z.object({
+export const MetadataSchema = fieldObject({
   category: z
     .string()
     .describe(
@@ -728,7 +815,7 @@ export const MetadataSchema = z.object({
     .optional().meta({ "x-atomize-guide": "metadata" }),
   changelog: z
     .array(
-      z.object({
+      fieldObject({
         version: z
           .string()
           .describe("Template version this changelog entry describes."),
@@ -771,7 +858,7 @@ const RevisionSchema = z
   .min(1)
   .describe("The author's own revision of this file, e.g. '1.2' or '2026-10'. Free text: Atomize shows it but never interprets it. A child Template does not inherit its parent's Revision.");
 
-const TaskTemplateBaseSchema = z.object({
+const TaskTemplateBaseSchema = fieldObject({
     formatVersion: FormatVersionSchema.optional(),
     version: RevisionSchema.optional(),
     name: z
@@ -813,6 +900,7 @@ const TaskTemplateBaseSchema = z.object({
       .min(1, "At least one task is required")
       .describe("Task definitions that will be generated from this template.").meta({ "x-atomize-guide": "tasks" }),
 
+    taskDefaults: TaskDefaultsFieldSchema,
     taskType: z
       .string()
       .min(1)
@@ -1153,8 +1241,7 @@ function reportCircularDependencies(
  * Schema for mixin files — partial templates that contribute only tasks.
  * Mixins don't require a filter since they're composed into a full template.
  */
-export const MixinTemplateSchema = z
-  .object({
+export const MixinTemplateSchema = fieldObject({
     formatVersion: FormatVersionSchema.optional(),
     version: RevisionSchema.optional(),
     name: z
@@ -1169,6 +1256,7 @@ export const MixinTemplateSchema = z
       .array(TaskDefinitionSchema)
       .min(1, "At least one task is required")
       .describe("Task definitions contributed by this mixin.").meta({ "x-atomize-guide": "mixins-mixins" }),
+    taskDefaults: TaskDefaultsFieldSchema,
     origin: z
       .string()
       .describe(

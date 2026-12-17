@@ -216,6 +216,7 @@ describe("Schema Tree Builder", () => {
 			"name",
 			"description",
 			"tasks",
+			"taskDefaults",
 			"origin",
 		]);
 		const tasks = trees.template.find((node) => node.name === "tasks");

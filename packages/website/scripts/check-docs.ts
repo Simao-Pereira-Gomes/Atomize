@@ -228,7 +228,7 @@ async function checkDocs() {
   for (const [route, title, anchors] of [
     ["reference/templates", "Template structure", ["overview", "file-identity", "file-naming"]],
     ["reference/templates/filter", "Choose Stories with filters", ["special-values", "date-filters", "savedquery"]],
-    ["reference/templates/tasks", "Define Tasks", ["variable-interpolation", "assignment-patterns", "task-custom-fields", "task-dependencies", "repeated-tasks"]],
+    ["reference/templates/tasks", "Define Tasks", ["variable-interpolation", "assignment-patterns", "task-custom-fields", "task-defaults", "task-dependencies", "repeated-tasks"]],
     ["reference/templates/conditions", "Add conditions", ["conditional-tasks", "conditional-estimation"]],
     ["reference/templates/estimation", "Estimate Tasks", ["estimation-terms", "from-story-estimate-to-task-estimate", "unresolvable-story-estimates", "estimation-field-mapping", "check-estimation-against-your-project", "task-creation"]],
     ["reference/templates/validation", "Validation, metadata, and retired fields", ["metadata", "deprecated-fields"]],

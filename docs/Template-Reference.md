@@ -19,6 +19,7 @@ documents `main`; the Schema Reference inside Studio and VS Code matches the ins
   - [Variable Interpolation](#variable-interpolation)
   - [Assignment Patterns](#assignment-patterns)
   - [Task Custom Fields](#task-custom-fields)
+  - [Task Defaults](#task-defaults)
   - [Conditional Tasks](#conditional-tasks)
   - [Conditional Estimation](#conditional-estimation)
   - [Reuse Conditions With YAML Anchors](#reuse-conditions-with-yaml-anchors)
@@ -440,6 +441,57 @@ covers reference-name syntax, supported value types and platform validation rule
 
 Use `atomize fields list` to browse available field names and types for a project before authoring templates.
 
+### Task Defaults
+
+When most Tasks repeat the same attribute, declare it once in `taskDefaults` on a Template or Mixin instead of on every Task. Each Task this Template produces receives it, including Tasks inherited through `extends` and Tasks contributed by a Mixin. Use `taskDefaults.tags` for tags on Tasks. The top-level `tags` field is for Catalog discovery and never reaches a Task.
+
+- `tags` are combined: the Task's own tags first, then the defaults', with duplicates removed.
+- `customFields` are combined by reference name. The Task's own value wins for a key both set, and the Task still receives the other defaults. Values support Story interpolation.
+- `assignTo`, `priority` and `activity` fill in only where the Task leaves them unset. A Task opts out of the default assignment with `assignTo: "@Unassigned"`.
+
+The closest value wins: the Task's own value, then its Mixin's Task Defaults, then the Template's, then the `extends` parent's. A Mixin's Task Defaults apply only to the Mixin's Tasks. A child Task that replaces a Mixin Task by `id` is the Template's Task and does not receive the Mixin's defaults.
+
+```yaml
+# base.yaml: team conventions, set once
+name: "Team Base"
+taskDefaults:
+  tags: ["team-payments"]
+  activity: "Development"
+tasks:
+  - id: "design"
+    title: "Design"
+    estimationPercent: 30
+---
+# security.mixin.yaml
+name: "Security"
+taskDefaults:
+  tags: ["security"]
+tasks:
+  - id: "scan"
+    title: "Security scan"
+    estimationPercent: 10
+---
+# checkout.yaml
+name: "Checkout"
+extends: "./base.yaml"
+mixins: ["./security.mixin.yaml"]
+filter:
+  workItemTypes: ["User Story"]
+taskDefaults:
+  assignTo: "@ParentAssignee"
+  customFields:
+    Custom.Release: "{{ story.customFields['Custom.Release'] }}"
+tasks:
+  - id: "review"
+    title: "Review"
+    estimationPercent: 60
+    assignTo: "lead@company.com"   # keeps its own assignment
+```
+
+Here "Design" is tagged `team-payments`, has activity `Development`, goes to the Story's assignee and carries the Story's release. "Security scan" is tagged `security` and `team-payments`. "Review" goes to the lead and keeps the other defaults. Mock Preview, Live Preview, Generate and `atomize template resolve` all show these effective values, and `template resolve` omits the `taskDefaults` block.
+
+`taskDefaults` is part of format 1.0 and was added without a format bump. A release older than the one that added it rejects the file with `Unrecognized key: "taskDefaults"`; upgrade Atomize to read it. From the release that added it onwards, any unknown field is reported as `unknown field "x": check the spelling, or upgrade Atomize if this field was added in a newer release`.
+
 <!-- /atomize:section -->
 
 <!-- atomize:section template-conditional-tasks -->
@@ -557,11 +609,11 @@ tasks:
         percent: 70
 ```
 
-An anchor can name any value, not only a condition, such as a list of tags or a custom field value. Keep these limits in mind:
+An anchor can name any value, not only a condition. To repeat a tag, assignment, priority, activity or custom field across Tasks, use [Task Defaults](#task-defaults) instead: they also reach inherited and Mixin Tasks, and Studio keeps them declared once. Keep these limits in mind:
 
-- **Define the anchor where it's first used.** It must sit inside a field the template already has. The template schema rejects keys it doesn't know, so a top-level holding area such as `x-conditions:` fails validation with `Unrecognized key: "x-conditions"`.
+- **Define the anchor where it's first used.** It must sit inside a field the template already has. The template schema rejects keys it doesn't know, so a top-level holding area such as `x-conditions:` fails validation with `unknown field "x-conditions"`.
 - **Anchors work inside one file only.** A template can't use an anchor defined in its `extends` parent or in a Mixin, and a Mixin can't use one from the template that includes it. To share tasks between files, use [composition](#composition) instead.
-- **Merge keys (`<<: *base`) aren't supported.** They come from YAML 1.1, and Atomize reads YAML 1.2. A task that uses `<<` to copy defaults from another task fails validation with `Unrecognized key: "<<"`. Repeat the fields, or use [`repeat`](#repeated-tasks) when the tasks are identical.
+- **Merge keys (`<<: *base`) aren't supported.** They come from YAML 1.1, and Atomize reads YAML 1.2. A task that uses `<<` to copy defaults from another task fails validation with `unknown field "<<"`. Repeat the fields, or use [`repeat`](#repeated-tasks) when the tasks are identical.
 - **Errors are reported at each use.** If an anchored condition is invalid, validation reports it once for every task that uses it, under that task's path (for example `tasks.1.condition`). In VS Code the problem shows on that task's `condition:` line, even when it is an alias. Fix it once, where the anchor is defined.
 - **Tools that rewrite the file can expand anchors.** <!-- atomize:feature studio -->Saving from Atomize Studio rebuilds the YAML from the builder, so every use is written out in full and the anchors are gone. <!-- /atomize:feature -->Applying an AI improvement keeps an alias while it still matches its anchor. It writes the alias out in full only when the improvement changes that one use, or moves or removes the anchor. Resolved views such as `atomize template resolve` always show the expanded conditions. Installing a file into the Catalog copies it unchanged, anchors included.
 - **There is a limit on aliases.** To stop a small file from expanding into a huge one (a "billion laughs" file), the YAML parser rejects a file whose aliases would expand too far. In practice one anchor can be used about 99 times, and fewer when anchors are nested inside other anchors. A file over the limit fails to load with `Excessive alias count indicates a resource exhaustion attack`. Normal templates stay well below it.

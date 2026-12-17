@@ -20,6 +20,7 @@ const routes: Record<string, string> = {
 	"variable-interpolation": "/reference/templates/tasks/#variable-interpolation",
 	"assignment-patterns": "/reference/templates/tasks/#assignment-patterns",
 	"task-custom-fields": "/reference/templates/tasks/#task-custom-fields",
+	"task-defaults": "/reference/templates/tasks/#task-defaults",
 	"task-dependencies": "/reference/templates/tasks/#task-dependencies",
 	"repeated-tasks": "/reference/templates/tasks/#repeated-tasks",
 	"conditional-tasks": "/reference/templates/conditions/",

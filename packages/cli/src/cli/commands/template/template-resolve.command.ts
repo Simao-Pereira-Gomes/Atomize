@@ -1,4 +1,5 @@
 import { log } from "@clack/prompts";
+import { applyTaskDefaults } from "@sppg2001/atomize-core/templates/task-defaults";
 import { TemplateLibrary } from "@sppg2001/atomize-core/templates/template-library";
 import { getErrorMessage, TemplateCompositionError, TemplateLoadError } from "@sppg2001/atomize-core/utils/errors";
 import chalk from "chalk";
@@ -66,7 +67,8 @@ export const templateResolveCommand = new Command("resolve")
         output.print(chalk.gray("─".repeat(50)));
       }
 
-      const yaml = stringifyYaml(template, { lineWidth: 120 });
+      // Each Task shows its effective values and the block is dropped, so nothing applies twice.
+      const yaml = stringifyYaml(applyTaskDefaults(template), { lineWidth: 120 });
       process.stdout.write(yaml);
 
       if (!options.quiet) {

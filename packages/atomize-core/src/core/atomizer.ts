@@ -6,6 +6,7 @@ import type {
   TaskTemplate,
   TaskDefinition as TemplateTaskDefinition,
 } from "../templates/schema";
+import { applyTaskDefaults } from "../templates/task-defaults";
 import { runWithConcurrency } from "../utils/concurrency";
 import { GenerationTimeoutError, getErrorMessage } from "../utils/errors";
 import { type RunTimings, type StoryOutcome, timePhase } from "../utils/run-timings";
@@ -355,7 +356,7 @@ export class Atomizer {
 
     // Resolve task dependencies once (same for all stories)
     const orderedTasks = this.dependencyResolver.resolveDependencies(
-      template.tasks,
+      applyTaskDefaults(template).tasks,
     );
     logger.debug(`Resolved ${orderedTasks.length} tasks in dependency order`);
 
