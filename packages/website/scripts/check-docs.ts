@@ -201,7 +201,9 @@ async function checkDocs() {
       const page = relative(directory, path).replaceAll("\\", "/").replace(/(?:^|\/)index\.html$/, "");
       const description = document.querySelector('meta[name="description"]')?.getAttribute("content") ?? "";
       if (isHiddenPage(page)) failures.push(`${path}: unpublished Studio page was built`);
-      if (/(?<!Visual )Studio/.test(`${content?.textContent ?? ""} ${description} ${document.title}`)) failures.push(`${path}: mentions Studio while its documentation is unpublished; mark it with <!-- atomize:feature studio -->`);
+      // The generated Schema Reference names the first release of each surface that reads a field, Studio included.
+      const isSchemaReference = page === schemaRoute.replaceAll("/", " ").trim().replaceAll(" ", "/");
+      if (!isSchemaReference && /(?<!Visual )Studio/.test(`${content?.textContent ?? ""} ${description} ${document.title}`)) failures.push(`${path}: mentions Studio while its documentation is unpublished; mark it with <!-- atomize:feature studio -->`);
       if (content?.querySelector('a[href*="/studio/"], a[href*="getting-started/studio"], a[href*="Atomize-Studio.md"]')) failures.push(`${path}: links to Studio documentation while it is unpublished`);
     }
   }
