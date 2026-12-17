@@ -14,9 +14,16 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # Every Cargo bump edits the same Cargo.lock and pays the full Studio Rust + CodeQL Rust CI,
+    # and main requires PRs to be up to date, so separate PRs merge one CI round at a time.
+    # Minor and patch updates share one weekly PR; majors stay separate because they can need code changes.
     groups:
-      development-dependencies:
-        dependency-type: development
+      cargo-minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
 
   - package-ecosystem: github-actions
     directory: /
