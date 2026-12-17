@@ -64,6 +64,21 @@ export class TemplateComposition {
     }
   }
 
+  /**
+   * Loads the text of an unsaved draft; it has no folder yet, so only catalog refs can be composed.
+   * A file-path ref fails as a composition error naming that ref, so an editor can mark its line.
+   */
+  async loadDraft(content: string): Promise<ComposedTemplate> {
+    try {
+      const raw = TemplateDocument.parse(content).toValue();
+      rejectFilePathRefs(raw, "draft");
+      return await this.composeWithMeta(raw, "");
+    } catch (error) {
+      if (error instanceof TemplateCompositionError || error instanceof TemplateLoadError) throw error;
+      throw new TemplateLoadError(`Failed to load template: ${getErrorMessage(error)}`, "<draft>");
+    }
+  }
+
   /** Composes an in-memory raw Template as if it were saved at `contextPath`. */
   async compose(raw: unknown, contextPath: string): Promise<TaskTemplate> {
     return await this.resolveRaw(raw, contextPath ? resolve(contextPath) : "", []);
@@ -143,7 +158,7 @@ export class TemplateComposition {
   }
 }
 
-function rejectFilePathRefs(raw: unknown): void {
+function rejectFilePathRefs(raw: unknown, context: "remote" | "draft" = "remote"): void {
   const fields = parseCompositionFields(raw, "");
   const refs: Array<[string, string]> = [
     ...(fields?.extendsRef ? [[fields.extendsRef, 'extends: "template:base"'] as [string, string]] : []),
@@ -151,6 +166,13 @@ function rejectFilePathRefs(raw: unknown): void {
   ];
   for (const [ref, example] of refs) {
     if (isFilePath(ref)) {
+      if (context === "draft") {
+        throw new TemplateCompositionError(
+          `Cannot resolve relative path "${ref}" in an unsaved draft. ` +
+            `Save the file first, or use a catalog ref (e.g., ${example}).`,
+          ref,
+        );
+      }
       throw new TemplateCompositionError(
         `Cannot resolve relative path "${ref}" from a URL context. ` +
           `The template author must replace it with a catalog ref (e.g., ${example}).`,

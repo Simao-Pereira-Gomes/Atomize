@@ -8,7 +8,7 @@ import type { ValidationWarning } from '@sppg2001/atomize-core/templates/validat
 import { TemplateCompositionError, TemplateLoadError } from '@sppg2001/atomize-core/utils/errors';
 import * as vscode from 'vscode';
 import { parse as parseYaml } from 'yaml';
-import { resolveDocumentPath } from '../catalog/catalog-document-path.js';
+import { isUnsavedDraft, resolveDocumentPath } from '../catalog/catalog-document-path.js';
 import { createTemplateLibrary } from '../core-library.js';
 import type { CredentialResolver } from '../profiles/credential-resolver.js';
 
@@ -96,8 +96,8 @@ async function executeValidation(request: ValidationRequest, state: RunState): P
 	try {
 		// Include setup in the error boundary: a failure while opening a document
 		// must not escape activation or leave this document marked as running.
-		const result = await runValidationInProcess(resolveDocumentPath(doc.uri), request.profile, request.credentialResolver).catch(error => {
-			const failure = loadFailureResult(error, doc.getText(), resolveDocumentPath(doc.uri));
+		const result = await runValidationInProcess(isUnsavedDraft(doc) ? { draftText: doc.getText() } : resolveDocumentPath(doc.uri), request.profile, request.credentialResolver).catch(error => {
+			const failure = loadFailureResult(error, doc.getText(), isUnsavedDraft(doc) ? undefined : resolveDocumentPath(doc.uri));
 			if (failure) return failure;
 			throw error;
 		});
@@ -168,11 +168,12 @@ function ownMixinRefs(text: string, filePath: string | undefined): string[] {
 }
 
 async function runValidationInProcess(
-	filePath: string,
+	source: string | { draftText: string },
 	profile: string | undefined,
 	credentialResolver: CredentialResolver | undefined,
 ): Promise<ValidationResult> {
-	const { template, meta } = await createTemplateLibrary().loadSource(filePath);
+	const library = createTemplateLibrary();
+	const { template, meta } = typeof source === 'string' ? await library.loadSource(source) : await library.loadDraft(source.draftText);
 
 	const connectionWarnings: ValidationWarning[] = [];
 	let project: TemplateVerificationOptions['project'];

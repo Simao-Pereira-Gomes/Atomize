@@ -351,3 +351,47 @@ describe('loadFailureResult', () => {
 		expect(loadFailureResult(new Error('disk on fire'), text)).toBeUndefined();
 	});
 });
+
+describe('validating an unsaved draft', () => {
+	async function validateDraft(text: string, name: string) {
+		mock.module('vscode', () => baseVscodeMock());
+		// Other suites replace this module process-wide; pin it to a real library for this test.
+		const { TemplateLibrary } = await import('@sppg2001/atomize-core');
+		mock.module('../core-library.js', () => ({ createTemplateLibrary: () => new TemplateLibrary({ packageRoot: __dirname }) }));
+		const { runDiagnosticValidation } = await import(`../validation/diagnostics.js?t=${Date.now()}-${name}`);
+		const lines = text.split('\n');
+		const doc = {
+			uri: { toString: () => 'untitled:Untitled-1', fsPath: '/Untitled-1', scheme: 'untitled' },
+			isUntitled: true,
+			getText: () => text,
+			lineAt: (line: number) => ({ text: lines[line] ?? '' }),
+		};
+		const set = mock(() => {});
+		const onError = mock(() => {});
+		runDiagnosticValidation(doc as never, { set } as never, undefined, onError);
+		await new Promise(resolve => setTimeout(resolve, 200));
+		expect(onError).not.toHaveBeenCalled();
+		const items = ((set.mock.calls[0] as unknown[])[1]) as Array<{ code?: string; message: string; range: { start: { line: number } } }>;
+		return items;
+	}
+
+	it('validates the buffer instead of reading a file that does not exist', async () => {
+		const items = await validateDraft('name: Draft\nfilter: {}\ntasks:\n  - title: Implement\n    estimationPercent: 100', 'draft-ok');
+		expect(items.map(item => item.code)).not.toContain('TEMPLATE_LOAD_FAILED');
+		expect(items.map(item => item.message).join('\n')).not.toContain('ENOENT');
+	});
+
+	it('marks a relative extends on its own line instead of failing the whole file', async () => {
+		const items = await validateDraft('name: Draft\nextends: ./base.atomize.yaml\nfilter: {}\ntasks:\n  - title: Implement', 'draft-extends');
+		expect(items).toHaveLength(1);
+		expect(items[0]?.code).toBe('TEMPLATE_COMPOSITION_FAILED');
+		expect(items[0]?.range.start.line).toBe(1);
+		expect(items[0]?.message).toContain('unsaved');
+	});
+
+	it('marks a relative mixin on mixins', async () => {
+		const items = await validateDraft('name: Draft\nmixins:\n  - ./review.mixin.yaml\nfilter: {}\ntasks:\n  - title: Implement', 'draft-mixin');
+		expect(items[0]?.code).toBe('TEMPLATE_COMPOSITION_FAILED');
+		expect(items[0]?.range.start.line).toBe(1);
+	});
+});
