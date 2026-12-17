@@ -108,4 +108,30 @@ describe("Task Defaults through Mock Preview of a composed Template", () => {
     // Applying twice changes nothing: the block is gone.
     expect(applyTaskDefaults(resolved)).toEqual(resolved);
   });
+
+  test("the composed form keeps the merged block, writes Mixin defaults into Mixin Tasks, and applies to the same effective Tasks as Mock Preview", async () => {
+    const composed = await library.composeTemplate(child, join(dir, "child.yaml"));
+
+    // Merged block: child wins single values, tags combine, custom fields combine with child winning per key.
+    expect(composed.taskDefaults).toEqual({
+      tags: ["child", "team", "shared"],
+      assignTo: "@ParentAssignee",
+      priority: 2,
+      activity: "Development",
+      customFields: {
+        "Custom.Tier": "Gold",
+        "Custom.Origin": "child",
+        "Custom.Release": "{{ story.customFields['Custom.Release'] }}",
+      },
+    });
+    // The Mixin's block is not carried; its values are in its own Tasks.
+    const scan = composed.tasks.find((task) => task.id === "scan");
+    expect(scan).toMatchObject({ activity: "Testing", tags: ["security"] });
+    expect(composed.tasks.find((task) => task.id === "replaced")?.tags).toBeUndefined();
+
+    const preview = await runPreview(composed, story);
+    const effective = applyTaskDefaults(composed).tasks;
+    const viaPreview = await runPreview({ ...applyTaskDefaults(composed), tasks: effective }, story);
+    expect(viaPreview.tasks).toEqual(preview.tasks);
+  });
 });
