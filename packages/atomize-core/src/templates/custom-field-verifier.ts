@@ -1,6 +1,6 @@
 import { extractCustomFieldRefs } from "../core/condition-evaluator.js";
 import type { ADoFieldSchema } from "../platforms/interfaces/field-schema.interface";
-import type { TaskTemplate } from "./schema";
+import type { TaskDefaults, TaskTemplate } from "./schema";
 import type { ValidationError, ValidationWarning } from "./validator";
 import { FixableWarningCode } from "./validator";
 
@@ -14,7 +14,14 @@ export interface CustomFieldVerificationResult {
   warnings: ValidationWarning[];
 }
 
+/** A Mixin included by the Template, identified by its reference, with the Task Defaults block it declares. */
+export interface MixinTaskDefaults {
+  ref: string;
+  taskDefaults?: TaskDefaults;
+}
+
 /**
+ * @param mixins the Mixins the Template includes; their Task Defaults are checked at their own block paths.
  * @param taskWorkItemType the child type Tasks are created as; when unknown, fields are
  * checked against every field in the project.
  */
@@ -22,6 +29,7 @@ export async function verifyTemplateCustomFields(
   template: TaskTemplate,
   getSchemas: (workItemType?: string) => Promise<ADoFieldSchema[]>,
   taskWorkItemType?: string,
+  mixins: MixinTaskDefaults[] = [],
 ): Promise<CustomFieldVerificationResult> {
   const errors: ValidationError[] = [];
   const warnings: ValidationWarning[] = [];
@@ -30,68 +38,73 @@ export async function verifyTemplateCustomFields(
   const scope = taskWorkItemType ? `work item type "${taskWorkItemType}"` : "this project";
   const schemaByRef = new Map(taskSchemas.map((field) => [field.referenceName, field]));
 
+  const check = (customFields: Record<string, string | number | boolean> | undefined, basePath: string) =>
+    verifyCustomFieldEntries(customFields, basePath, schemaByRef, scope, errors, warnings);
+
   for (let i = 0; i < template.tasks.length; i++) {
-    const task = template.tasks[i];
-    if (!task?.customFields || Object.keys(task.customFields).length === 0) continue;
+    check(template.tasks[i]?.customFields, `tasks[${i}].customFields`);
+  }
 
-    for (const [refName, value] of Object.entries(task.customFields)) {
-      const path = `tasks[${i}].customFields["${refName}"]`;
-      const schema = schemaByRef.get(refName);
-
-      if (!schema) {
-        errors.push({
-          path,
-          message: `Field "${refName}" not found for ${scope}.`,
-          code: "CUSTOM_FIELD_NOT_FOUND",
-        });
-        continue;
-      }
-
-      if (schema.isReadOnly) {
-        errors.push({
-          path,
-          message: `Field "${refName}" is read-only and cannot be set.`,
-          code: "CUSTOM_FIELD_READ_ONLY",
-        });
-        continue;
-      }
-
-      if (typeof value === "string" && value.includes("{{")) continue;
-
-      if (schema.allowedValues && schema.allowedValues.length > 0) {
-        const strValue = String(value);
-        if (!schema.allowedValues.includes(strValue)) {
-          errors.push({
-            path,
-            message: `Value "${strValue}" is not in the allowed values for "${refName}": [${schema.allowedValues.join(", ")}].`,
-            code: "CUSTOM_FIELD_INVALID_PICKLIST_VALUE",
-          });
-        }
-        continue;
-      }
-
-      const typeError = checkValueType(refName, value, schema.type, path);
-      if (typeError) errors.push(typeError);
-
-      if (
-        !schema.isMultiline &&
-        schema.type === "string" &&
-        typeof value === "string" &&
-        value.includes("\n")
-      ) {
-        warnings.push({
-          path,
-          message: `Field "${refName}" is a single-line field but the value contains newlines. ADO may strip or reject them.`,
-          code: FixableWarningCode.SINGLE_LINE_FIELD_WITH_NEWLINES,
-          suggestion: `Remove newlines from the value of "${refName}".`,
-        });
-      }
-    }
+  check(template.taskDefaults?.customFields, "taskDefaults.customFields");
+  // Composition writes a Mixin's defaults into its Tasks and drops its block, so each Mixin's block is checked as written.
+  for (const mixin of mixins) {
+    check(mixin.taskDefaults?.customFields, `mixins[${JSON.stringify(mixin.ref)}].taskDefaults.customFields`);
   }
 
   await verifyConditionFieldReferences(template, getSchemas, errors, warnings);
 
   return { errors, warnings };
+}
+
+function verifyCustomFieldEntries(
+  customFields: Record<string, string | number | boolean> | undefined,
+  basePath: string,
+  schemaByRef: Map<string, ADoFieldSchema>,
+  scope: string,
+  errors: ValidationError[],
+  warnings: ValidationWarning[],
+): void {
+  if (!customFields) return;
+  for (const [refName, value] of Object.entries(customFields)) {
+    const path = `${basePath}["${refName}"]`;
+    const schema = schemaByRef.get(refName);
+
+    if (!schema) {
+      errors.push({ path, message: `Field "${refName}" not found for ${scope}.`, code: "CUSTOM_FIELD_NOT_FOUND" });
+      continue;
+    }
+
+    if (schema.isReadOnly) {
+      errors.push({ path, message: `Field "${refName}" is read-only and cannot be set.`, code: "CUSTOM_FIELD_READ_ONLY" });
+      continue;
+    }
+
+    if (typeof value === "string" && value.includes("{{")) continue;
+
+    if (schema.allowedValues && schema.allowedValues.length > 0) {
+      const strValue = String(value);
+      if (!schema.allowedValues.includes(strValue)) {
+        errors.push({
+          path,
+          message: `Value "${strValue}" is not in the allowed values for "${refName}": [${schema.allowedValues.join(", ")}].`,
+          code: "CUSTOM_FIELD_INVALID_PICKLIST_VALUE",
+        });
+      }
+      continue;
+    }
+
+    const typeError = checkValueType(refName, value, schema.type, path);
+    if (typeError) errors.push(typeError);
+
+    if (!schema.isMultiline && schema.type === "string" && typeof value === "string" && value.includes("\n")) {
+      warnings.push({
+        path,
+        message: `Field "${refName}" is a single-line field but the value contains newlines. ADO may strip or reject them.`,
+        code: FixableWarningCode.SINGLE_LINE_FIELD_WITH_NEWLINES,
+        suggestion: `Remove newlines from the value of "${refName}".`,
+      });
+    }
+  }
 }
 
 export function checkValueType(
@@ -148,7 +161,7 @@ export function getCustomFieldVerificationSummary(
 ): CustomFieldVerificationSummary {
   const count = template.tasks.reduce((sum, task) => {
     return sum + Object.keys(task.customFields ?? {}).length;
-  }, 0);
+  }, Object.keys(template.taskDefaults?.customFields ?? {}).length);
 
   if (count === 0) {
     return {

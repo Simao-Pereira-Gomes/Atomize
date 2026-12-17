@@ -160,7 +160,7 @@ describe("buildSystemPrompt repeated tasks", () => {
   test("its repeated-task example passes Offline Validation", () => {
     const prompt = buildSystemPrompt();
     const start = prompt.indexOf("Example 7");
-    const yaml = prompt.slice(prompt.indexOf("\n", start) + 1).replace(/\\\$/g, "$");
+    const yaml = prompt.slice(prompt.indexOf("\n", start) + 1, prompt.indexOf("Example 8")).replace(/\\\$/g, "$");
     expect(parseAndValidate(yaml)).toMatchObject({ ok: true, template: { tasks: expect.arrayContaining([expect.objectContaining({ repeat: 4 })]) } });
   });
 
@@ -280,5 +280,24 @@ tasks:
 `;
     const result = parseAndValidate(missingRequired);
     expect(result.ok).toBe(false);
+  });
+});
+
+describe("buildSystemPrompt and Task Defaults", () => {
+  test("describes taskDefaults and prefers it when a value repeats across most Tasks", () => {
+    const prompt = buildSystemPrompt();
+    expect(prompt).toContain("taskDefaults:");
+    expect(prompt).toMatch(/repeats? across (most|all) tasks/i);
+  });
+
+  test("its Task Defaults example passes Offline Validation", () => {
+    const prompt = buildSystemPrompt();
+    const yaml = prompt.slice(prompt.indexOf("\n", prompt.indexOf("Example 8")) + 1);
+    expect(parseAndValidate(yaml)).toMatchObject({ ok: true, template: { taskDefaults: { priority: 2 } } });
+  });
+
+  test("an example declares taskDefaults once instead of repeating the value on each Task", () => {
+    const example = buildSystemPrompt().split("EXAMPLES:")[1] ?? "";
+    expect(example).toContain("taskDefaults:");
   });
 });

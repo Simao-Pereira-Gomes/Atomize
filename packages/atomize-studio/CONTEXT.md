@@ -60,6 +60,10 @@ _Avoid_: assuming Open always produces a new, detached Template like the other S
 **Authoring Store**:
 The single source of truth for the Template being authored in Atomize Studio. The Review section and Starting Path loaders read from it. Its `serialise` operation is all-or-nothing: it throws unless every section already validates, so there is no partial or incremental YAML view of an in-progress Template.
 
+**Task Defaults section**:
+The builder section, between Filter and Tasks, that edits the Template's own `taskDefaults` block (see Task Defaults in the shared glossary). Custom fields come from Grounded Field Options when a Connection Profile is selected and are typed in otherwise. Saving writes the block once and never copies it into Tasks. An AI draft with an invalid block keeps it, with inline errors, for editing.
+_Avoid_: showing inherited values as Task placeholders here; that belongs to the Tasks section.
+
 **Task Auto-normalisation**:
 An opt-in, in-memory Task Builder behavior for Percentage-mode Tasks that preserves a valid edited Task percentage and proportionally redistributes the remaining percentage among its valid sibling Tasks. It is not part of a Template and is never written into its Atomize YAML File.
 
