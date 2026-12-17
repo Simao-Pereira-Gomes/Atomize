@@ -401,6 +401,57 @@ improvementNotes:
       expect(composedWith[0]).not.toHaveProperty("improvementNotes");
     });
 
+    describe("Task Defaults", () => {
+      const source = {
+        ...child,
+        taskDefaults: { tags: ["checkout"], priority: 2 },
+      } as TaskTemplate;
+      const resolvedWithDefaults = {
+        ...resolved,
+        taskDefaults: { tags: ["checkout", "team-a"], priority: 2, assignTo: "@ParentAssignee", customFields: { "Custom.Tier": "gold" } },
+      } as TaskTemplate;
+      const BASE = `version: "1.0"
+name: "Checkout"
+filter:
+  workItemTypes: ["User Story"]
+tasks:
+  - id: "payments"
+    title: "Payments integration"
+    estimationPercent: 40
+`;
+      const run = async (taskDefaultsYaml: string) => {
+        const { session } = scriptedSession([`${BASE}${taskDefaultsYaml}`]);
+        return improveTemplate(session, { template: source, resolvedTemplate: resolvedWithDefaults, compose });
+      };
+
+      test("accepts a change to the Template's own taskDefaults", async () => {
+        const result = await run("taskDefaults:\n  tags: [checkout, payments]\n  priority: 1\n");
+        if (!result.ok) throw new Error("expected a valid proposal");
+        expect(result.template.taskDefaults).toEqual({ tags: ["checkout", "payments"], priority: 1 });
+      });
+
+      test("drops taskDefaults copied from the parent or a Mixin, and says so", async () => {
+        const result = await run(
+          'taskDefaults:\n  tags: [checkout, team-a]\n  priority: 2\n  assignTo: "@ParentAssignee"\n  customFields:\n    Custom.Tier: gold\n',
+        );
+        if (!result.ok) throw new Error("expected a valid proposal");
+        expect(result.template.taskDefaults).toEqual({ tags: ["checkout"], priority: 2 });
+        expect(result.notes.some((note) => note.includes("taskDefaults") && note.includes("parent Template or a Mixin"))).toBe(true);
+      });
+
+      test("lets the Template set its own value over an inherited one", async () => {
+        const result = await run('taskDefaults:\n  assignTo: "@Unassigned"\n');
+        if (!result.ok) throw new Error("expected a valid proposal");
+        expect(result.template.taskDefaults).toEqual({ assignTo: "@Unassigned" });
+      });
+
+      test("the improvement prompt tells the model it may change only the Template's own taskDefaults", async () => {
+        const { session, calls } = scriptedSession([`${BASE}`]);
+        await improveTemplate(session, { template: source, resolvedTemplate: resolvedWithDefaults, compose });
+        expect(calls[0]?.userPrompt).toContain("taskDefaults");
+      });
+    });
+
     test("keeps inheritance intact in an editable proposal that is still invalid", async () => {
       const { session } = scriptedSession([REWRITES_INHERITANCE.replace('"Payments integration with retries"', '""')]);
       const result = await improveTemplate(session, { template: child, resolvedTemplate: resolved, compose });

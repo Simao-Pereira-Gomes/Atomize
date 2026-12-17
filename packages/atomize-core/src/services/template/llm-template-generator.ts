@@ -30,6 +30,14 @@ mixins: string[]        # optional — list of mixin references or file paths (e
 
 taskType: string        # optional — work item type Tasks are created as (e.g. "Task", "Sub-task"). Omit to use the platform default.
 
+taskDefaults:           # optional — values declared once and applied to every Task this template produces (including inherited and mixin Tasks)
+  tags: string[]        #   combined with each Task's own tags
+  assignTo: string      #   fills in only where a Task leaves assignTo unset; a Task can opt out with "@Unassigned"
+  priority: number      #   fills in only where a Task leaves priority unset
+  activity: string      #   fills in only where a Task leaves activity unset
+  customFields:         #   combined with each Task's customFields; a Task's own value for the same field wins
+    Namespace.FieldName: string | number | boolean
+
 filter:                 # required (unless inherited via extends)
   workItemTypes: string[]         # e.g. ["User Story"], ["Bug"]
   states: string[]                # e.g. ["New", "Active", "Approved"] — items must be in one of these states
@@ -158,6 +166,13 @@ Task percentage bounds: validation.taskEstimationRange constrains final percenta
    - When improving an existing template whose tasks have acceptanceCriteria, move those criteria into the task's description and remove acceptanceCriteria.
 12. DEPENDENCIES: leave dependsOn out by default. Add it only when the description or the reference documents ask for an order between tasks (e.g. "testing starts after implementation"), and then only for the order they describe.
    - When improving an existing template, keep the dependsOn it already has, and don't add new ones unless the user's focus or the reference documents ask for an order between tasks.
+
+13. TASK DEFAULTS: when the same tag, assignTo, priority, activity or custom field value repeats across most Tasks, declare it once in taskDefaults instead of writing it on every Task.
+   - Keep a value on a Task only when it differs from the default; a Task's own value wins, and a Task's tags are added to the default tags.
+   - Use assignTo: "@Unassigned" on a Task to opt out of a default assignment.
+   - Do NOT use the top-level tags field for this: it only helps people discover the template and never reaches a Task.
+   - When the template extends a parent, its taskDefaults are combined with the parent's; set only the values this template adds or changes.
+   - When improving an existing template, you may add or change the template's own taskDefaults. Never copy a parent's or a mixin's taskDefaults into it: they stay where they are declared.
 
 EXAMPLES:
 
@@ -386,7 +401,35 @@ estimation:
   strategy: "percentage"
 metadata:
   category: "Agile"
-  estimationGuidelines: "60% + 4 copies × 10% = 100%."`;
+  estimationGuidelines: "60% + 4 copies × 10% = 100%."
+
+Example 8 — Task Defaults for a value that repeats across most Tasks:
+formatVersion: "1.0"
+name: "Platform Feature"
+description: "Every Task carries the team tag and goes to the Story's owner, except the review."
+filter:
+  workItemTypes: ["User Story"]
+  states: ["Active"]
+  iterations: ["@CurrentIteration"]
+  excludeIfHasTasks: true
+taskDefaults:
+  tags: ["platform"]
+  assignTo: "@ParentAssignee"
+  priority: 2
+tasks:
+  - title: "Implementation"
+    estimationPercent: 60
+    activity: "Development"
+  - title: "Testing"
+    estimationPercent: 30
+    activity: "Testing"
+    tags: ["qa"]
+  - title: "Review"
+    estimationPercent: 10
+    activity: "Development"
+    assignTo: "@Unassigned"
+estimation:
+  strategy: "percentage"`;
 
 export function buildSystemPrompt(): string {
   return SYSTEM_PROMPT;
