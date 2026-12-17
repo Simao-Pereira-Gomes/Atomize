@@ -15,12 +15,13 @@ import {
   FilterSection,
   MetadataSection,
   ReviewSection,
+  TaskDefaultsSection,
   TasksSection,
   ValidationSection,
 } from "./sections";
 import type { OnlineValidationSession } from "./sections/ReviewSection";
 
-const OPTIONAL_SECTIONS = new Set<SectionId>(["metadata"]);
+const OPTIONAL_SECTIONS = new Set<SectionId>(["task-defaults", "metadata"]);
 
 function SectionContent(props: { id: SectionId; stores: SectionStores; canReview: boolean; grounding: GroundingSession; autoNormalize: boolean; onAutoNormalizeChange: () => void; openFilePath?: string; sidecarAvailable: Accessor<boolean>; onlineValidation: OnlineValidationSession; originBaseline: OriginBaselineSession; onManageProjects: () => void }) {
   return (
@@ -30,6 +31,9 @@ function SectionContent(props: { id: SectionId; stores: SectionStores; canReview
       </Show>
       <Show when={props.id === "filter"}>
         <FilterSection store={props.stores.filter} grounding={props.grounding} />
+      </Show>
+      <Show when={props.id === "task-defaults"}>
+        <TaskDefaultsSection store={props.stores["task-defaults"]} grounding={props.grounding} />
       </Show>
       <Show when={props.id === "tasks"}>
         <TasksSection store={props.stores.tasks} grounding={props.grounding} conditionWorkItemTypes={props.stores.filter.fields.workItemTypes} autoNormalize={props.autoNormalize} onAutoNormalizeChange={props.onAutoNormalizeChange} />

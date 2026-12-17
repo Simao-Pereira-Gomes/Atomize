@@ -320,7 +320,7 @@ function DatePicker(props: { value: string; onChange: (next: string) => void }) 
   );
 }
 
-function GroundedValueInput(props: { field: GroundedTaskField; value: Scalar; onCommit: (value: Scalar) => void }) {
+export function GroundedValueInput(props: { field: GroundedTaskField; value: Scalar; onCommit: (value: Scalar) => void }) {
   const [draft, setDraft] = createSignal(props.field.type === "datetime" ? String(props.value).split("T")[0] ?? "" : String(props.value));
   const commit = () => props.onCommit(coerceGroundedTaskValue(props.field, draft()));
   if (props.field.allowedValues?.length) return <select class="rounded border border-slate-300 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-slate-900" value={String(props.value)} onInput={(event) => props.onCommit(coerceGroundedTaskValue(props.field, event.currentTarget.value))}><For each={props.field.allowedValues}>{(option) => <option value={option}>{option}</option>}</For></select>;
@@ -346,8 +346,8 @@ function CustomFieldRow(props: { name: string; value: () => Scalar; field?: Grou
   </Show><button class="rounded px-2 text-sm font-semibold text-rose-700 hover:bg-rose-50 dark:text-rose-300" type="button" onClick={() => props.onRemove(props.name)}>Remove</button></div>;
 }
 
-function CustomFieldsEditor(props: { task: () => EditableTask; groundedFields: GroundedTaskField[]; groundedFieldOptions: Record<string, string[]>; onChange: (fields: Record<string, Scalar> | undefined) => void }) {
-  const fields = () => props.task().advanced.customFields ?? {};
+export function CustomFieldsEditor(props: { fields: () => Record<string, Scalar> | undefined; groundedFields: GroundedTaskField[]; groundedFieldOptions: Record<string, string[]>; onChange: (fields: Record<string, Scalar> | undefined) => void }) {
+  const fields = () => props.fields() ?? {};
   const [adding, setAdding] = createSignal(false);
   const [draft, setDraft] = createSignal("");
   const update = (name: string, value: Scalar) => props.onChange({ ...fields(), [name]: value });
@@ -436,7 +436,7 @@ function TaskDialog(props: { store: TasksStore; index: () => number; onClose: ()
               value={current().advanced.acceptanceCriteria ?? []}
               onChange={(value) => setAdvanced("acceptanceCriteria", value.length ? value : undefined)}
               placeholder="Press Enter for each criterion"
-            /></div></Show></div><div class="mt-5"><p class="mb-2 flex items-center gap-2 text-sm font-semibold">Custom fields <SchemaInfo path={`${taskPath()}.customFields`} label="Custom fields" /></p><CustomFieldsEditor task={current} groundedFields={props.groundedFields} groundedFieldOptions={props.groundedFieldOptions} onChange={(fields) => setAdvanced("customFields", fields)} /></div></section>
+            /></div></Show></div><div class="mt-5"><p class="mb-2 flex items-center gap-2 text-sm font-semibold">Custom fields <SchemaInfo path={`${taskPath()}.customFields`} label="Custom fields" /></p><CustomFieldsEditor fields={() => current().advanced.customFields} groundedFields={props.groundedFields} groundedFieldOptions={props.groundedFieldOptions} onChange={(fields) => setAdvanced("customFields", fields)} /></div></section>
           </div>
           <aside class="space-y-5 rounded-2xl border border-indigo-200 bg-indigo-50/60 p-5 dark:border-indigo-900 dark:bg-indigo-950/30">
             <div><p class="text-xs font-bold tracking-widest text-indigo-700 uppercase dark:text-indigo-300">Rules & estimates</p>
