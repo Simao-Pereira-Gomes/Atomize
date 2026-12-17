@@ -48,7 +48,7 @@ jobs:
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
         # The `tauri` crate links the system GTK/WebKit stack even for `cargo check`.
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libsecret-1-dev patchelf
       - run: bun install --frozen-lockfile
         working-directory: .
       - name: Stage sidecar binaries
