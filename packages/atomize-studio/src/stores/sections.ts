@@ -14,7 +14,7 @@ import {
   type ValidationConfig,
 } from "@sppg2001/atomize-schema";
 import { createStore, reconcile } from "solid-js/store";
-import { stringify } from "yaml";
+import { TemplateDocument } from "@sppg2001/atomize-core/templates/template-document";
 
 export type SectionId = "basic-info" | "filter" | "task-defaults" | "tasks" | "estimation" | "validation" | "metadata" | "review";
 export type AuthoringSectionId = Exclude<SectionId, "review">;
@@ -694,7 +694,10 @@ export type AuthoringSectionStores = {
 
 export type AuthoringStore = AuthoringSectionStores & {
   reset: () => void;
-  loadTemplate: (template: TaskTemplate) => void;
+  /** `sourceFile` is the file text the Template was read from, kept so saving writes through its Template Document. */
+  loadTemplate: (template: TaskTemplate, sourceFile?: string) => void;
+  /** The text the loaded Template was read from, if it came from a file. */
+  sourceText: () => string | undefined;
   toTemplate: () => TaskTemplate;
   serialise: () => string;
   previewYaml: () => { ok: true; yaml: string } | { ok: false; problems: string[] };
@@ -876,7 +879,10 @@ export function createAuthoringStore(): AuthoringStore {
     metadata,
   };
 
+  let sourceText: string | undefined;
+
   const reset = () => {
+    sourceText = undefined;
     basicInfo.replace(defaultBasicInfo());
     filter.replace(defaultFilter());
     taskDefaults.replace(defaultTaskDefaults());
@@ -886,7 +892,8 @@ export function createAuthoringStore(): AuthoringStore {
     metadata.replace(defaultMetadata());
   };
 
-  const loadTemplate = (template: TaskTemplate) => {
+  const loadTemplate = (template: TaskTemplate, sourceFile?: string) => {
+    sourceText = sourceFile;
     const { formatVersion, created, lastModified, extends: parent, mixins, origin, taskType } = template;
     basicInfo.replace(
       {
@@ -1049,10 +1056,13 @@ export function createAuthoringStore(): AuthoringStore {
 
   const toTemplate = (): TaskTemplate => TaskTemplateSchema.parse(buildCandidate());
 
-  const serialise = () =>
-    stringify(toTemplate(), {
-      lineWidth: 0,
-    });
+  /** Writes the Template through its Template Document, so comments, anchors and key order from the source file survive. */
+  const writeDocument = (template: TaskTemplate) => {
+    const base = sourceText === undefined ? undefined : parseSource(sourceText);
+    return (base ?? TemplateDocument.create(template)).withValue(template).toString();
+  };
+
+  const serialise = () => writeDocument(toTemplate());
 
   /** The Template's YAML, or its whole-Template problems when it doesn't validate as a whole. */
   const previewYaml: AuthoringStore["previewYaml"] = () => {
@@ -1063,7 +1073,7 @@ export function createAuthoringStore(): AuthoringStore {
       return { ok: false, problems: ["Some sections have invalid values. Fix the sections marked as needing attention."] };
     }
     const result = TaskTemplateSchema.safeParse(buildCandidate());
-    if (result.success) return { ok: true, yaml: stringify(result.data, { lineWidth: 0 }) };
+    if (result.success) return { ok: true, yaml: writeDocument(result.data) };
     return { ok: false, problems: describeTemplateIssues(result.error.issues, tasks.fields.items) };
   };
 
@@ -1071,10 +1081,20 @@ export function createAuthoringStore(): AuthoringStore {
     ...stores,
     reset,
     loadTemplate,
+    sourceText: () => sourceText,
     toTemplate,
     serialise,
     previewYaml,
   };
+}
+
+/** The source file as a Template Document, or undefined when it no longer parses (the Template is then written fresh). */
+function parseSource(text: string): TemplateDocument | undefined {
+  try {
+    return TemplateDocument.parse(text);
+  } catch {
+    return undefined;
+  }
 }
 
 /** Names the task an issue is about, since Studio shows tasks by position and title, not by path. */

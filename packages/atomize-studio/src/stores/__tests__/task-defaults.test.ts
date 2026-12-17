@@ -122,3 +122,44 @@ describe("Task Defaults section", () => {
     expect(inheritedCustomFields({ "Custom.A": 1, "Custom.B": 2 }, { "Custom.B": 3 })).toEqual({ "Custom.A": 1 });
   });
 });
+
+describe("Saving through the Template Document", () => {
+  const source = [
+    "# Team template",
+    "version: '1.0'",
+    "name: Defaults",
+    "filter:",
+    "  workItemTypes: [User Story]",
+    "  excludeIfHasTasks: true",
+    "taskDefaults:",
+    "  tags: [team-a]",
+    "tasks:",
+    "  # the analysis task",
+    "  - id: analysis",
+    "    title: Analysis",
+    "    estimationPercent: 100",
+    "",
+  ].join("\n");
+
+  it("keeps comments elsewhere in the file when Task Defaults are edited", () => {
+    const store = createAuthoringStore();
+    store.loadTemplate(parse(source) as TaskTemplate, source);
+    store["task-defaults"].set("priority", "2");
+
+    const saved = store.serialise();
+    expect(saved).toContain("# Team template");
+    expect(saved).toContain("# the analysis task");
+    expect((parse(saved) as TaskTemplate).taskDefaults).toEqual({ tags: ["team-a"], priority: 2 });
+  });
+
+  it("keeps an anchor and its alias when Task Defaults are edited", () => {
+    const anchored = source.replace("tags: [team-a]", "tags: &shared [team-a]").replace("    estimationPercent: 100", "    estimationPercent: 100\n    tags: *shared");
+    const store = createAuthoringStore();
+    store.loadTemplate(parse(anchored) as TaskTemplate, anchored);
+    store["task-defaults"].set("priority", "2");
+
+    const saved = store.serialise();
+    expect(saved).toContain("&shared");
+    expect(saved).toContain("*shared");
+  });
+});
