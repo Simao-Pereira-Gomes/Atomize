@@ -129,6 +129,31 @@ describe('resolvePathToRange', () => {
 	});
 });
 
+describe('resolvePathToRange for a Mixin block', () => {
+	it('lands a Mixin Task Defaults issue on the mixins entry, not on this file\'s own taskDefaults', async () => {
+		mock.module('vscode', () => baseVscodeMock());
+		const { resolvePathToRange } = await import(`../validation/diagnostics.js?t=${Date.now()}-mixin-block`);
+		const text = [
+			'name: Composed',
+			'mixins:',
+			'  - ./a.mixin.yaml',
+			'  - ./security.mixin.yaml',
+			'taskDefaults:',
+			'  customFields:',
+			'    Custom.Nope: x',
+			'tasks:',
+			'  - title: One',
+		].join('\n');
+		const doc = { getText: () => text, lineAt: (line: number) => ({ text: text.split('\n')[line] ?? '' }) };
+
+		const range = resolvePathToRange('mixins["./security.mixin.yaml"].taskDefaults.customFields["Custom.Nope"]', doc as never);
+		expect(range.start.line).toBe(3);
+
+		const unlisted = resolvePathToRange('mixins["./other.mixin.yaml"].taskDefaults.customFields["Custom.Nope"]', doc as never);
+		expect(unlisted.start.line).toBe(1);
+	});
+});
+
 describe('makeDiagnostic', () => {
 	it('puts the unknown-field hint on the unknown key, at the root, in taskDefaults and in a task', async () => {
 		mock.module('vscode', () => baseVscodeMock());
@@ -150,7 +175,7 @@ describe('makeDiagnostic', () => {
 			name: 'Unknown', filter: {}, foo: 1, taskDefaults: { priority: 2, tagz: ['team'] },
 			tasks: [{ title: 'One' }, { title: 'Two', bar: 1 }],
 		} as never);
-		const diagnostics = result.errors.map(e => makeDiagnostic(e.path, e.message, 0, doc as never, e.code));
+		const diagnostics = result.errors.map(e => makeDiagnostic(e.path, e.message, 0, doc as never, e.code, e.unknownKeys));
 		const lineOf = (key: string) => diagnostics.find(d => d.message.includes(`"${key}"`));
 		expect(lineOf('foo')?.range.start.line).toBe(1);
 		expect(lineOf('tagz')?.range.start.line).toBe(4);

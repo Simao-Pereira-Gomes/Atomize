@@ -103,7 +103,7 @@ async function executeValidation(request: ValidationRequest, state: RunState): P
 		});
 		const items = [
 			...result.errors.map(e =>
-				makeDiagnostic(e.path, e.message, vscode.DiagnosticSeverity.Error, doc, e.code),
+				makeDiagnostic(e.path, e.message, vscode.DiagnosticSeverity.Error, doc, e.code, e.unknownKeys),
 			),
 			...result.warnings.map(w =>
 				makeDiagnostic(w.path, w.message, vscode.DiagnosticSeverity.Warning, doc, w.code),
@@ -203,6 +203,13 @@ export function resolvePathToRange(path: string, doc: vscode.TextDocument): vsco
 		.map(m => m[1] ?? m[2] ?? m[3] ?? '')
 		.filter(Boolean);
 
+	// mixins["ref"]... — a Mixin's own block isn't in this file, so the issue belongs on the entry
+	// that includes the Mixin, or on `mixins:` itself when the entry can't be found.
+	if (segments[0] === 'mixins' && segments[1] !== undefined && !/^\d+$/.test(segments[1])) {
+		return findMixinEntryRange(segments[1], lines) ?? findKeyRange(['mixins'], lines, 0, lines.length)
+			?? new vscode.Range(0, 0, 0, doc.lineAt(0).text.length);
+	}
+
 	// tasks.N... / tasks[N]... — search only the Nth task's block, so an issue on one task
 	// never lands on the same key in another task.
 	if (segments[0] === 'tasks' && /^\d+$/.test(segments[1] ?? '')) {
@@ -217,6 +224,21 @@ export function resolvePathToRange(path: string, doc: vscode.TextDocument): vsco
 		?? findKeyRange(['extends'], lines, 0, lines.length)
 		?? findKeyRange(['mixins'], lines, 0, lines.length)
 		?? new vscode.Range(0, 0, 0, doc.lineAt(0).text.length);
+}
+
+/** The `mixins:` list line that names `ref`, or undefined when this file doesn't list it. */
+function findMixinEntryRange(ref: string, lines: string[]): vscode.Range | undefined {
+	const start = lines.findIndex(line => /^mixins\s*:/.test(line));
+	if (start === -1) return undefined;
+	const inline = lines[start] ?? '';
+	if (inline.includes(ref)) return lineRange(lines, start, text => text.indexOf(ref));
+	for (let lineIdx = start + 1; lineIdx < lines.length; lineIdx++) {
+		const line = lines[lineIdx] ?? '';
+		if (line.trim() === '' || /^\s*#/.test(line)) continue;
+		if (/^\S/.test(line)) return undefined;
+		if (line.includes(ref)) return lineRange(lines, lineIdx, text => text.indexOf(ref));
+	}
+	return undefined;
 }
 
 /** The deepest named segment's key line within [start, end), or undefined when absent. */
@@ -281,9 +303,8 @@ const DEPRECATED_CODES = new Set(['DEPRECATED_MINIMUM_TASK_POINTS', 'DUPLICATE_M
  * An unknown-field error is reported at its parent object; the hint belongs on the unknown key
  * itself (the first one when several are named), so the path is extended with it.
  */
-function unknownKeyPath(path: string, message: string, code: string | undefined): string {
-	if (code !== 'unrecognized_keys') return path;
-	const key = /unknown field "([^"]+)"/.exec(message)?.[1];
+function unknownKeyPath(path: string, unknownKeys: readonly string[] | undefined): string {
+	const key = unknownKeys?.[0];
 	if (!key) return path;
 	return path ? `${path}["${key}"]` : `["${key}"]`;
 }
@@ -294,8 +315,9 @@ export function makeDiagnostic(
 	severity: vscode.DiagnosticSeverity,
 	doc: vscode.TextDocument,
 	code?: string,
+	unknownKeys?: readonly string[],
 ): vscode.Diagnostic {
-	const range = resolvePathToRange(unknownKeyPath(path, message, code), doc);
+	const range = resolvePathToRange(unknownKeyPath(path, unknownKeys), doc);
 	const d = new vscode.Diagnostic(range, message, severity);
 	d.source = 'atomize';
 	if (code !== undefined) {
