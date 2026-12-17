@@ -64,7 +64,7 @@ jobs:
           components: clippy
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libsecret-1-dev patchelf xdg-utils
       - run: bun install --frozen-lockfile
       - run: bun run test
         working-directory: packages/atomize-studio
@@ -268,7 +268,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
-      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libsecret-1-dev patchelf xdg-utils
       - run: bun install --frozen-lockfile
       - name: Stage sidecar binaries
         # cargo test/clippy compiles src-tauri's build.rs, which validates that
