@@ -14,6 +14,7 @@ import {
   TaskTemplateSchema,
   type ValidationConfig,
 } from "@sppg2001/atomize-schema";
+import { createSignal } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 
 export type SectionId = "basic-info" | "filter" | "task-defaults" | "tasks" | "estimation" | "validation" | "metadata" | "review";
@@ -707,7 +708,9 @@ export type AuthoringSectionStores = {
 export type AuthoringStore = AuthoringSectionStores & {
   reset: () => void;
   /** `sourceFile` is the file text the Template was read from, kept so saving writes through its Template Document. */
-  loadTemplate: (template: TaskTemplate, sourceFile?: string) => void;
+  loadTemplate: (template: TaskTemplate, sourceFile?: string, flattened?: boolean) => void;
+  /** Whether the file this Template was opened from used extends or Mixins, so Save writes its flattened form. */
+  isFlattened: () => boolean;
   /** The text the loaded Template was read from, if it came from a file. */
   sourceText: () => string | undefined;
   toTemplate: () => TaskTemplate;
@@ -892,9 +895,11 @@ export function createAuthoringStore(): AuthoringStore {
   };
 
   let sourceText: string | undefined;
+  const [flattened, setFlattened] = createSignal(false);
 
   const reset = () => {
     sourceText = undefined;
+    setFlattened(false);
     basicInfo.replace(defaultBasicInfo());
     filter.replace(defaultFilter());
     taskDefaults.replace(defaultTaskDefaults());
@@ -904,8 +909,9 @@ export function createAuthoringStore(): AuthoringStore {
     metadata.replace(defaultMetadata());
   };
 
-  const loadTemplate = (template: TaskTemplate, sourceFile?: string) => {
+  const loadTemplate = (template: TaskTemplate, sourceFile?: string, wasFlattened = false) => {
     sourceText = sourceFile;
+    setFlattened(wasFlattened);
     const { formatVersion, created, lastModified, extends: parent, mixins, origin, taskType } = template;
     basicInfo.replace(
       {
@@ -1094,6 +1100,7 @@ export function createAuthoringStore(): AuthoringStore {
     reset,
     loadTemplate,
     sourceText: () => sourceText,
+    isFlattened: flattened,
     toTemplate,
     serialise,
     previewYaml,

@@ -14,6 +14,7 @@ describe("loadLocalFile", () => {
 
     expect(result).toEqual({
       kind: "valid",
+      flattened: false,
       template: { version: "1.0", name: "Backend standard", filter: {}, tasks: [{ title: "Implement" }] },
     });
     expect(resolveCalled).toBe(false);
@@ -67,6 +68,7 @@ describe("loadLocalFile", () => {
     expect(receivedPath).toBe("/tmp/child.atomize.yaml");
     expect(result).toEqual({
       kind: "valid",
+      flattened: true,
       template: { version: "1.0", name: "Child override", filter: { workItemTypes: ["Bug"] }, tasks: [{ title: "From base" }, { title: "From child" }] },
     });
   });

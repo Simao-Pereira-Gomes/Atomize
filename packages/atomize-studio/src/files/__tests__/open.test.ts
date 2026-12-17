@@ -20,6 +20,7 @@ describe("openLocalFile", () => {
       path: "/tmp/backend.atomize.yaml",
       template: { version: "1.0", name: "Backend", filter: {}, tasks: [{ title: "Implement" }] },
       source: "version: '1.0'\nname: Backend\nfilter: {}\ntasks:\n  - title: Implement\n",
+      flattened: false,
     });
   });
 

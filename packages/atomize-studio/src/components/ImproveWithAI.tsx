@@ -33,7 +33,7 @@ export function ImproveWithAI(props: { stores: SectionStores; ready: Accessor<bo
   };
   const session = createImproveSession({
     current: () => props.stores.toTemplate(),
-    apply: (template) => props.stores.loadTemplate(template, props.stores.sourceText()),
+    apply: (template) => props.stores.loadTemplate(template, props.stores.sourceText(), props.stores.isFlattened()),
     improve: (id, template, guidance, grounding) => improveTemplateWithAI(id, template, guidance, { ...grounding, documents: documents() ?? undefined }),
     cancel: (id) => cancelAIDraft(id),
     listenProgress: (onProgress) => listenAIDraftProgress(onProgress),
