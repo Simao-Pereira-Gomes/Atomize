@@ -6,6 +6,8 @@ import {
   isConvertibleStoryEstimate,
   type Metadata,
   normalizeEstimationPercentages,
+  type TaskDefaults,
+  TaskDefaultsSchema,
   type TaskDefinition,
   type TaskTemplate,
   TaskTemplateSchema,
@@ -14,13 +16,14 @@ import {
 import { createStore, reconcile } from "solid-js/store";
 import { stringify } from "yaml";
 
-export type SectionId = "basic-info" | "filter" | "tasks" | "estimation" | "validation" | "metadata" | "review";
+export type SectionId = "basic-info" | "filter" | "task-defaults" | "tasks" | "estimation" | "validation" | "metadata" | "review";
 export type AuthoringSectionId = Exclude<SectionId, "review">;
 export type Errors = Partial<Record<string, string>>;
 
 export const SECTION_META: { id: SectionId; label: string; description: string }[] = [
   { id: "basic-info", label: "Basic Info", description: "Name the template and add the metadata people need before using it." },
   { id: "filter", label: "Filter", description: "Define which Azure DevOps work items this template can apply to." },
+  { id: "task-defaults", label: "Task Defaults", description: "Set tags, assignment, priority, activity and custom fields once for every Task." },
   { id: "tasks", label: "Tasks", description: "Define the child work items this template generates." },
   { id: "estimation", label: "Estimation", description: "Map story estimates into generated task estimates." },
   { id: "validation", label: "Validation", description: "Set the guardrails that keep generated tasks within expected bounds." },
@@ -143,6 +146,16 @@ type EstimationAdvanced = Omit<
   keyof EstimationFields | "strategy" | "conversion" | "minimumTaskPoints"
 >;
 
+export type CustomFieldValue = string | number | boolean;
+
+type TaskDefaultsFields = {
+  tags: string[];
+  assignTo: string;
+  priority: string;
+  activity: string;
+  customFields: Record<string, CustomFieldValue>;
+};
+
 type RequiredTaskFields = { title: string; id: string };
 
 type ValidationFields = {
@@ -216,6 +229,14 @@ const defaultTask = (): EditableTask => ({
 
 const defaultTasks = (): TasksFields => ({
   items: [defaultTask()],
+});
+
+const defaultTaskDefaults = (): TaskDefaultsFields => ({
+  tags: [],
+  assignTo: "",
+  priority: "",
+  activity: "",
+  customFields: {},
 });
 
 const defaultEstimation = (): EstimationFields => ({
@@ -339,6 +360,53 @@ function makeFilter() {
   };
   const isValid = () => fields.filterMode === "build" || fields.savedQueryIds.length === 1;
   return { fields, set, advanced, setAdvanced, replace, errors, validate, isValid };
+}
+
+/** The Task Defaults block the fields describe, or undefined when nothing is set so it is never written empty. */
+function buildTaskDefaults(fields: TaskDefaultsFields, advanced: Record<string, unknown>): TaskDefaults | undefined {
+  const customFields = Object.keys(fields.customFields).length > 0 ? { ...fields.customFields } : undefined;
+  const block = omitUndefined({
+    ...advanced,
+    tags: nonEmptyArray([...fields.tags]),
+    assignTo: nonEmpty(fields.assignTo),
+    priority: optionalNumber(fields.priority),
+    activity: nonEmpty(fields.activity),
+    customFields,
+  });
+  return Object.keys(block).length > 0 ? (block as TaskDefaults) : undefined;
+}
+
+function makeTaskDefaults() {
+  const [fields, set] = createStore(defaultTaskDefaults());
+  const [advanced, setAdvanced] = createStore<Record<string, unknown>>({});
+  const [errors, setErrors] = createStore<Errors>({});
+  const replace = (next: TaskDefaultsFields, nextAdvanced: Record<string, unknown> = {}) => {
+    set(reconcile(next));
+    setAdvanced(reconcile(nextAdvanced));
+    clearErrors(errors, (value) => setErrors(reconcile(value)));
+  };
+  /** Replaces every custom field at once: a store setter would merge, so a removed field would stay. */
+  const setCustomFields = (next: Record<string, CustomFieldValue> | undefined) => set("customFields", reconcile(next ?? {}));
+  /** Problems keyed by the field they are about, so the section shows each beside its field. */
+  const problems = (): Errors => {
+    const found: Errors = {};
+    const result = TaskDefaultsSchema.safeParse(buildTaskDefaults(fields, advanced) ?? {});
+    if (result.success) return found;
+    for (const issue of result.error.issues) {
+      const key = typeof issue.path[0] === "string" ? issue.path[0] : "block";
+      found[key] ??= issue.message;
+    }
+    return found;
+  };
+  const validate = () => {
+    const found = problems();
+    setErrors(reconcile({
+      ...found,
+      priority: !isNonNegativeNumber(fields.priority) || Number.isNaN(optionalNumber(fields.priority)) ? "Must be a number" : found.priority,
+    }));
+  };
+  const isValid = () => Object.keys(problems()).length === 0 && !Number.isNaN(optionalNumber(fields.priority));
+  return { fields, set, setCustomFields, advanced, replace, errors, validate, isValid };
 }
 
 function makeTasks() {
@@ -595,6 +663,7 @@ function makeMetadata() {
 
 export type BasicInfoStore = ReturnType<typeof makeBasicInfo>;
 export type FilterStore = ReturnType<typeof makeFilter>;
+export type TaskDefaultsStore = ReturnType<typeof makeTaskDefaults>;
 export type TasksStore = ReturnType<typeof makeTasks>;
 export type EstimationStore = ReturnType<typeof makeEstimation>;
 export type ValidationStore = ReturnType<typeof makeValidation>;
@@ -603,6 +672,7 @@ export type MetadataStore = ReturnType<typeof makeMetadata>;
 export type AuthoringSectionStores = {
   "basic-info": BasicInfoStore;
   filter: FilterStore;
+  "task-defaults": TaskDefaultsStore;
   tasks: TasksStore;
   estimation: EstimationStore;
   validation: ValidationStore;
@@ -621,6 +691,7 @@ export function isAuthoringStoreReadyForReview(store: AuthoringSectionStores): b
   return [
     store["basic-info"],
     store.filter,
+    store["task-defaults"],
     store.tasks,
     store.estimation,
     store.validation,
@@ -776,6 +847,7 @@ function toTaskFields(task: TaskDefinition): EditableTask {
 export function createAuthoringStore(): AuthoringStore {
   const basicInfo = makeBasicInfo();
   const filter = makeFilter();
+  const taskDefaults = makeTaskDefaults();
   const tasks = makeTasks();
   const estimation = makeEstimation();
   const validation = makeValidation();
@@ -784,6 +856,7 @@ export function createAuthoringStore(): AuthoringStore {
   const stores: AuthoringSectionStores = {
     "basic-info": basicInfo,
     filter,
+    "task-defaults": taskDefaults,
     tasks,
     estimation,
     validation,
@@ -793,6 +866,7 @@ export function createAuthoringStore(): AuthoringStore {
   const reset = () => {
     basicInfo.replace(defaultBasicInfo());
     filter.replace(defaultFilter());
+    taskDefaults.replace(defaultTaskDefaults());
     tasks.replace(defaultTasks());
     estimation.replace(defaultEstimation());
     validation.replace(defaultValidation());
@@ -842,6 +916,18 @@ export function createAuthoringStore(): AuthoringStore {
         savedQueryIds: savedQuery?.id || savedQuery?.path ? [savedQuery.id ?? savedQuery.path ?? ""] : [],
       },
       advancedFilter,
+    );
+
+    const { tags: defaultTags, assignTo, priority, activity, customFields, ...advancedDefaults } = (template.taskDefaults ?? {}) as Record<string, unknown>;
+    taskDefaults.replace(
+      {
+        tags: Array.isArray(defaultTags) ? defaultTags.map(String) : [],
+        assignTo: assignTo === undefined ? "" : String(assignTo),
+        priority: priority === undefined ? "" : String(priority),
+        activity: activity === undefined ? "" : String(activity),
+        customFields: typeof customFields === "object" && customFields !== null ? (customFields as Record<string, CustomFieldValue>) : {},
+      },
+      advancedDefaults,
     );
 
     tasks.replace({ items: template.tasks.map(toTaskFields) });
@@ -937,6 +1023,7 @@ export function createAuthoringStore(): AuthoringStore {
       created: basicInfo.advanced.created,
       lastModified: basicInfo.advanced.lastModified,
       filter: buildFilter(filter),
+      taskDefaults: buildTaskDefaults(taskDefaults.fields, taskDefaults.advanced),
       tasks: buildTasks(tasks),
       taskType: basicInfo.advanced.taskType,
       estimation: buildEstimation(estimation),
@@ -984,6 +1071,7 @@ function describeTemplateIssues(
 ): string[] {
   return issues.map(({ path, message }) => {
     const [section, index] = path;
+    if (section === "taskDefaults") return `Task Defaults: ${message}`;
     if (section !== "tasks" || typeof index !== "number") return message;
     const title = items[index]?.fields.title.trim();
     return `Task ${index + 1}${title ? ` “${title}”` : ""}: ${message}`;
