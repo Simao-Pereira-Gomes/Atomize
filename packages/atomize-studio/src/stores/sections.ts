@@ -406,7 +406,20 @@ function makeTaskDefaults() {
     }));
   };
   const isValid = () => Object.keys(problems()).length === 0 && !Number.isNaN(optionalNumber(fields.priority));
-  return { fields, set, setCustomFields, advanced, replace, errors, validate, isValid };
+  /** What each Task inherits from the block, for greyed placeholders. Never written into Tasks. */
+  const inherited = () => ({
+    tags: [...fields.tags],
+    assignTo: fields.assignTo.trim() || undefined,
+    priority: fields.priority.trim() || undefined,
+    activity: fields.activity.trim() || undefined,
+    customFields: { ...(fields.customFields ?? {}) } as Record<string, CustomFieldValue>,
+  });
+  return { fields, set, setCustomFields, advanced, replace, errors, validate, isValid, inherited };
+}
+
+/** Inherited custom fields a Task has not set itself: the ones still shown as placeholders. */
+export function inheritedCustomFields(inherited: Record<string, CustomFieldValue>, own: Record<string, CustomFieldValue> | undefined): Record<string, CustomFieldValue> {
+  return Object.fromEntries(Object.entries(inherited).filter(([name]) => !(own && name in own)));
 }
 
 function makeTasks() {

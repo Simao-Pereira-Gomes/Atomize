@@ -486,11 +486,15 @@ tasks:
     title: "Review"
     estimationPercent: 60
     assignTo: "lead@company.com"   # keeps its own assignment
+  - id: "docs"
+    title: "Update docs"
+    estimationPercent: 0
+    assignTo: "@Unassigned"        # opts out of the default assignment
 ```
 
-Here "Design" is tagged `team-payments`, has activity `Development`, goes to the Story's assignee and carries the Story's release. "Security scan" is tagged `security` and `team-payments`. "Review" goes to the lead and keeps the other defaults. Mock Preview, Live Preview, Generate and `atomize template resolve` all show these effective values, and `template resolve` omits the `taskDefaults` block.
+Here "Design" is tagged `team-payments`, has activity `Development`, goes to the Story's assignee and carries the Story's release. "Security scan" is tagged `security` and `team-payments`. "Review" goes to the lead and keeps the other defaults. "Update docs" stays unassigned but is still tagged and carries the release. Mock Preview, Live Preview, Generate and `atomize template resolve` all show these effective values, and `template resolve` omits the `taskDefaults` block.
 
-`taskDefaults` is part of format 1.0 and was added without a format bump. A release older than the one that added it rejects the file with `Unrecognized key: "taskDefaults"`; upgrade Atomize to read it. From the release that added it onwards, any unknown field is reported as `unknown field "x": check the spelling, or upgrade Atomize if this field was added in a newer release`.
+`taskDefaults` is part of format 1.0 and was added without a format bump. It was first released in CLI 5.5.0, VS Code extension 0.9.0<!-- atomize:feature studio --> and Atomize Studio 0.9.0<!-- /atomize:feature -->. A release older than those rejects the file with `Unrecognized key: "taskDefaults"`; upgrade Atomize to read it. From the release that added it onwards, any unknown field is reported as `unknown field "x": check the spelling, or upgrade Atomize if this field was added in a newer release`.
 
 <!-- /atomize:section -->
 
@@ -609,7 +613,7 @@ tasks:
         percent: 70
 ```
 
-An anchor can name any value, not only a condition. To repeat a tag, assignment, priority, activity or custom field across Tasks, use [Task Defaults](#task-defaults) instead: they also reach inherited and Mixin Tasks, and Studio keeps them declared once. Keep these limits in mind:
+An anchor can name any value, not only a condition. To repeat a tag, assignment, priority, activity or custom field across Tasks, use [Task Defaults](#task-defaults) instead: they also reach inherited and Mixin Tasks<!-- atomize:feature studio -->, and Studio keeps them declared once<!-- /atomize:feature -->. Keep these limits in mind:
 
 - **Define the anchor where it's first used.** It must sit inside a field the template already has. The template schema rejects keys it doesn't know, so a top-level holding area such as `x-conditions:` fails validation with `unknown field "x-conditions"`.
 - **Anchors work inside one file only.** A template can't use an anchor defined in its `extends` parent or in a Mixin, and a Mixin can't use one from the template that includes it. To share tasks between files, use [composition](#composition) instead.

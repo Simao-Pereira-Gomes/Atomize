@@ -36,7 +36,7 @@ function SectionContent(props: { id: SectionId; stores: SectionStores; canReview
         <TaskDefaultsSection store={props.stores["task-defaults"]} grounding={props.grounding} />
       </Show>
       <Show when={props.id === "tasks"}>
-        <TasksSection store={props.stores.tasks} grounding={props.grounding} conditionWorkItemTypes={props.stores.filter.fields.workItemTypes} autoNormalize={props.autoNormalize} onAutoNormalizeChange={props.onAutoNormalizeChange} />
+        <TasksSection inherited={props.stores["task-defaults"].inherited} store={props.stores.tasks} grounding={props.grounding} conditionWorkItemTypes={props.stores.filter.fields.workItemTypes} autoNormalize={props.autoNormalize} onAutoNormalizeChange={props.onAutoNormalizeChange} />
       </Show>
       <Show when={props.id === "estimation"}>
         <EstimationSection
