@@ -3,7 +3,7 @@ import { logger } from "../logger";
 import type { TemplateCatalog } from "../services/template/template-catalog";
 import { getErrorMessage, TemplateCompositionError, TemplateLoadError } from "../utils/errors";
 import { TemplateComposer } from "./composer";
-import type { MixinTaskDefaults } from "./custom-field-verifier";
+import type { MixinTaskDefaults } from "./task-defaults";
 import { type MixinTemplate, MixinTemplateSchema, type TaskTemplate } from "./schema";
 import { TemplateDocument } from "./template-document";
 import { loadYamlFile } from "./template-file";

@@ -85,7 +85,7 @@ export async function runValidateCommandApplication(
   );
 
   const validationOptions = resolveValidationOptions(options);
-  const customFieldSummary = getCustomFieldVerificationSummary(template, connectionMode);
+  const customFieldSummary = getCustomFieldVerificationSummary(template, connectionMode, meta.mixins);
 
   const projectVerification = await deps.resolveProjectVerification(connectionMode, options);
   const result = await verifyTemplate(template, {

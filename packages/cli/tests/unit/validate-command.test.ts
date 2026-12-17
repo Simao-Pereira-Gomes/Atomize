@@ -123,6 +123,14 @@ describe("getTemplateSummary", () => {
     });
   });
 
+  test("counts a Mixin's Task Defaults custom fields in the summary", () => {
+    const template = makeTemplate("T", [{ customFields: { "Custom.ClientTier": "Enterprise" } }]);
+
+    expect(
+      getCustomFieldVerificationSummary(template, "offline", [{ ref: "./m.yaml", taskDefaults: { customFields: { "Custom.A": "1", "Custom.B": "2" } } }]),
+    ).toEqual({ count: 3, verificationStatus: "offline-unverified" });
+  });
+
   test("reports online custom field verification summary", () => {
     const template = makeTemplate("T", [
       { customFields: { "Custom.ClientTier": "Enterprise" } },

@@ -244,6 +244,34 @@ describe("verifyTemplate: Task Defaults custom fields", () => {
     ]);
   });
 
+  test("a bad Mixin default is reported once, at the Mixin block, not again at each Task it was applied to", async () => {
+    const composed = makeTemplate({
+      tasks: [{ title: "Scan", estimationPercent: 100, customFields: { "Custom.Nope": "x" } }],
+    });
+    const result = await verifyTemplate(composed, {
+      project: {
+        ...online(),
+        mixins: [{ ref: "./security.mixin.yaml", taskDefaults: { customFields: { "Custom.Nope": "x" } } }],
+      },
+    });
+
+    expect(result.project?.errors.map((e) => e.path)).toEqual(['mixins["./security.mixin.yaml"].taskDefaults.customFields["Custom.Nope"]']);
+  });
+
+  test("a Task's own bad field is still reported when a Mixin default has a different value for it", async () => {
+    const composed = makeTemplate({
+      tasks: [{ title: "Scan", estimationPercent: 100, customFields: { "Custom.Nope": "mine" } }],
+    });
+    const result = await verifyTemplate(composed, {
+      project: {
+        ...online(),
+        mixins: [{ ref: "./security.mixin.yaml", taskDefaults: { customFields: { "Custom.Nope": "x" } } }],
+      },
+    });
+
+    expect(result.project?.errors.map((e) => e.path)).toContain('tasks[0].customFields["Custom.Nope"]');
+  });
+
   test("Task-level checks still run alongside", async () => {
     const result = await verifyTemplate(makeTemplate({
       taskDefaults: { customFields: { "Custom.ClientTier": "Gold" } },

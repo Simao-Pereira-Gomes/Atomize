@@ -9,11 +9,11 @@ import type {
 import { ConfigurationError } from "../utils/errors";
 import {
   appendOfflineVerificationWarning,
-  type MixinTaskDefaults,
   verifyTemplateCustomFields,
 } from "./custom-field-verifier";
 import { hasEstimationMappingOverrides, verifyEstimationMapping } from "./estimation-verifier";
 import type { TaskTemplate } from "./schema";
+import type { MixinTaskDefaults } from "./task-defaults";
 import {
   TemplateValidator,
   type ValidationError,

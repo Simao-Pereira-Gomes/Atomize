@@ -9,6 +9,12 @@ import type { TaskDefaults, TaskDefinition, TaskTemplate } from "./schema";
  * `assignTo`, `priority` and `activity` fill in only where unset.
  */
 
+/** A Mixin included by a Template, identified by its reference, with the Task Defaults block it declares. */
+export interface MixinTaskDefaults {
+  ref: string;
+  taskDefaults?: TaskDefaults;
+}
+
 function combineTags(...lists: Array<readonly string[] | undefined>): string[] | undefined {
   const combined = [...new Set(lists.flatMap((list) => list ?? []))];
   return combined.length > 0 ? combined : undefined;

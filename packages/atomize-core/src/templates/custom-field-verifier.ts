@@ -1,6 +1,7 @@
 import { extractCustomFieldRefs } from "../core/condition-evaluator.js";
 import type { ADoFieldSchema } from "../platforms/interfaces/field-schema.interface";
-import type { TaskDefaults, TaskTemplate } from "./schema";
+import type { TaskTemplate } from "./schema";
+import type { MixinTaskDefaults } from "./task-defaults";
 import type { ValidationError, ValidationWarning } from "./validator";
 import { FixableWarningCode } from "./validator";
 
@@ -12,12 +13,6 @@ export interface CustomFieldVerificationSummary {
 export interface CustomFieldVerificationResult {
   errors: ValidationError[];
   warnings: ValidationWarning[];
-}
-
-/** A Mixin included by the Template, identified by its reference, with the Task Defaults block it declares. */
-export interface MixinTaskDefaults {
-  ref: string;
-  taskDefaults?: TaskDefaults;
 }
 
 /**
@@ -41,8 +36,12 @@ export async function verifyTemplateCustomFields(
   const check = (customFields: Record<string, string | number | boolean> | undefined, basePath: string) =>
     verifyCustomFieldEntries(customFields, basePath, schemaByRef, scope, errors, warnings);
 
+  // A Mixin's defaults are written into its Tasks, so an entry a Task carries unchanged from a Mixin's
+  // block is reported once, at the Mixin's own block path below, not again at each Task.
+  const fromMixins = mixinDefaultEntries(mixins);
   for (let i = 0; i < template.tasks.length; i++) {
-    check(template.tasks[i]?.customFields, `tasks[${i}].customFields`);
+    const own = Object.entries(template.tasks[i]?.customFields ?? {}).filter(([refName, value]) => !fromMixins.has(entryKey(refName, value)));
+    check(own.length > 0 ? Object.fromEntries(own) : undefined, `tasks[${i}].customFields`);
   }
 
   check(template.taskDefaults?.customFields, "taskDefaults.customFields");
@@ -54,6 +53,12 @@ export async function verifyTemplateCustomFields(
   await verifyConditionFieldReferences(template, getSchemas, errors, warnings);
 
   return { errors, warnings };
+}
+
+const entryKey = (refName: string, value: string | number | boolean) => `${refName}\u0000${typeof value}\u0000${value}`;
+
+function mixinDefaultEntries(mixins: MixinTaskDefaults[]): Set<string> {
+  return new Set(mixins.flatMap((mixin) => Object.entries(mixin.taskDefaults?.customFields ?? {}).map(([refName, value]) => entryKey(refName, value))));
 }
 
 function verifyCustomFieldEntries(
@@ -158,10 +163,12 @@ export function checkValueType(
 export function getCustomFieldVerificationSummary(
   template: TaskTemplate,
   connectionMode: "offline" | "online",
+  mixins: MixinTaskDefaults[] = [],
 ): CustomFieldVerificationSummary {
+  const declared = [template.taskDefaults, ...mixins.map((mixin) => mixin.taskDefaults)];
   const count = template.tasks.reduce((sum, task) => {
     return sum + Object.keys(task.customFields ?? {}).length;
-  }, Object.keys(template.taskDefaults?.customFields ?? {}).length);
+  }, declared.reduce((sum, defaults) => sum + Object.keys(defaults?.customFields ?? {}).length, 0));
 
   if (count === 0) {
     return {
@@ -183,15 +190,15 @@ export function appendOfflineVerificationWarning(
     errors: ValidationError[];
     warnings: ValidationWarning[];
   },
-  customFieldTaskCount: number,
+  customFieldBlockCount: number,
   strict: boolean,
 ): void {
-  if (customFieldTaskCount === 0) return;
+  if (customFieldBlockCount === 0) return;
 
   const warning: ValidationWarning = {
     path: "tasks[*].customFields",
     message:
-      `${customFieldTaskCount} task(s) have custom fields that could not be verified. ` +
+      `${customFieldBlockCount} task(s) have custom fields that could not be verified. ` +
       "Run with --profile <name> (or choose Online when prompted) to validate field names, types, and picklist values.",
   };
 
