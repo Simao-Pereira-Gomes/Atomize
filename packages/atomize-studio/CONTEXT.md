@@ -58,7 +58,10 @@ Once opened, saving offers two actions: **Save** writes the current content back
 _Avoid_: assuming Open always produces a new, detached Template like the other Starting Paths (it is the one exception; assuming a Template opened and saved in place keeps its `extends`/`mixins`) Open permanently flattens those the first time a composed file is opened in Studio, even for a trivial in-place edit; conflating a resolution failure (companion process unreachable, or a referenced parent/mixin not found) with `wrong-format`: resolution failure says nothing about the picked file's own content and is reported separately.
 
 **Authoring Store**:
-The single source of truth for the Template being authored in Atomize Studio. The Review section and Starting Path loaders read from it. Its `serialise` operation is all-or-nothing: it throws unless every section already validates, so there is no partial or incremental YAML view of an in-progress Template.
+The single source of truth for the Template being authored in Atomize Studio. The Review section and Starting Path loaders read from it. Its `serialise` operation is all-or-nothing: it throws unless every section already validates, so there is no partial or incremental YAML view of an in-progress Template. A Template opened from a file is written back through that file's Template Document, so its comments and anchors survive a save.
+
+**Task Defaults section**:
+The builder section, between Filter and Tasks, that edits the Template's own `taskDefaults` block (see Task Defaults in the shared glossary). Custom fields come from Grounded Field Options when a Connection Profile is selected and are typed in otherwise. Saving writes the block once and never copies it into Tasks. An AI draft with an invalid block keeps it, with inline errors, for editing.
 
 **Task Auto-normalisation**:
 An opt-in, in-memory Task Builder behavior for Percentage-mode Tasks that preserves a valid edited Task percentage and proportionally redistributes the remaining percentage among its valid sibling Tasks. It is not part of a Template and is never written into its Atomize YAML File.

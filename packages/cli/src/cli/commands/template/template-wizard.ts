@@ -1,6 +1,6 @@
 import { confirm, select } from "@clack/prompts";
 import type { ADoFieldSchema } from "@sppg2001/atomize-core/platforms/interfaces/field-schema.interface";
-import { copyCount, DEFAULT_MAX_REPEAT, type TaskDefinition, type TaskTemplate } from "@sppg2001/atomize-core/templates/schema";
+import { copyCount, DEFAULT_MAX_REPEAT, type TaskDefaults, type TaskDefinition, type TaskTemplate } from "@sppg2001/atomize-core/templates/schema";
 import { CancellationError, getErrorMessage } from "@sppg2001/atomize-core/utils/errors";
 import { normalizeEstimationPercentages } from "@sppg2001/atomize-schema";
 import chalk from "chalk";
@@ -126,10 +126,30 @@ export function displayTemplatePreview(template: TaskTemplate): void {
   output.print(chalk.cyan("═".repeat(50)));
   displayBasicInfo(template);
   displayFilterConfig(template);
+  displayTaskDefaults(template);
   displayTasksSummary(template);
   displayEstimationConfig(template);
   displayValidationConfig(template);
   displayMetadata(template);
+}
+
+/**
+ * Display the Template's Task Defaults, when it declares any
+ */
+function displayTaskDefaults(template: TaskTemplate): void {
+  const defaults = template.taskDefaults;
+  if (!defaults) return;
+
+  output.print(chalk.cyan("\nTask Defaults (applied to every Task):"));
+  if (defaults.tags?.length) output.print(`  Tags: ${defaults.tags.join(", ")}`);
+  if (defaults.assignTo) output.print(`  Assigned to: ${defaults.assignTo}`);
+  if (defaults.priority !== undefined) output.print(`  Priority: ${defaults.priority}`);
+  if (defaults.activity) output.print(`  Activity: ${defaults.activity}`);
+  if (defaults.customFields) {
+    for (const [name, value] of Object.entries(defaults.customFields)) {
+      output.print(`  ${name}: ${value}`);
+    }
+  }
 }
 
 /**
@@ -269,6 +289,7 @@ async function editTemplate(template: TaskTemplate, ctx: TemplateWizardContext):
           value: "basic",
         },
         { label: "Filter Configuration", value: "filter" },
+        { label: "Task Defaults", value: "taskDefaults" },
         { label: "Tasks", value: "tasks" },
         { label: "Estimation Settings", value: "estimation" },
         { label: "Validation Rules", value: "validation" },
@@ -314,6 +335,16 @@ async function editTemplate(template: TaskTemplate, ctx: TemplateWizardContext):
         template.tasks,
         ctx.fieldSchemas,
         ctx.storyFieldSchemas,
+        template.taskDefaults,
+      );
+    })
+    .with("taskDefaults", async () => {
+      output.print(chalk.cyan("\nEditing Task Defaults\n"));
+      const { configureTaskDefaults } = await import("./task-defaults-wizard");
+      template.taskDefaults = await configureTaskDefaults(
+        ctx.fieldSchemas,
+        ctx.storyFieldSchemas,
+        template.taskDefaults,
       );
     })
     .with("estimation", async () => {
@@ -441,6 +472,7 @@ export async function configureTasksWithValidation(
   fieldSchemas: ADoFieldSchema[],
   storyFieldSchemas: ADoFieldSchema[],
   defaults?: TaskDefinition[],
+  taskDefaults?: TaskDefaults,
 ): Promise<TaskDefinition[]> {
   if (defaults && defaults.length > 0) {
     output.print(chalk.gray(`\nExisting tasks (${defaults.length}):`));
@@ -453,7 +485,7 @@ export async function configureTasksWithValidation(
 
   while (true) {
     try {
-      const tasks = await collectTasks(fieldSchemas, storyFieldSchemas);
+      const tasks = await collectTasks(fieldSchemas, storyFieldSchemas, taskDefaults);
       await handleEstimationNormalization(tasks);
       return tasks;
     } catch (error) {
@@ -472,6 +504,7 @@ export async function configureTasksWithValidation(
 async function collectTasks(
   fieldSchemas: ADoFieldSchema[],
   storyFieldSchemas: ADoFieldSchema[],
+  taskDefaults?: TaskDefaults,
 ): Promise<TaskDefinition[]> {
   showStepHint("tasks");
 
@@ -483,7 +516,7 @@ async function collectTasks(
     output.print(chalk.gray(`\nTask #${taskCounter}:`));
 
     const wantsAdvanced = await promptForAdvancedOptions();
-    const task = await buildTaskDefinition(taskCounter === 1, wantsAdvanced, fieldSchemas, storyFieldSchemas);
+    const task = await buildTaskDefinition(taskCounter === 1, wantsAdvanced, fieldSchemas, storyFieldSchemas, undefined, taskDefaults);
 
     tasks.push(task);
     taskCounter++;
@@ -613,6 +646,7 @@ export async function editTasksInteractively(
   tasks: TaskDefinition[],
   fieldSchemas: ADoFieldSchema[],
   storyFieldSchemas: ADoFieldSchema[],
+  taskDefaults?: TaskDefaults,
 ): Promise<TaskDefinition[]> {
   let currentTasks = [...tasks];
 
@@ -668,6 +702,7 @@ export async function editTasksInteractively(
           fieldSchemas,
           storyFieldSchemas,
           currentTasks[idx],
+          taskDefaults,
         );
         break;
       }
@@ -681,6 +716,8 @@ export async function editTasksInteractively(
             wantsAdvanced,
             fieldSchemas,
             storyFieldSchemas,
+            undefined,
+            taskDefaults,
           ),
         );
         break;
@@ -706,7 +743,7 @@ export async function editTasksInteractively(
           }),
         );
         if (confirmed) {
-          currentTasks = await configureTasksWithValidation(fieldSchemas, storyFieldSchemas);
+          currentTasks = await configureTasksWithValidation(fieldSchemas, storyFieldSchemas, undefined, taskDefaults);
           editing = false;
         }
         break;

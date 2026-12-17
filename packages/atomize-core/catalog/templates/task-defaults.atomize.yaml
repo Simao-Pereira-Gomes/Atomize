@@ -1,0 +1,49 @@
+formatVersion: "1.0"
+name: "Task Defaults"
+description: "Example of declaring Task attributes once with taskDefaults. Replace the illustrative values with ones from your project."
+author: "Atomize"
+
+filter:
+  # Change this to the Work Item type used by your project.
+  workItemTypes: ["User Story"]
+  excludeIfHasTasks: true
+
+# taskDefaults is declared once and every Task in this Template receives it.
+# Mixins and an extended parent can declare their own; the closest value wins:
+# the Task's own value, then its Mixin's, then this Template's, then the parent's.
+taskDefaults:
+  # tags are combined with each Task's own tags (the Task's own come first).
+  # This is not the Template-level `tags` field, which is for Catalog discovery only.
+  tags: ["example-tag"]
+  # assignTo, priority and activity fill in only where a Task leaves them unset.
+  assignTo: "@ParentAssignee"
+  priority: 2
+  activity: "Development"
+  # customFields are combined by reference name. A Task's own value for the same
+  # field wins. Replace this with a custom field that exists in your project.
+  customFields:
+    Custom.Example: "${story.title}"
+
+tasks:
+  # Receives every default above.
+  - id: "implement"
+    title: "Implement: ${story.title}"
+    estimationPercent: 50
+
+  # Keeps its own assignment and adds its own tag; priority, activity and the
+  # custom field still come from taskDefaults, and the tags are combined.
+  - id: "review"
+    title: "Review: ${story.title}"
+    estimationPercent: 30
+    assignTo: "@Me"
+    tags: ["review"]
+    dependsOn: ["implement"]
+
+  # Opts out of the default assignment with @Unassigned and overrides the
+  # default custom field for this Task only.
+  - id: "document"
+    title: "Document: ${story.title}"
+    estimationPercent: 20
+    assignTo: "@Unassigned"
+    customFields:
+      Custom.Example: "Documentation"

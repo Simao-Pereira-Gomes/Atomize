@@ -5,6 +5,10 @@ export function TagChipInput(props: {
   label: string;
   schemaPath?: string;
   value: string[];
+  /** Tags the field inherits (e.g. from Task Defaults): shown greyed, never part of `value`. */
+  inherited?: string[];
+  /** Hover text for an inherited tag, naming where it comes from. */
+  inheritedTitle?: string;
   placeholder?: string;
   onChange: (v: string[]) => void;
   /** Rendered next to the label, e.g. a compact format-toggle pill. */
@@ -34,6 +38,9 @@ export function TagChipInput(props: {
       </div>
       <div class="sk-combobox-control tag-control">
         <div class="sk-combobox-value">
+          <For each={(props.inherited ?? []).filter((tag) => !props.value.includes(tag))}>
+            {(tag) => <span class="ms-chip opacity-50" title={props.inheritedTitle ?? "Inherited"} data-inherited="true">{tag}</span>}
+          </For>
           <For each={props.value}>
             {(tag) => (
               <span class="ms-chip">

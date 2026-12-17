@@ -24,7 +24,7 @@ export function StartingPathPicker(props: {
   onScratch: () => void;
   onBrowseCatalog: () => void;
   onAIDraft: (template: ReturnType<typeof parseAIDraftResponse>, workProject: string, grounding?: GroundedFieldOptions) => void;
-  onOpen: (template: TaskTemplate, path: string) => void;
+  onOpen: (template: TaskTemplate, path: string, source: string, flattened: boolean) => void;
   catalogAvailable?: Accessor<boolean>;
   /** A draft can be parked here (via Back) with no other way back to it — see ADR-0051 addendum. */
   hasActiveDraft?: Accessor<boolean>;
@@ -87,7 +87,7 @@ export function StartingPathPicker(props: {
       const result = await openLocalFile();
       if (result.kind === "cancelled") return;
       if (result.kind === "wrong-format") { setOpenError(result.message); return; }
-      props.onOpen(result.template, result.path);
+      props.onOpen(result.template, result.path, result.source, result.flattened);
     } catch (error) {
       setOpenError(error instanceof Error ? error.message : "We could not open that file.");
     } finally {

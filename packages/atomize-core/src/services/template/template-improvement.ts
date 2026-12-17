@@ -47,7 +47,8 @@ export function buildImprovePrompt(request: ImproveRequest, prevErrors?: string[
   if (isComposedTemplate(request.template)) {
     sections.push(
       `This template inherits from a parent Template or Mixins (extends/mixins). Its fully composed form is below, for context only:\n${stringify(request.resolvedTemplate)}\n` +
-        "Tasks that appear only in the composed form are inherited. Never copy them into the template's own tasks, and never change extends, mixins, or origin. If an inherited task deserves a change, say so in improvementNotes instead.",
+        "Tasks that appear only in the composed form are inherited. Never copy them into the template's own tasks, and never change extends, mixins, or origin. If an inherited task deserves a change, say so in improvementNotes instead.\n" +
+        "Its taskDefaults in the composed form combine the parent's and the Mixins' with the template's own. You may change only the taskDefaults in the template above; never copy a value inherited from the parent or a Mixin into the template's own taskDefaults.",
     );
   }
 
@@ -94,17 +95,64 @@ export function protectInheritance(
     ...(source.mixins !== undefined ? { mixins: source.mixins } : {}),
     ...(source.origin !== undefined ? { origin: source.origin } : {}),
   };
-  if (!isComposedTemplate(source) || !Array.isArray(proposal.tasks)) return { proposal: protectedProposal, notes: [] };
+  if (!isComposedTemplate(source)) return { proposal: protectedProposal, notes: [] };
+
+  const notes: string[] = protectTaskDefaults(protectedProposal, source, resolved);
+  if (!Array.isArray(proposal.tasks)) return { proposal: protectedProposal, notes };
 
   const ownKeys = new Set((source.tasks ?? []).map(taskKey));
   const inheritedKeys = new Set(resolved.tasks.map(taskKey).filter((key) => !ownKeys.has(key)));
-  const notes: string[] = [];
   protectedProposal.tasks = proposal.tasks.filter((task) => {
     if (!isTask(task) || !inheritedKeys.has(taskKey(task))) return true;
     notes.push(`Left "${task.title}" alone: it comes from the parent Template or a Mixin. Change it there if it needs improving.`);
     return false;
   });
   return { proposal: protectedProposal, notes };
+}
+
+/**
+ * Takes out of the proposal's `taskDefaults` any value the model copied from the parent or a Mixin:
+ * a value the source's own block lacks but the composed Template's block has, unchanged. Values the
+ * Template sets itself, including ones that override an inherited single value, stay.
+ */
+function protectTaskDefaults(proposal: Record<string, unknown>, source: TaskTemplate, resolved: TaskTemplate): string[] {
+  const proposed = proposal.taskDefaults;
+  if (typeof proposed !== "object" || proposed === null || Array.isArray(proposed)) return [];
+  const own = source.taskDefaults ?? {};
+  const composed = resolved.taskDefaults ?? {};
+  const kept: Record<string, unknown> = {};
+  const dropped: string[] = [];
+
+  for (const [key, value] of Object.entries(proposed)) {
+    if (key === "tags" && Array.isArray(value)) {
+      const inherited = (item: unknown) => !(own.tags ?? []).includes(item as string) && (composed.tags ?? []).includes(item as string);
+      const tags = value.filter((tag) => !inherited(tag));
+      dropped.push(...value.filter(inherited).map((tag) => `tags "${String(tag)}"`));
+      if (tags.length > 0) kept.tags = tags;
+    } else if (key === "customFields" && typeof value === "object" && value !== null) {
+      const fields: Record<string, unknown> = {};
+      for (const [name, fieldValue] of Object.entries(value)) {
+        if (!(name in (own.customFields ?? {})) && name in (composed.customFields ?? {}) && hasSameValue(fieldValue, composed.customFields?.[name])) {
+          dropped.push(`customFields "${name}"`);
+        } else fields[name] = fieldValue;
+      }
+      if (Object.keys(fields).length > 0) kept.customFields = fields;
+    } else {
+      const ownValue = (own as Record<string, unknown>)[key];
+      const composedValue = (composed as Record<string, unknown>)[key];
+      if (ownValue === undefined && composedValue !== undefined && hasSameValue(value, composedValue)) dropped.push(key);
+      else kept[key] = value;
+    }
+  }
+
+  if (Object.keys(kept).length > 0) proposal.taskDefaults = kept;
+  else delete proposal.taskDefaults;
+  if (dropped.length === 0) return [];
+  return [`Left taskDefaults ${dropped.join(", ")} alone: they come from the parent Template or a Mixin. Change them there if they need improving.`];
+}
+
+function hasSameValue(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 function isTask(value: unknown): value is TaskDefinition {

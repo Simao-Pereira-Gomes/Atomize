@@ -1,6 +1,6 @@
 import { confirm, select, text } from "@clack/prompts";
 import type { ADoFieldSchema } from "@sppg2001/atomize-core/platforms/interfaces/field-schema.interface";
-import type { Condition, EstimationPercentCondition, TaskDefinition } from "@sppg2001/atomize-core/templates/schema";
+import type { Condition, EstimationPercentCondition, TaskDefaults, TaskDefinition } from "@sppg2001/atomize-core/templates/schema";
 import {
   createCommandOutput,
   resolveCommandOutputPolicy,
@@ -302,16 +302,22 @@ export async function configureBasicTaskInfo(
   };
 }
 
+export const KEEP_TASK_DEFAULT = "__task_default__";
+
 /**
- * Configure task assignment
+ * Configure task assignment.
+ * When the Template's Task Defaults already assign Tasks (`inherited`), the first and pre-selected
+ * choice keeps that default: the Task then leaves `assignTo` unset instead of overriding it.
  */
-export async function configureTaskAssignment(): Promise<string | undefined> {
+export async function configureTaskAssignment(inherited?: string): Promise<string | undefined> {
   const result = await promptConditionalSelect({
     selectPrompt: {
       name: "assignmentType",
       message: "Assign to:",
-      choices: ChoiceSets.assignmentTypes,
-      defaultValue: "@ParentAssignee",
+      choices: inherited
+        ? [{ label: `Task Defaults (${inherited})`, value: KEEP_TASK_DEFAULT }, ...ChoiceSets.assignmentTypes]
+        : ChoiceSets.assignmentTypes,
+      defaultValue: inherited ? KEEP_TASK_DEFAULT : "@ParentAssignee",
     },
     conditionalPrompt: {
       name: "customEmail",
@@ -321,6 +327,7 @@ export async function configureTaskAssignment(): Promise<string | undefined> {
     },
   });
 
+  if (result.value === KEEP_TASK_DEFAULT) return undefined;
   return result.value === "custom" ? result.customValue : result.value;
 }
 
@@ -467,6 +474,7 @@ export async function buildTaskDefinition(
   fieldSchemas: ADoFieldSchema[],
   storyFieldSchemas: ADoFieldSchema[],
   defaults?: TaskDefinition,
+  taskDefaults?: TaskDefaults,
 ): Promise<TaskDefinition> {
   const basic = await configureBasicTaskInfo(isFirstTask, storyFieldSchemas, defaults);
 
@@ -485,12 +493,13 @@ export async function buildTaskDefinition(
   }
 
   if (includeAdvanced) {
-    const assignTo = await configureTaskAssignment();
+    const assignTo = await configureTaskAssignment(taskDefaults?.assignTo);
     if (assignTo) {
       taskDef.assignTo = assignTo;
     }
-    const activity = await configureTaskActivity(fieldSchemas, defaults?.activity);
-    if (activity) {
+    const activity = await configureTaskActivity(fieldSchemas, defaults?.activity ?? taskDefaults?.activity);
+    // Matching the Template's default says nothing new; leaving it unset keeps it following the default.
+    if (activity && activity !== taskDefaults?.activity) {
       taskDef.activity = activity;
     }
     const tags = await configureTaskTags(defaults?.tags);

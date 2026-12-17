@@ -158,7 +158,7 @@ export async function validateOnline(params: OnlineValidationParams, signal: Abo
   try {
     const adapter = await abortable(connectTo(params.connection), signal);
     return await abortable(verifyTemplate(params.template, {
-      project: { mode: "online", platform: projectVerificationPlatform(adapter) },
+      project: { mode: "online", platform: projectVerificationPlatform(adapter), mixins: params.mixins },
     }), signal);
   } catch (error) {
     if (signal.aborted) throw error;

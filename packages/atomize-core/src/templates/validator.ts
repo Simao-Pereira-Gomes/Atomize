@@ -28,6 +28,8 @@ export interface ValidationError {
   message: string;
   code: string;
   suggestion?: string;
+  /** For `unrecognized_keys`: the unknown fields, which are children of `path`. */
+  unknownKeys?: string[];
 }
 
 /** Stable codes for fixable warnings. Once published, rename = major version bump. */
@@ -367,6 +369,7 @@ export class TemplateValidator {
         message: err.message,
         code,
         suggestion: this.getSuggestionForError(err, code),
+        ...(err.code === "unrecognized_keys" ? { unknownKeys: err.keys } : {}),
       };
     });
   }

@@ -201,7 +201,9 @@ async function checkDocs() {
       const page = relative(directory, path).replaceAll("\\", "/").replace(/(?:^|\/)index\.html$/, "");
       const description = document.querySelector('meta[name="description"]')?.getAttribute("content") ?? "";
       if (isHiddenPage(page)) failures.push(`${path}: unpublished Studio page was built`);
-      if (/(?<!Visual )Studio/.test(`${content?.textContent ?? ""} ${description} ${document.title}`)) failures.push(`${path}: mentions Studio while its documentation is unpublished; mark it with <!-- atomize:feature studio -->`);
+      // The generated Schema Reference names the first release of each surface that reads a field, Studio included.
+      const isSchemaReference = page === schemaRoute.replaceAll("/", " ").trim().replaceAll(" ", "/");
+      if (!isSchemaReference && /(?<!Visual )Studio/.test(`${content?.textContent ?? ""} ${description} ${document.title}`)) failures.push(`${path}: mentions Studio while its documentation is unpublished; mark it with <!-- atomize:feature studio -->`);
       if (content?.querySelector('a[href*="/studio/"], a[href*="getting-started/studio"], a[href*="Atomize-Studio.md"]')) failures.push(`${path}: links to Studio documentation while it is unpublished`);
     }
   }
@@ -228,7 +230,7 @@ async function checkDocs() {
   for (const [route, title, anchors] of [
     ["reference/templates", "Template structure", ["overview", "file-identity", "file-naming"]],
     ["reference/templates/filter", "Choose Stories with filters", ["special-values", "date-filters", "savedquery"]],
-    ["reference/templates/tasks", "Define Tasks", ["variable-interpolation", "assignment-patterns", "task-custom-fields", "task-dependencies", "repeated-tasks"]],
+    ["reference/templates/tasks", "Define Tasks", ["variable-interpolation", "assignment-patterns", "task-custom-fields", "task-defaults", "task-dependencies", "repeated-tasks"]],
     ["reference/templates/conditions", "Add conditions", ["conditional-tasks", "conditional-estimation"]],
     ["reference/templates/estimation", "Estimate Tasks", ["estimation-terms", "from-story-estimate-to-task-estimate", "unresolvable-story-estimates", "estimation-field-mapping", "check-estimation-against-your-project", "task-creation"]],
     ["reference/templates/validation", "Validation, metadata, and retired fields", ["metadata", "deprecated-fields"]],

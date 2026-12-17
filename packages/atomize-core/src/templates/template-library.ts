@@ -13,7 +13,7 @@ import {
   type TemplateInstallScope,
 } from "../services/template/template-install-source";
 import type { TaskTemplate } from "./schema";
-import { type CompositionMeta, TemplateComposition } from "./template-composition";
+import { type ComposedTemplate, type CompositionMeta, TemplateComposition } from "./template-composition";
 import { loadYamlFile } from "./template-file";
 import { verifyTemplate } from "./template-verification";
 import {
@@ -168,6 +168,11 @@ export class TemplateLibrary {
     }
     const composed = await this.composition.loadFile(source);
     return { ...composed, source: { kind: "file", input: source, path: source } };
+  }
+
+  /** Loads a Resolved Template from the text of an unsaved draft; only catalog refs can compose. */
+  async loadDraft(content: string): Promise<ComposedTemplate> {
+    return await this.composition.loadDraft(content);
   }
 
   private async loadUrl(url: string, options: TemplateSourceOptions): Promise<ResolvedTemplateSource> {

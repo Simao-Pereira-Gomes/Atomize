@@ -129,7 +129,60 @@ describe('resolvePathToRange', () => {
 	});
 });
 
+describe('resolvePathToRange for a Mixin block', () => {
+	it('lands a Mixin Task Defaults issue on the mixins entry, not on this file\'s own taskDefaults', async () => {
+		mock.module('vscode', () => baseVscodeMock());
+		const { resolvePathToRange } = await import(`../validation/diagnostics.js?t=${Date.now()}-mixin-block`);
+		const text = [
+			'name: Composed',
+			'mixins:',
+			'  - ./a.mixin.yaml',
+			'  - ./security.mixin.yaml',
+			'taskDefaults:',
+			'  customFields:',
+			'    Custom.Nope: x',
+			'tasks:',
+			'  - title: One',
+		].join('\n');
+		const doc = { getText: () => text, lineAt: (line: number) => ({ text: text.split('\n')[line] ?? '' }) };
+
+		const range = resolvePathToRange('mixins["./security.mixin.yaml"].taskDefaults.customFields["Custom.Nope"]', doc as never);
+		expect(range.start.line).toBe(3);
+
+		const unlisted = resolvePathToRange('mixins["./other.mixin.yaml"].taskDefaults.customFields["Custom.Nope"]', doc as never);
+		expect(unlisted.start.line).toBe(1);
+	});
+});
+
 describe('makeDiagnostic', () => {
+	it('puts the unknown-field hint on the unknown key, at the root, in taskDefaults and in a task', async () => {
+		mock.module('vscode', () => baseVscodeMock());
+		const { TemplateValidator } = await import('@sppg2001/atomize-core/templates/validator');
+		const { makeDiagnostic } = await import(`../validation/diagnostics.js?t=${Date.now()}-unknown-key`);
+		const text = [
+			'name: Unknown',
+			'foo: 1',
+			'taskDefaults:',
+			'  priority: 2',
+			'  tagz: [team]',
+			'tasks:',
+			'  - title: One',
+			'  - title: Two',
+			'    bar: 1',
+		].join('\n');
+		const doc = { getText: () => text, lineAt: (line: number) => ({ text: text.split('\n')[line] ?? '' }) };
+		const result = new TemplateValidator().validate({
+			name: 'Unknown', filter: {}, foo: 1, taskDefaults: { priority: 2, tagz: ['team'] },
+			tasks: [{ title: 'One' }, { title: 'Two', bar: 1 }],
+		} as never);
+		const diagnostics = result.errors.map(e => makeDiagnostic(e.path, e.message, 0, doc as never, e.code, e.unknownKeys));
+		const lineOf = (key: string) => diagnostics.find(d => d.message.includes(`"${key}"`));
+		expect(lineOf('foo')?.range.start.line).toBe(1);
+		expect(lineOf('tagz')?.range.start.line).toBe(4);
+		expect(lineOf('bar')?.range.start.line).toBe(8);
+		expect(lineOf('foo')?.message).toContain('check the spelling, or upgrade Atomize');
+	});
+
 	it('shows a final allocation range error on the task percentage field', async () => {
 		mock.module('vscode', () => baseVscodeMock());
 		const { TemplateValidator } = await import('@sppg2001/atomize-core/templates/validator');
@@ -296,5 +349,49 @@ describe('loadFailureResult', () => {
 	it('leaves other failures to the existing notification', async () => {
 		const { loadFailureResult } = await load();
 		expect(loadFailureResult(new Error('disk on fire'), text)).toBeUndefined();
+	});
+});
+
+describe('validating an unsaved draft', () => {
+	async function validateDraft(text: string, name: string) {
+		mock.module('vscode', () => baseVscodeMock());
+		// Other suites replace this module process-wide; pin it to a real library for this test.
+		const { TemplateLibrary } = await import('@sppg2001/atomize-core');
+		mock.module('../core-library.js', () => ({ createTemplateLibrary: () => new TemplateLibrary({ packageRoot: __dirname }) }));
+		const { runDiagnosticValidation } = await import(`../validation/diagnostics.js?t=${Date.now()}-${name}`);
+		const lines = text.split('\n');
+		const doc = {
+			uri: { toString: () => 'untitled:Untitled-1', fsPath: '/Untitled-1', scheme: 'untitled' },
+			isUntitled: true,
+			getText: () => text,
+			lineAt: (line: number) => ({ text: lines[line] ?? '' }),
+		};
+		const set = mock(() => {});
+		const onError = mock(() => {});
+		runDiagnosticValidation(doc as never, { set } as never, undefined, onError);
+		await new Promise(resolve => setTimeout(resolve, 200));
+		expect(onError).not.toHaveBeenCalled();
+		const items = ((set.mock.calls[0] as unknown[])[1]) as Array<{ code?: string; message: string; range: { start: { line: number } } }>;
+		return items;
+	}
+
+	it('validates the buffer instead of reading a file that does not exist', async () => {
+		const items = await validateDraft('name: Draft\nfilter: {}\ntasks:\n  - title: Implement\n    estimationPercent: 100', 'draft-ok');
+		expect(items.map(item => item.code)).not.toContain('TEMPLATE_LOAD_FAILED');
+		expect(items.map(item => item.message).join('\n')).not.toContain('ENOENT');
+	});
+
+	it('marks a relative extends on its own line instead of failing the whole file', async () => {
+		const items = await validateDraft('name: Draft\nextends: ./base.atomize.yaml\nfilter: {}\ntasks:\n  - title: Implement', 'draft-extends');
+		expect(items).toHaveLength(1);
+		expect(items[0]?.code).toBe('TEMPLATE_COMPOSITION_FAILED');
+		expect(items[0]?.range.start.line).toBe(1);
+		expect(items[0]?.message).toContain('unsaved');
+	});
+
+	it('marks a relative mixin on mixins', async () => {
+		const items = await validateDraft('name: Draft\nmixins:\n  - ./review.mixin.yaml\nfilter: {}\ntasks:\n  - title: Implement', 'draft-mixin');
+		expect(items[0]?.code).toBe('TEMPLATE_COMPOSITION_FAILED');
+		expect(items[0]?.range.start.line).toBe(1);
 	});
 });
