@@ -345,7 +345,7 @@ export type TaskDefaults = z.infer<typeof TaskDefaultsSchema>;
 
 const TaskDefaultsFieldSchema = TaskDefaultsSchema
   .describe(
-    "Task Defaults: attributes declared once and applied to each Task this Template produces, including inherited and Mixin Tasks. Added to format 1.0; releases before it report it as an unrecognized key.",
+    "Task Defaults: attributes declared once and applied to each Task this Template produces, including inherited and Mixin Tasks. Added to format 1.0 without a format bump. First read by CLI 5.5.0 and VS Code extension 0.9.0; earlier releases report it as an unrecognized key, so upgrade to use it.",
   )
   .meta({ "x-atomize-rules": [
     "Closest value wins: the Task's own value, then its Mixin's Task Defaults, then this Template's, then the extends parent's.",

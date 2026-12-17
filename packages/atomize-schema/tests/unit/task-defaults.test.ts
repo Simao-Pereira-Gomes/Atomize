@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
 import { diffTemplates, ExtendingTaskTemplateSchema, MixinTemplateSchema, TaskTemplateSchema } from "../../src/index";
 
@@ -48,5 +49,13 @@ describe("taskDefaults in the schema", () => {
     expect(diffTemplates(before, after).fieldChanges).toEqual([
       { path: ["taskDefaults", "priority"], before: 2, after: 1 },
     ]);
+  });
+});
+
+describe("taskDefaults Schema Reference entry", () => {
+  test("names the first CLI and extension releases that read it", () => {
+    const description = readFileSync(new URL("../../../atomize-schema-reference/schema/atomize-template.schema.json", import.meta.url), "utf8");
+    expect(description).toContain("CLI 5.5.0");
+    expect(description).toContain("VS Code extension 0.9.0");
   });
 });

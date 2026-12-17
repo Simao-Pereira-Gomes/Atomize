@@ -701,7 +701,7 @@
             }
           },
           "additionalProperties": false,
-          "description": "Task Defaults: attributes declared once and applied to each Task this Template produces, including inherited and Mixin Tasks. Added to format 1.0; releases before it report it as an unrecognized key.",
+          "description": "Task Defaults: attributes declared once and applied to each Task this Template produces, including inherited and Mixin Tasks. Added to format 1.0 without a format bump. First read by CLI 5.5.0 and VS Code extension 0.9.0; earlier releases report it as an unrecognized key, so upgrade to use it.",
           "x-atomize-rules": [
             "Closest value wins: the Task's own value, then its Mixin's Task Defaults, then this Template's, then the extends parent's.",
             "tags and customFields are combined; assignTo, priority and activity fill in only where a Task leaves them unset.",
@@ -1685,7 +1685,7 @@
             }
           },
           "additionalProperties": false,
-          "description": "Task Defaults: attributes declared once and applied to each Task this Template produces, including inherited and Mixin Tasks. Added to format 1.0; releases before it report it as an unrecognized key.",
+          "description": "Task Defaults: attributes declared once and applied to each Task this Template produces, including inherited and Mixin Tasks. Added to format 1.0 without a format bump. First read by CLI 5.5.0 and VS Code extension 0.9.0; earlier releases report it as an unrecognized key, so upgrade to use it.",
           "x-atomize-rules": [
             "Closest value wins: the Task's own value, then its Mixin's Task Defaults, then this Template's, then the extends parent's.",
             "tags and customFields are combined; assignTo, priority and activity fill in only where a Task leaves them unset.",
@@ -2439,7 +2439,7 @@
             }
           },
           "additionalProperties": false,
-          "description": "Task Defaults: attributes declared once and applied to each Task this Template produces, including inherited and Mixin Tasks. Added to format 1.0; releases before it report it as an unrecognized key.",
+          "description": "Task Defaults: attributes declared once and applied to each Task this Template produces, including inherited and Mixin Tasks. Added to format 1.0 without a format bump. First read by CLI 5.5.0 and VS Code extension 0.9.0; earlier releases report it as an unrecognized key, so upgrade to use it.",
           "x-atomize-rules": [
             "Closest value wins: the Task's own value, then its Mixin's Task Defaults, then this Template's, then the extends parent's.",
             "tags and customFields are combined; assignTo, priority and activity fill in only where a Task leaves them unset.",

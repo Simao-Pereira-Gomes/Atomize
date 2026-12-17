@@ -202,3 +202,60 @@ describe("verifyTemplate", () => {
     expect(result.project?.errors.map((e) => e.code)).toEqual(["CONDITION_FIELD_NOT_FOUND"]);
   });
 });
+
+describe("verifyTemplate: Task Defaults custom fields", () => {
+  const field = (referenceName: string, extra: Record<string, unknown> = {}) => ({
+    referenceName, name: referenceName, type: "string" as const, isCustom: true, isReadOnly: false, isMultiline: false, isPicklist: false, ...extra,
+  });
+  const online = (fields = [field("Custom.ClientTier")]) => ({
+    mode: "online" as const,
+    platform: { getFieldSchemas: async () => fields, listSavedQueries: async () => [], getEstimationDefaults: () => MOCK_ESTIMATION_DEFAULTS },
+  });
+
+  test("a missing custom field in the Template's taskDefaults is reported at the block's path", async () => {
+    const result = await verifyTemplate(makeTemplate({ taskDefaults: { customFields: { "Custom.ClientTeir": "Gold" } } }), { project: online() });
+
+    expect(result.project?.errors).toEqual([
+      expect.objectContaining({ path: 'taskDefaults.customFields["Custom.ClientTeir"]', code: "CUSTOM_FIELD_NOT_FOUND" }),
+    ]);
+    expect(result.valid).toBe(false);
+  });
+
+  test("valid default custom fields pass, and picklist values are checked", async () => {
+    const ok = await verifyTemplate(makeTemplate({ taskDefaults: { customFields: { "Custom.ClientTier": "Gold" } } }), { project: online() });
+    expect(ok.project?.errors).toEqual([]);
+
+    const bad = await verifyTemplate(makeTemplate({ taskDefaults: { customFields: { "Custom.ClientTier": "VIP" } } }), {
+      project: online([field("Custom.ClientTier", { isPicklist: true, allowedValues: ["Gold"] })]),
+    });
+    expect(bad.project?.errors.map((e) => e.code)).toEqual(["CUSTOM_FIELD_INVALID_PICKLIST_VALUE"]);
+  });
+
+  test("a Mixin's taskDefaults are verified at the Mixin's own block path, even though composition dropped the block", async () => {
+    const result = await verifyTemplate(makeTemplate(), {
+      project: {
+        ...online(),
+        mixins: [{ ref: "./security.mixin.yaml", taskDefaults: { customFields: { "Custom.Nope": "x" } } }],
+      },
+    });
+
+    expect(result.project?.errors).toEqual([
+      expect.objectContaining({ path: 'mixins["./security.mixin.yaml"].taskDefaults.customFields["Custom.Nope"]', code: "CUSTOM_FIELD_NOT_FOUND" }),
+    ]);
+  });
+
+  test("Task-level checks still run alongside", async () => {
+    const result = await verifyTemplate(makeTemplate({
+      taskDefaults: { customFields: { "Custom.ClientTier": "Gold" } },
+      tasks: [{ title: "Build", estimationPercent: 100, customFields: { "Custom.Missing": "x" } }],
+    }), { project: online() });
+
+    expect(result.project?.errors.map((e) => e.path)).toEqual(['tasks[0].customFields["Custom.Missing"]']);
+  });
+
+  test("Offline Validation notes that default custom fields could not be verified", async () => {
+    const result = await verifyTemplate(makeTemplate({ taskDefaults: { customFields: { "Custom.ClientTier": "Gold" } } }), { project: { mode: "offline" } });
+    expect(result.requirements.needsOnlineVerification).toBe(true);
+    expect(result.warnings.some((w) => w.path === "tasks[*].customFields")).toBe(true);
+  });
+});
