@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { MOCK_ESTIMATION_DEFAULTS } from "../../src/platforms/adapters/mock/mock.adapter";
+import { verifyTemplate } from "../../src/templates/template-verification";
 import { applyTaskDefaults } from "../../src/templates/task-defaults";
 import { runPreview } from "../../src/templates/template-inspector";
 import { TemplateLibrary } from "../../src/templates/template-library";
@@ -133,5 +135,47 @@ describe("Task Defaults through Mock Preview of a composed Template", () => {
     const effective = applyTaskDefaults(composed).tasks;
     const viaPreview = await runPreview({ ...applyTaskDefaults(composed), tasks: effective }, story);
     expect(viaPreview.tasks).toEqual(preview.tasks);
+  });
+});
+
+describe("Online Validation of a Mixin's Task Defaults, from a loaded Template", () => {
+  let dir: string;
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), "atomize-mixin-verify-"));
+    await writeFile(
+      join(dir, "base.yaml"),
+      ['version: "1.0"', "name: Base", 'filter: { workItemTypes: ["User Story"] }', "mixins: [./deep.mixin.yaml]", "tasks:", "  - { id: a, title: A, estimationPercent: 100 }", ""].join("\n"),
+    );
+    await writeFile(
+      join(dir, "sec.mixin.yaml"),
+      ["name: Sec", "taskDefaults:", "  customFields: { Custom.Nope: x }", "tasks:", "  - { id: scan, title: Scan, estimationPercent: 10 }", ""].join("\n"),
+    );
+    await writeFile(
+      join(dir, "deep.mixin.yaml"),
+      ["name: Deep", "taskDefaults:", "  customFields: { Custom.Deep: x }", "tasks:", "  - { id: deep, title: Deep, estimationPercent: 10 }", ""].join("\n"),
+    );
+    await writeFile(
+      join(dir, "child.yaml"),
+      ['version: "1.0"', "name: Child", "extends: ./base.yaml", "mixins: [./sec.mixin.yaml]", "tasks:", "  - { id: own, title: Own, estimationPercent: 10 }", ""].join("\n"),
+    );
+  });
+  afterEach(() => rm(dir, { recursive: true, force: true }));
+
+  test("the loaded Template carries its Mixins' Task Defaults, so unknown fields are reported at each Mixin's block path", async () => {
+    const { template, meta } = await new TemplateLibrary().loadSource(join(dir, "child.yaml"));
+    const field = { referenceName: "Custom.Deep", name: "Deep", type: "string" as const, isCustom: true, isReadOnly: false, isMultiline: false, isPicklist: false };
+
+    const result = await verifyTemplate(template, {
+      project: {
+        mode: "online",
+        platform: { getFieldSchemas: async () => [field], listSavedQueries: async () => [], getEstimationDefaults: () => MOCK_ESTIMATION_DEFAULTS },
+        mixins: meta.mixins,
+      },
+    });
+
+    expect(meta.mixins.map((mixin) => mixin.ref)).toEqual(["./deep.mixin.yaml", "./sec.mixin.yaml"]);
+    expect(result.project?.errors.map((error) => error.path)).toContain('mixins["./sec.mixin.yaml"].taskDefaults.customFields["Custom.Nope"]');
+    expect(result.project?.errors.map((error) => error.path)).not.toContain('mixins["./deep.mixin.yaml"].taskDefaults.customFields["Custom.Deep"]');
+    expect(result.requirements.needsOnlineVerification).toBe(true);
   });
 });

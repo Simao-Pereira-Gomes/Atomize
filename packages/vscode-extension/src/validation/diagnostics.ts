@@ -172,7 +172,7 @@ async function runValidationInProcess(
 	profile: string | undefined,
 	credentialResolver: CredentialResolver | undefined,
 ): Promise<ValidationResult> {
-	const { template } = await createTemplateLibrary().loadSource(filePath);
+	const { template, meta } = await createTemplateLibrary().loadSource(filePath);
 
 	const connectionWarnings: ValidationWarning[] = [];
 	let project: TemplateVerificationOptions['project'];
@@ -180,7 +180,7 @@ async function runValidationInProcess(
 	if (profile && credentialResolver) {
 		try {
 			const adapter = await credentialResolver.resolveByName(profile);
-			project = { mode: 'online', platform: projectVerificationPlatform(adapter) };
+			project = { mode: 'online', platform: projectVerificationPlatform(adapter), mixins: meta.mixins };
 		} catch (err) {
 			project = { mode: 'online' };
 			connectionWarnings.push({

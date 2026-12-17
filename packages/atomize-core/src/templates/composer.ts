@@ -1,6 +1,7 @@
 import { logger } from "../logger";
 import { getErrorMessage, TemplateCompositionError } from "../utils/errors";
 import { applyMixin, mergeTemplates } from "./composition-policy";
+import type { MixinTaskDefaults } from "./custom-field-verifier";
 import {
   type MixinTemplate,
   MixinTemplateSchema,
@@ -38,11 +39,13 @@ export class TemplateComposer {
    * @param raw         - The raw parsed YAML (not yet Zod-validated as a full template)
    * @param contextPath - Absolute path of the template file (for relative path resolution)
    * @param visited     - Set of canonical paths already in the resolution chain (circular detection)
+   * @param appliedMixins - Receives each applied Mixin's ref and Task Defaults block, which composition drops
    */
   async resolve(
     raw: unknown,
     contextPath: string,
     visited: Set<string> = new Set(),
+    appliedMixins: MixinTaskDefaults[] = [],
   ): Promise<TaskTemplate> {
     const compositionFields = parseCompositionFields(raw, contextPath);
     if (!compositionFields) {
@@ -56,7 +59,7 @@ export class TemplateComposer {
     }
 
     const base: TaskTemplate = extendsRef
-      ? await this.loadRef(extendsRef, contextPath, visited)
+      ? await this.loadRef(extendsRef, contextPath, visited, appliedMixins)
       : { ...(raw as TaskTemplate), tasks: [] };
 
     // Apply mixins onto the base (before the child overrides).
@@ -65,6 +68,7 @@ export class TemplateComposer {
       for (const mixinRef of mixinRefs) {
         const mixin = await this.loadMixinRef(mixinRef, contextPath, visited);
         intermediate = applyMixin(intermediate, mixin);
+        appliedMixins.push({ ref: mixinRef, taskDefaults: mixin.taskDefaults });
       }
     }
 
@@ -78,6 +82,7 @@ export class TemplateComposer {
     ref: string,
     contextPath: string,
     visited: Set<string>,
+    appliedMixins: MixinTaskDefaults[],
   ): Promise<TaskTemplate> {
     if (!isFilePath(ref)) {
       return this.loadNamedTemplateRef(ref);
@@ -109,7 +114,7 @@ export class TemplateComposer {
     nextVisited.add(contextPath);
 
     const raw = await loadYamlFile(absolutePath);
-    return this.resolve(raw, absolutePath, nextVisited);
+    return this.resolve(raw, absolutePath, nextVisited, appliedMixins);
   }
 
   /**

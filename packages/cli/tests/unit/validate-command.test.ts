@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { MOCK_ESTIMATION_DEFAULTS } from "@sppg2001/atomize-core/platforms/adapters/mock/mock.adapter";
 import type { TaskTemplate } from "@sppg2001/atomize-core/templates/schema";
+import { runValidateCommandApplication } from "@/cli/commands/validate-application";
+import type { CommandOutput } from "@/cli/utilities/command-output";
 import {
   getCustomFieldVerificationSummary,
   getTemplateSummary,
@@ -129,5 +132,50 @@ describe("getTemplateSummary", () => {
       count: 1,
       verificationStatus: "online-verified",
     });
+  });
+});
+
+describe("runValidateCommandApplication with Mixins", () => {
+  test("Online Validation reports a Mixin's Task Defaults custom field at the Mixin's block path", async () => {
+    const template = {
+      version: "1.0",
+      name: "T",
+      filter: { workItemTypes: ["User Story"] },
+      tasks: [{ title: "Scan", estimationPercent: 100 }],
+    } as unknown as TaskTemplate;
+    const meta = {
+      isComposed: true,
+      mixinRefs: ["mixin:sec"],
+      resolvedMixinPaths: ["mixin:sec"],
+      mixins: [{ ref: "mixin:sec", taskDefaults: { customFields: { "Custom.Nope": "x" } } }],
+    };
+    const noop = () => undefined;
+    const output = { print: noop, outro: noop } as unknown as CommandOutput;
+    let needsOnline: boolean | undefined;
+
+    const result = await runValidateCommandApplication({
+      source: "t.yaml",
+      options: { quiet: true },
+      output,
+      deps: {
+        loadTemplateSource: async () => ({ template, meta, source: { kind: "file", input: "t.yaml", path: "t.yaml" } }),
+        resolveConnectionMode: async (_options, hasCustomFields) => {
+          needsOnline = hasCustomFields;
+          return "online";
+        },
+        resolveProjectVerification: async () => ({
+          options: {
+            mode: "online",
+            platform: { getFieldSchemas: async () => [], listSavedQueries: async () => [], getEstimationDefaults: () => MOCK_ESTIMATION_DEFAULTS },
+          },
+          connectionWarnings: [],
+        }),
+        printCompositionMeta: noop,
+        printValidationResult: noop,
+      },
+    });
+
+    expect(needsOnline).toBe(true);
+    expect(result.errors.map((error) => error.path)).toEqual(['mixins["mixin:sec"].taskDefaults.customFields["Custom.Nope"]']);
   });
 });

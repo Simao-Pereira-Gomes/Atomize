@@ -3,6 +3,7 @@ import { logger } from "../logger";
 import type { TemplateCatalog } from "../services/template/template-catalog";
 import { getErrorMessage, TemplateCompositionError, TemplateLoadError } from "../utils/errors";
 import { TemplateComposer } from "./composer";
+import type { MixinTaskDefaults } from "./custom-field-verifier";
 import { type MixinTemplate, MixinTemplateSchema, type TaskTemplate } from "./schema";
 import { TemplateDocument } from "./template-document";
 import { loadYamlFile } from "./template-file";
@@ -19,6 +20,8 @@ export interface CompositionMeta {
   resolvedExtendsPath?: string;
   mixinRefs: string[];
   resolvedMixinPaths: string[];
+  /** Every Mixin applied, down the `extends` chain, with the Task Defaults block it declares (composition drops the block). */
+  mixins: MixinTaskDefaults[];
 }
 
 export interface ComposedTemplate {
@@ -70,7 +73,8 @@ export class TemplateComposition {
     const fields = parseCompositionFields(raw, contextPath);
     const extendsRef = fields?.extendsRef;
     const mixinRefs = fields?.mixinRefs ?? [];
-    const template = await this.resolveRaw(raw, contextPath, []);
+    const mixins: MixinTaskDefaults[] = [];
+    const template = await this.resolveRaw(raw, contextPath, [], mixins);
     const resolvePath = (ref: string) => (isFilePath(ref) ? resolveTemplatePath(ref, contextPath) : ref);
     return {
       template,
@@ -80,20 +84,26 @@ export class TemplateComposition {
         resolvedExtendsPath: extendsRef ? resolvePath(extendsRef) : undefined,
         mixinRefs,
         resolvedMixinPaths: mixinRefs.map(resolvePath),
+        mixins,
       },
     };
   }
 
   /** `visitedRefs` is the chain of catalog Template refs above this one, for cycle detection. */
-  private async resolveRaw(raw: unknown, contextPath: string, visitedRefs: string[]): Promise<TaskTemplate> {
+  private async resolveRaw(
+    raw: unknown,
+    contextPath: string,
+    visitedRefs: string[],
+    appliedMixins: MixinTaskDefaults[] = [],
+  ): Promise<TaskTemplate> {
     const composer = new TemplateComposer(
-      (ref) => this.loadTemplateRef(ref, visitedRefs),
+      (ref) => this.loadTemplateRef(ref, visitedRefs, appliedMixins),
       (ref) => this.loadMixinRef(ref),
     );
-    return await composer.resolve(raw, contextPath);
+    return await composer.resolve(raw, contextPath, new Set(), appliedMixins);
   }
 
-  private async loadTemplateRef(ref: string, visitedRefs: string[]): Promise<TaskTemplate> {
+  private async loadTemplateRef(ref: string, visitedRefs: string[], appliedMixins: MixinTaskDefaults[]): Promise<TaskTemplate> {
     const parsed = this.catalog.parseRef(ref, "template");
     if (parsed.kind === "mixin") {
       throw new Error(`Reference "${ref}" points to a mixin, not a template.`);
@@ -110,7 +120,7 @@ export class TemplateComposition {
     }
 
     const raw = await loadYamlFile(item.path);
-    return await this.resolveRaw(raw, item.path, [...visitedRefs, canonicalRef]);
+    return await this.resolveRaw(raw, item.path, [...visitedRefs, canonicalRef], appliedMixins);
   }
 
   private async loadMixinRef(ref: string): Promise<MixinTemplate> {

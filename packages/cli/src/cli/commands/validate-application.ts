@@ -78,7 +78,7 @@ export async function runValidateCommandApplication(
 
   deps.printCompositionMeta(meta, output);
 
-  const projectRequirements = analyzeTemplateProjectVerification(template);
+  const projectRequirements = analyzeTemplateProjectVerification(template, meta.mixins);
   const connectionMode = await deps.resolveConnectionMode(
     options,
     projectRequirements.needsOnlineVerification,
@@ -90,7 +90,7 @@ export async function runValidateCommandApplication(
   const projectVerification = await deps.resolveProjectVerification(connectionMode, options);
   const result = await verifyTemplate(template, {
     validation: validationOptions,
-    project: projectVerification.options,
+    project: projectVerification.options && { ...projectVerification.options, mixins: meta.mixins },
   });
   result.warnings.push(...projectVerification.connectionWarnings);
 
