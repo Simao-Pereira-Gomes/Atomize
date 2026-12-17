@@ -130,6 +130,34 @@ describe('resolvePathToRange', () => {
 });
 
 describe('makeDiagnostic', () => {
+	it('puts the unknown-field hint on the unknown key, at the root, in taskDefaults and in a task', async () => {
+		mock.module('vscode', () => baseVscodeMock());
+		const { TemplateValidator } = await import('@sppg2001/atomize-core/templates/validator');
+		const { makeDiagnostic } = await import(`../validation/diagnostics.js?t=${Date.now()}-unknown-key`);
+		const text = [
+			'name: Unknown',
+			'foo: 1',
+			'taskDefaults:',
+			'  priority: 2',
+			'  tagz: [team]',
+			'tasks:',
+			'  - title: One',
+			'  - title: Two',
+			'    bar: 1',
+		].join('\n');
+		const doc = { getText: () => text, lineAt: (line: number) => ({ text: text.split('\n')[line] ?? '' }) };
+		const result = new TemplateValidator().validate({
+			name: 'Unknown', filter: {}, foo: 1, taskDefaults: { priority: 2, tagz: ['team'] },
+			tasks: [{ title: 'One' }, { title: 'Two', bar: 1 }],
+		} as never);
+		const diagnostics = result.errors.map(e => makeDiagnostic(e.path, e.message, 0, doc as never, e.code));
+		const lineOf = (key: string) => diagnostics.find(d => d.message.includes(`"${key}"`));
+		expect(lineOf('foo')?.range.start.line).toBe(1);
+		expect(lineOf('tagz')?.range.start.line).toBe(4);
+		expect(lineOf('bar')?.range.start.line).toBe(8);
+		expect(lineOf('foo')?.message).toContain('check the spelling, or upgrade Atomize');
+	});
+
 	it('shows a final allocation range error on the task percentage field', async () => {
 		mock.module('vscode', () => baseVscodeMock());
 		const { TemplateValidator } = await import('@sppg2001/atomize-core/templates/validator');

@@ -277,6 +277,17 @@ function escapeRegex(s: string): string {
 
 const DEPRECATED_CODES = new Set(['DEPRECATED_MINIMUM_TASK_POINTS', 'DUPLICATE_MINIMUM_TASK_ESTIMATE', 'DEPRECATED_FIELD', 'DEPRECATED_ACCEPTANCE_CRITERIA']);
 
+/**
+ * An unknown-field error is reported at its parent object; the hint belongs on the unknown key
+ * itself (the first one when several are named), so the path is extended with it.
+ */
+function unknownKeyPath(path: string, message: string, code: string | undefined): string {
+	if (code !== 'unrecognized_keys') return path;
+	const key = /unknown field "([^"]+)"/.exec(message)?.[1];
+	if (!key) return path;
+	return path ? `${path}["${key}"]` : `["${key}"]`;
+}
+
 export function makeDiagnostic(
 	path: string,
 	message: string,
@@ -284,7 +295,7 @@ export function makeDiagnostic(
 	doc: vscode.TextDocument,
 	code?: string,
 ): vscode.Diagnostic {
-	const range = resolvePathToRange(path, doc);
+	const range = resolvePathToRange(unknownKeyPath(path, message, code), doc);
 	const d = new vscode.Diagnostic(range, message, severity);
 	d.source = 'atomize';
 	if (code !== undefined) {
