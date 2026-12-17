@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { sectionFilledCount, sectionStatus } from "../../components/section-status";
 import { parseAIDraftResponse } from "../../starting-paths/ai-draft";
-import { createAuthoringStore } from "../sections";
+import { createAuthoringStore, inheritedCustomFields } from "../sections";
 
 const template: TaskTemplate = {
   version: "1.0",
@@ -95,5 +95,30 @@ describe("Task Defaults section", () => {
     store["task-defaults"].set("assignTo", "@Me");
     const diff = diffTemplates({ ...template, formatVersion: "1.0" }, store.toTemplate());
     expect(diff.fieldChanges).toEqual([{ path: ["taskDefaults", "assignTo"], before: "@ParentAssignee", after: "@Me" }]);
+  });
+
+  it("exposes the block as placeholders for Tasks without writing it into them", () => {
+    const store = loaded();
+    expect(store["task-defaults"].inherited()).toEqual({
+      tags: ["team-a"],
+      assignTo: "@ParentAssignee",
+      priority: "2",
+      activity: "Development",
+      customFields: { "Custom.ClientTier": "Enterprise" },
+    });
+    expect(parse(store.serialise()).tasks[0]).toEqual({ id: "analysis", title: "Analysis", estimationPercent: 100 });
+  });
+
+  it("brings a placeholder back when the Task's own value is cleared", () => {
+    const store = loaded();
+    store.tasks.set("items", 0, "advanced", "assignTo", "@Me");
+    expect((parse(store.serialise()) as TaskTemplate).tasks[0]?.assignTo).toBe("@Me");
+    store.tasks.set("items", 0, "advanced", "assignTo", undefined);
+    expect("assignTo" in ((parse(store.serialise()) as TaskTemplate).tasks[0] as object)).toBe(false);
+    expect(store["task-defaults"].inherited().assignTo).toBe("@ParentAssignee");
+  });
+
+  it("only offers custom fields the Task has not set as placeholders", () => {
+    expect(inheritedCustomFields({ "Custom.A": 1, "Custom.B": 2 }, { "Custom.B": 3 })).toEqual({ "Custom.A": 1 });
   });
 });
