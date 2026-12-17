@@ -102,6 +102,7 @@ Built-in Templates and Mixins are examples of task breakdowns and Atomize featur
 | `bug-fix` | Fixed Task Estimates independent of the Story Estimate, and Task Estimate range validation |
 | `agile-story-breakdown` | Conditional tasks and percentages, with a commented saved-query selection alternative |
 | `backend-api` | Factor conversion before percentage distribution and rounding, with a commented non-linear table alternative |
+| `task-defaults` | Declaring tags, assignment, priority, activity and custom fields once with `taskDefaults`, a Task keeping its own value, and opting out of the default assignment with `@Unassigned` |
 
 The schema supports `strategy: percentage`; fixed Task Estimates use `estimationFixed` on individual tasks. Conversion factors and tables translate the Story Estimate before its percentage distribution. Replace the saved-query path before enabling that alternative.
 
