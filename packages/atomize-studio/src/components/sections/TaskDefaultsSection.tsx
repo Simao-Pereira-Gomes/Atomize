@@ -2,9 +2,9 @@ import { createMemo, Show } from "solid-js";
 import { editableTaskFields, activityField as groundedActivityField } from "../../grounding/grounding-service";
 import type { TaskDefaultsStore } from "../../stores/sections";
 import { TagChipInput, TextField } from "../fields";
+import { CustomFieldsEditor, GroundedValueInput } from "../fields/CustomFieldsEditor";
 import type { GroundingSession } from "../GroundingSettings";
 import { SchemaInfo } from "../schema-reference-navigation";
-import { CustomFieldsEditor, GroundedValueInput } from "./TasksSection";
 
 /**
  * Edits the Template's `taskDefaults` block. Custom fields are picked from the project when a

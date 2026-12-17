@@ -1,12 +1,12 @@
 import { logger } from "../logger";
 import { getErrorMessage, TemplateCompositionError } from "../utils/errors";
 import { applyMixin, mergeTemplates } from "./composition-policy";
-import type { MixinTaskDefaults } from "./task-defaults";
 import {
   type MixinTemplate,
   MixinTemplateSchema,
   type TaskTemplate,
 } from "./schema";
+import type { MixinTaskDefaults } from "./task-defaults";
 import { loadYamlFile } from "./template-file";
 import {
   isFilePath,

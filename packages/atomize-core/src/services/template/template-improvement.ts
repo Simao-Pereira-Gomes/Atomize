@@ -132,7 +132,7 @@ function protectTaskDefaults(proposal: Record<string, unknown>, source: TaskTemp
     } else if (key === "customFields" && typeof value === "object" && value !== null) {
       const fields: Record<string, unknown> = {};
       for (const [name, fieldValue] of Object.entries(value)) {
-        if (!(name in (own.customFields ?? {})) && name in (composed.customFields ?? {}) && isSame(fieldValue, composed.customFields?.[name])) {
+        if (!(name in (own.customFields ?? {})) && name in (composed.customFields ?? {}) && hasSameValue(fieldValue, composed.customFields?.[name])) {
           dropped.push(`customFields "${name}"`);
         } else fields[name] = fieldValue;
       }
@@ -140,7 +140,7 @@ function protectTaskDefaults(proposal: Record<string, unknown>, source: TaskTemp
     } else {
       const ownValue = (own as Record<string, unknown>)[key];
       const composedValue = (composed as Record<string, unknown>)[key];
-      if (ownValue === undefined && composedValue !== undefined && isSame(value, composedValue)) dropped.push(key);
+      if (ownValue === undefined && composedValue !== undefined && hasSameValue(value, composedValue)) dropped.push(key);
       else kept[key] = value;
     }
   }
@@ -151,7 +151,7 @@ function protectTaskDefaults(proposal: Record<string, unknown>, source: TaskTemp
   return [`Left taskDefaults ${dropped.join(", ")} alone: they come from the parent Template or a Mixin. Change them there if they need improving.`];
 }
 
-function isSame(a: unknown, b: unknown): boolean {
+function hasSameValue(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 

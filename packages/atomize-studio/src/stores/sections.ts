@@ -1,3 +1,4 @@
+import { TemplateDocument } from "@sppg2001/atomize-core/templates/template-document";
 import {
   CURRENT_TEMPLATE_FORMAT_VERSION,
   copyCount,
@@ -14,7 +15,6 @@ import {
   type ValidationConfig,
 } from "@sppg2001/atomize-schema";
 import { createStore, reconcile } from "solid-js/store";
-import { TemplateDocument } from "@sppg2001/atomize-core/templates/template-document";
 
 export type SectionId = "basic-info" | "filter" | "task-defaults" | "tasks" | "estimation" | "validation" | "metadata" | "review";
 export type AuthoringSectionId = Exclude<SectionId, "review">;
@@ -407,15 +407,27 @@ function makeTaskDefaults() {
   };
   const isValid = () => Object.keys(problems()).length === 0 && !Number.isNaN(optionalNumber(fields.priority));
   /** What each Task inherits from the block, for greyed placeholders. Never written into Tasks. */
-  const inherited = () => ({
+  const inherited = (): InheritedTaskDefaults => ({
     tags: [...fields.tags],
     assignTo: fields.assignTo.trim() || undefined,
     priority: fields.priority.trim() || undefined,
     activity: fields.activity.trim() || undefined,
-    customFields: { ...(fields.customFields ?? {}) } as Record<string, CustomFieldValue>,
+    customFields: { ...(fields.customFields ?? {}) },
   });
   return { fields, set, setCustomFields, advanced, replace, errors, validate, isValid, inherited };
 }
+
+/** What every Task inherits from the Task Defaults block. */
+export type InheritedTaskDefaults = {
+  tags: string[];
+  assignTo: string | undefined;
+  priority: string | undefined;
+  activity: string | undefined;
+  customFields: Record<string, CustomFieldValue>;
+};
+
+/** Inherited values when there is no Task Defaults block. */
+export const NO_INHERITED_DEFAULTS: InheritedTaskDefaults = { tags: [], customFields: {}, assignTo: undefined, priority: undefined, activity: undefined };
 
 /** Inherited custom fields a Task has not set itself: the ones still shown as placeholders. */
 export function inheritedCustomFields(inherited: Record<string, CustomFieldValue>, own: Record<string, CustomFieldValue> | undefined): Record<string, CustomFieldValue> {
