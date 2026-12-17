@@ -301,45 +301,42 @@ export const TaskDefaultsSchema = fieldObject({
     .meta({ "x-atomize-rules": [
       "Combined: a Task's own tags come first, then the Task Defaults' tags, with duplicates removed.",
       "These are Task tags. The Template's top-level tags are Catalog discovery tags and never reach a Task.",
-    ] })
-    .optional().meta({ "x-atomize-guide": "task-defaults" }),
+    ], "x-atomize-guide": "task-defaults" })
+    .optional(),
   assignTo: z
     .string()
     .describe("Assignment for every Task that leaves assignTo unset. A Task opts out with '@Unassigned'.")
     .meta({ "x-atomize-rules": [
       "Fill-in: used only where a Task leaves assignTo unset. Special values such as @ParentAssignee, @Me and @Unassigned resolve per Story, as on a Task.",
-    ] })
-    .optional().meta({
-      "x-atomize-guide": "task-defaults",
-      examples: ["@ParentAssignee", "@Me", "lead@company.com"],
-    }),
+    ], "x-atomize-guide": "task-defaults", examples: ["@ParentAssignee", "@Me", "lead@company.com"] })
+    .optional(),
   priority: z
     .number()
     .describe("Priority for every Task that leaves priority unset.")
-    .meta({ "x-atomize-rules": ["Fill-in: used only where a Task leaves priority unset."] })
-    .optional().meta({ "x-atomize-guide": "task-defaults" }),
+    .meta({ "x-atomize-rules": ["Fill-in: used only where a Task leaves priority unset."], "x-atomize-guide": "task-defaults" })
+    .optional(),
   activity: z
     .string()
     .describe("Activity for every Task that leaves activity unset (e.g. 'Development', 'Testing').")
-    .meta({ "x-atomize-rules": ["Fill-in: used only where a Task leaves activity unset."] })
-    .optional().meta({ "x-atomize-guide": "task-defaults" }),
+    .meta({ "x-atomize-rules": ["Fill-in: used only where a Task leaves activity unset."], "x-atomize-guide": "task-defaults" })
+    .optional(),
   customFields: z
     .record(z.string(), CustomFieldValueSchema)
     .describe(
       "Azure DevOps custom fields set on every Task. Keys must be in 'Namespace.FieldName' format (e.g. 'Custom.ClientTier').",
     )
-    .optional()
     .superRefine(checkCustomFieldReferenceNames)
     .meta({ "x-atomize-rules": [
       "Combined by reference name: a Task's own value for a field wins over the default; the Task still receives the other default fields.",
       "Every key must be a platform field reference in Namespace.FieldName format, such as Custom.ClientTier.",
       "Values support the same Story interpolation as a Task's customFields.",
       "Online Validation verifies these references against the project, as it does a Task's.",
-    ] }).meta({
+    ],
       "x-atomize-guide": "task-defaults",
       examples: [{ "Custom.ClientTier": "Enterprise", "Custom.ReleaseVersion": "{{ story.customFields['Custom.ReleaseVersion'] }}" }],
-    }),
-}).strict();
+    })
+    .optional(),
+});
 
 export type TaskDefaults = z.infer<typeof TaskDefaultsSchema>;
 

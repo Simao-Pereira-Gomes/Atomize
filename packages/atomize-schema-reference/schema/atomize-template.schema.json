@@ -635,7 +635,6 @@
           "type": "object",
           "properties": {
             "tags": {
-              "x-atomize-guide": "task-defaults",
               "type": "array",
               "items": {
                 "type": "string"
@@ -644,38 +643,48 @@
               "x-atomize-rules": [
                 "Combined: a Task's own tags come first, then the Task Defaults' tags, with duplicates removed.",
                 "These are Task tags. The Template's top-level tags are Catalog discovery tags and never reach a Task."
-              ]
+              ],
+              "x-atomize-guide": "task-defaults"
             },
             "assignTo": {
+              "type": "string",
+              "description": "Assignment for every Task that leaves assignTo unset. A Task opts out with '@Unassigned'.",
+              "x-atomize-rules": [
+                "Fill-in: used only where a Task leaves assignTo unset. Special values such as @ParentAssignee, @Me and @Unassigned resolve per Story, as on a Task."
+              ],
               "x-atomize-guide": "task-defaults",
               "examples": [
                 "@ParentAssignee",
                 "@Me",
                 "lead@company.com"
-              ],
-              "type": "string",
-              "description": "Assignment for every Task that leaves assignTo unset. A Task opts out with '@Unassigned'.",
-              "x-atomize-rules": [
-                "Fill-in: used only where a Task leaves assignTo unset. Special values such as @ParentAssignee, @Me and @Unassigned resolve per Story, as on a Task."
               ]
             },
             "priority": {
-              "x-atomize-guide": "task-defaults",
               "type": "number",
               "description": "Priority for every Task that leaves priority unset.",
               "x-atomize-rules": [
                 "Fill-in: used only where a Task leaves priority unset."
-              ]
+              ],
+              "x-atomize-guide": "task-defaults"
             },
             "activity": {
-              "x-atomize-guide": "task-defaults",
               "type": "string",
               "description": "Activity for every Task that leaves activity unset (e.g. 'Development', 'Testing').",
               "x-atomize-rules": [
                 "Fill-in: used only where a Task leaves activity unset."
-              ]
+              ],
+              "x-atomize-guide": "task-defaults"
             },
             "customFields": {
+              "type": "object",
+              "additionalProperties": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              },
+              "description": "Azure DevOps custom fields set on every Task. Keys must be in 'Namespace.FieldName' format (e.g. 'Custom.ClientTier').",
               "x-atomize-rules": [
                 "Combined by reference name: a Task's own value for a field wins over the default; the Task still receives the other default fields.",
                 "Every key must be a platform field reference in Namespace.FieldName format, such as Custom.ClientTier.",
@@ -688,16 +697,7 @@
                   "Custom.ClientTier": "Enterprise",
                   "Custom.ReleaseVersion": "{{ story.customFields['Custom.ReleaseVersion'] }}"
                 }
-              ],
-              "type": "object",
-              "additionalProperties": {
-                "type": [
-                  "string",
-                  "number",
-                  "boolean"
-                ]
-              },
-              "description": "Azure DevOps custom fields set on every Task. Keys must be in 'Namespace.FieldName' format (e.g. 'Custom.ClientTier')."
+              ]
             }
           },
           "additionalProperties": false,
@@ -1619,7 +1619,6 @@
           "type": "object",
           "properties": {
             "tags": {
-              "x-atomize-guide": "task-defaults",
               "type": "array",
               "items": {
                 "type": "string"
@@ -1628,38 +1627,48 @@
               "x-atomize-rules": [
                 "Combined: a Task's own tags come first, then the Task Defaults' tags, with duplicates removed.",
                 "These are Task tags. The Template's top-level tags are Catalog discovery tags and never reach a Task."
-              ]
+              ],
+              "x-atomize-guide": "task-defaults"
             },
             "assignTo": {
+              "type": "string",
+              "description": "Assignment for every Task that leaves assignTo unset. A Task opts out with '@Unassigned'.",
+              "x-atomize-rules": [
+                "Fill-in: used only where a Task leaves assignTo unset. Special values such as @ParentAssignee, @Me and @Unassigned resolve per Story, as on a Task."
+              ],
               "x-atomize-guide": "task-defaults",
               "examples": [
                 "@ParentAssignee",
                 "@Me",
                 "lead@company.com"
-              ],
-              "type": "string",
-              "description": "Assignment for every Task that leaves assignTo unset. A Task opts out with '@Unassigned'.",
-              "x-atomize-rules": [
-                "Fill-in: used only where a Task leaves assignTo unset. Special values such as @ParentAssignee, @Me and @Unassigned resolve per Story, as on a Task."
               ]
             },
             "priority": {
-              "x-atomize-guide": "task-defaults",
               "type": "number",
               "description": "Priority for every Task that leaves priority unset.",
               "x-atomize-rules": [
                 "Fill-in: used only where a Task leaves priority unset."
-              ]
+              ],
+              "x-atomize-guide": "task-defaults"
             },
             "activity": {
-              "x-atomize-guide": "task-defaults",
               "type": "string",
               "description": "Activity for every Task that leaves activity unset (e.g. 'Development', 'Testing').",
               "x-atomize-rules": [
                 "Fill-in: used only where a Task leaves activity unset."
-              ]
+              ],
+              "x-atomize-guide": "task-defaults"
             },
             "customFields": {
+              "type": "object",
+              "additionalProperties": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              },
+              "description": "Azure DevOps custom fields set on every Task. Keys must be in 'Namespace.FieldName' format (e.g. 'Custom.ClientTier').",
               "x-atomize-rules": [
                 "Combined by reference name: a Task's own value for a field wins over the default; the Task still receives the other default fields.",
                 "Every key must be a platform field reference in Namespace.FieldName format, such as Custom.ClientTier.",
@@ -1672,16 +1681,7 @@
                   "Custom.ClientTier": "Enterprise",
                   "Custom.ReleaseVersion": "{{ story.customFields['Custom.ReleaseVersion'] }}"
                 }
-              ],
-              "type": "object",
-              "additionalProperties": {
-                "type": [
-                  "string",
-                  "number",
-                  "boolean"
-                ]
-              },
-              "description": "Azure DevOps custom fields set on every Task. Keys must be in 'Namespace.FieldName' format (e.g. 'Custom.ClientTier')."
+              ]
             }
           },
           "additionalProperties": false,
@@ -2373,7 +2373,6 @@
           "type": "object",
           "properties": {
             "tags": {
-              "x-atomize-guide": "task-defaults",
               "type": "array",
               "items": {
                 "type": "string"
@@ -2382,38 +2381,48 @@
               "x-atomize-rules": [
                 "Combined: a Task's own tags come first, then the Task Defaults' tags, with duplicates removed.",
                 "These are Task tags. The Template's top-level tags are Catalog discovery tags and never reach a Task."
-              ]
+              ],
+              "x-atomize-guide": "task-defaults"
             },
             "assignTo": {
+              "type": "string",
+              "description": "Assignment for every Task that leaves assignTo unset. A Task opts out with '@Unassigned'.",
+              "x-atomize-rules": [
+                "Fill-in: used only where a Task leaves assignTo unset. Special values such as @ParentAssignee, @Me and @Unassigned resolve per Story, as on a Task."
+              ],
               "x-atomize-guide": "task-defaults",
               "examples": [
                 "@ParentAssignee",
                 "@Me",
                 "lead@company.com"
-              ],
-              "type": "string",
-              "description": "Assignment for every Task that leaves assignTo unset. A Task opts out with '@Unassigned'.",
-              "x-atomize-rules": [
-                "Fill-in: used only where a Task leaves assignTo unset. Special values such as @ParentAssignee, @Me and @Unassigned resolve per Story, as on a Task."
               ]
             },
             "priority": {
-              "x-atomize-guide": "task-defaults",
               "type": "number",
               "description": "Priority for every Task that leaves priority unset.",
               "x-atomize-rules": [
                 "Fill-in: used only where a Task leaves priority unset."
-              ]
+              ],
+              "x-atomize-guide": "task-defaults"
             },
             "activity": {
-              "x-atomize-guide": "task-defaults",
               "type": "string",
               "description": "Activity for every Task that leaves activity unset (e.g. 'Development', 'Testing').",
               "x-atomize-rules": [
                 "Fill-in: used only where a Task leaves activity unset."
-              ]
+              ],
+              "x-atomize-guide": "task-defaults"
             },
             "customFields": {
+              "type": "object",
+              "additionalProperties": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              },
+              "description": "Azure DevOps custom fields set on every Task. Keys must be in 'Namespace.FieldName' format (e.g. 'Custom.ClientTier').",
               "x-atomize-rules": [
                 "Combined by reference name: a Task's own value for a field wins over the default; the Task still receives the other default fields.",
                 "Every key must be a platform field reference in Namespace.FieldName format, such as Custom.ClientTier.",
@@ -2426,16 +2435,7 @@
                   "Custom.ClientTier": "Enterprise",
                   "Custom.ReleaseVersion": "{{ story.customFields['Custom.ReleaseVersion'] }}"
                 }
-              ],
-              "type": "object",
-              "additionalProperties": {
-                "type": [
-                  "string",
-                  "number",
-                  "boolean"
-                ]
-              },
-              "description": "Azure DevOps custom fields set on every Task. Keys must be in 'Namespace.FieldName' format (e.g. 'Custom.ClientTier')."
+              ]
             }
           },
           "additionalProperties": false,
