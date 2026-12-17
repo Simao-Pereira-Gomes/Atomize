@@ -14,6 +14,7 @@ import {
   resolveCommandOutputPolicy,
 } from "@/cli/utilities/command-output";
 import { assertNotCancelled, createManagedSpinner } from "@/cli/utilities/prompt-utilities";
+import { configureTaskDefaults } from "./task-defaults-wizard";
 import {
   configureBasicInfo,
   configureEstimation,
@@ -24,7 +25,6 @@ import {
   previewTemplate,
   type TemplateWizardContext,
 } from "./template-wizard";
-import { configureTaskDefaults } from "./task-defaults-wizard";
 import type { EstimationWizardContext, FilterWizardContext } from "./template-wizard-helper.command";
 
 const output = createCommandOutput(resolveCommandOutputPolicy({}));

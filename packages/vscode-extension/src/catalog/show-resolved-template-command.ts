@@ -1,5 +1,5 @@
-import * as vscode from 'vscode';
 import { applyTaskDefaults } from '@sppg2001/atomize-core/templates/task-defaults';
+import * as vscode from 'vscode';
 import { stringify as stringifyYaml } from 'yaml';
 import { resolveCommandDocument } from '../authoring/command-document-resolution.js';
 import { isAtomizeDocument, isMixinDocument } from '../authoring/language-detection.js';

@@ -1,14 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { MOCK_ESTIMATION_DEFAULTS } from "@sppg2001/atomize-core/platforms/adapters/mock/mock.adapter";
 import type { TaskTemplate } from "@sppg2001/atomize-core/templates/schema";
-import { runValidateCommandApplication } from "@/cli/commands/validate-application";
-import type { CommandOutput } from "@/cli/utilities/command-output";
 import {
   getCustomFieldVerificationSummary,
   getTemplateSummary,
   resolveValidateLogLevel,
   resolveValidationOptions,
 } from "@/cli/commands/validate.command";
+import { runValidateCommandApplication } from "@/cli/commands/validate-application";
+import type { CommandOutput } from "@/cli/utilities/command-output";
 
 describe("resolveValidationOptions", () => {
   test("returns empty options when no flags are set (uses template config)", () => {

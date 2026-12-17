@@ -22,8 +22,8 @@ mock.module("@clack/prompts", () => ({
 }));
 
 import type { ADoFieldSchema } from "@sppg2001/atomize-core/platforms/interfaces/field-schema.interface";
-import { configureTaskDefaults } from "@/cli/commands/template/task-defaults-wizard";
 import { buildTaskDefinition } from "@/cli/commands/template/task-configuration";
+import { configureTaskDefaults } from "@/cli/commands/template/task-defaults-wizard";
 
 beforeEach(() => {
   answers = [];
