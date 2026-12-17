@@ -119,10 +119,11 @@ The wizard walks through:
 
 1. Basic information: name, description, author, tags
 2. Filter configuration: work item types, states, tags, paths, saved queries, and custom fields. With a saved query, the wizard still asks which work item types the query returns. It uses them only to look up fields, not to filter.
-3. Task configuration: titles, descriptions, estimation, assignments, dependencies, and conditions. The advanced options ask how many identical Tasks to create; a [repeated task](./Template-Reference.md#repeated-tasks) skips the dependency question, and if it goes over the limit of 20, the preview offers to raise `validation.maxRepeat`
-4. Estimation settings: the Story field that holds the estimate, how it converts to hours (one-to-one, a factor, or a table of values such as T-shirt sizes), the task type and target fields, what to do when a Story has no usable estimate, what happens when the percentages don't add up to 100%, rounding, and the minimum Task Estimate. With a Connection Profile, field and value choices come from your project instead of typed input.
-5. Validation rules: task count and total-estimation expectations
-6. Metadata: category, guidelines, and notes
+3. Task Defaults (optional): [tags, assignee, priority, activity and custom fields](./Template-Reference.md#task-defaults) declared once for every Task. Asked before the Tasks, so a Task's advanced options offer the default assignee instead of overriding it, and don't write an activity that matches the default
+4. Task configuration: titles, descriptions, estimation, assignments, dependencies, and conditions. The advanced options ask how many identical Tasks to create; a [repeated task](./Template-Reference.md#repeated-tasks) skips the dependency question, and if it goes over the limit of 20, the preview offers to raise `validation.maxRepeat`
+5. Estimation settings: the Story field that holds the estimate, how it converts to hours (one-to-one, a factor, or a table of values such as T-shirt sizes), the task type and target fields, what to do when a Story has no usable estimate, what happens when the percentages don't add up to 100%, rounding, and the minimum Task Estimate. With a Connection Profile, field and value choices come from your project instead of typed input.
+6. Validation rules: task count and total-estimation expectations
+7. Metadata: category, guidelines, and notes
 
 After previewing the generated YAML, save it to the template catalog or cancel without writing anything.
 

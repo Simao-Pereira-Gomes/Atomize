@@ -564,7 +564,7 @@ Step-by-step guided builder for full control.
 atomize template create --scratch
 ```
 
-The wizard walks through basic information, filter configuration, task configuration (including composition: inheritance and mixins), estimation settings, validation rules, and metadata.
+The wizard walks through basic information, filter configuration, Task Defaults, task configuration (including composition: inheritance and mixins), estimation settings, validation rules, and metadata.
 
 ---
 

@@ -39,6 +39,7 @@ import { CancellationError, ConfigurationError } from "@sppg2001/atomize-core/ut
 import { tracked } from "@/cli/telemetry/tracked";
 import { createAzureDevOpsAdapter } from "@/cli/utilities/ado-adapter";
 import { createWithAI } from "./ai-creation";
+import { configureTaskDefaults } from "./task-defaults-wizard";
 import { customizeTemplate } from "./template-customize";
 import {
   configureBasicInfo,
@@ -400,7 +401,7 @@ export async function createFromScratch(
   printStep(chalk.gray("Interactive template builder wizard"));
   printStep(chalk.gray("You can review and edit before saving\n"));
 
-  const totalSteps = 6;
+  const totalSteps = 7;
   let currentStep = 1;
 
   try {
@@ -446,7 +447,7 @@ export async function createFromScratch(
 
     // Step 1: Basic Information (runs concurrently with the connection above)
     printStep(chalk.blue(`\n[${currentStep}/${totalSteps}] Basic Information`));
-    printStep(chalk.gray("█░░░░░"));
+    printStep(chalk.gray("█░░░░░░"));
     printStep(
       chalk.gray("Tip: Choose a clear, descriptive name for your template\n"),
     );
@@ -487,7 +488,7 @@ export async function createFromScratch(
     printStep(
       chalk.blue(`\n[${currentStep}/${totalSteps}] Filter Configuration`),
     );
-    printStep(chalk.gray("██░░░░"));
+    printStep(chalk.gray("██░░░░░"));
     printStep(
       chalk.gray(
         "Tip: Use filters to select which work items this template applies to\n",
@@ -525,19 +526,34 @@ export async function createFromScratch(
 
     currentStep++;
 
-    // Step 3: Task Configuration
+    // Step 3: Task Defaults (Optional), asked before the Tasks so each Task need not repeat them
     printStep(
-      chalk.blue(`\n[${currentStep}/${totalSteps}] Task Configuration`),
+      chalk.blue(`\n[${currentStep}/${totalSteps}] Task Defaults (Optional)`),
     );
-    printStep(chalk.gray("███░░░"));
-    printStep(chalk.gray("Tip: Break work into clear, actionable tasks\n"));
+    printStep(chalk.gray("███░░░░"));
+    printStep(
+      chalk.gray(
+        "Tip: Declare tags, assignee, priority, activity or custom fields once instead of on every Task\n",
+      ),
+    );
 
     const workItemType = filterConfig.workItemTypes?.[0];
     const storyFieldSchemas = workItemType
       ? await adapterForWizard.getFieldSchemas(workItemType)
       : [];
 
-    const tasks = await configureTasksWithValidation(fieldSchemas, storyFieldSchemas);
+    const taskDefaults = await configureTaskDefaults(fieldSchemas, storyFieldSchemas);
+
+    currentStep++;
+
+    // Step 4: Task Configuration
+    printStep(
+      chalk.blue(`\n[${currentStep}/${totalSteps}] Task Configuration`),
+    );
+    printStep(chalk.gray("████░░░"));
+    printStep(chalk.gray("Tip: Break work into clear, actionable tasks\n"));
+
+    const tasks = await configureTasksWithValidation(fieldSchemas, storyFieldSchemas, undefined, taskDefaults);
 
     // Validate we have at least one task
     if (!tasks || tasks.length === 0) {
@@ -558,11 +574,11 @@ export async function createFromScratch(
 
     currentStep++;
 
-    // Step 4: Estimation Settings
+    // Step 5: Estimation Settings
     printStep(
       chalk.blue(`\n[${currentStep}/${totalSteps}] Estimation Settings`),
     );
-    printStep(chalk.gray("████░░"));
+    printStep(chalk.gray("█████░░"));
     printStep(
       chalk.gray(
         "Tip: Choose how Story Estimates turn into Task hours and where they are written\n",
@@ -580,13 +596,13 @@ export async function createFromScratch(
 
     currentStep++;
 
-    // Step 5: Validation Rules (Optional)
+    // Step 6: Validation Rules (Optional)
     printStep(
       chalk.blue(
         `\n[${currentStep}/${totalSteps}] Validation Rules (Optional)`,
       ),
     );
-    printStep(chalk.gray("█████░"));
+    printStep(chalk.gray("██████░"));
     printStep(
       chalk.gray(
         "Tip: Add constraints to ensure templates are used correctly\n",
@@ -607,11 +623,11 @@ export async function createFromScratch(
 
     currentStep++;
 
-    // Step 6: Metadata (Optional)
+    // Step 7: Metadata (Optional)
     printStep(
       chalk.blue(`\n[${currentStep}/${totalSteps}] Metadata (Optional)`),
     );
-    printStep(chalk.gray("██████"));
+    printStep(chalk.gray("███████"));
     printStep(
       chalk.gray(
         "Tip: Metadata helps others understand when to use this template\n",
@@ -638,6 +654,7 @@ export async function createFromScratch(
       author: basicInfo.author,
       tags: basicInfo.tags,
       filter: filterConfig,
+      ...(taskDefaults ? { taskDefaults } : {}),
       tasks,
       ...(taskType ? { taskType } : {}),
       estimation,

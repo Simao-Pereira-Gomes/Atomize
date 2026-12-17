@@ -12,6 +12,7 @@ import { assertNotCancelled, selectOrAutocomplete } from "@/cli/utilities/prompt
 export async function configureCustomFields(
   fieldSchemas: ADoFieldSchema[] | undefined,
   storyFieldSchemas: ADoFieldSchema[] | undefined,
+  subject = "this task",
 ): Promise<Record<string, string | number | boolean>> {
   const result: Record<string, string | number | boolean> = {};
 
@@ -19,7 +20,7 @@ export async function configureCustomFields(
 
   const addFields = assertNotCancelled(
     await confirm({
-      message: "Add custom fields to this task?",
+      message: `Add custom fields to ${subject}?`,
       initialValue: false,
     }),
   );
