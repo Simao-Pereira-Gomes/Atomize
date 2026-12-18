@@ -43,6 +43,8 @@ A Connection Profile holds an Azure DevOps organization URL, project, team, and 
 
 Your Azure DevOps account also needs permission to create work items in the project, for example through the Contributors group. Atomize can only do what both the token's scopes and your account allow.
 
+Undo sends Tasks to the Recycle Bin with the same **Work Items: Read & write** scope, so the token needs nothing extra. Your account also needs the **Delete and restore work items** permission in the project. Without it, Azure DevOps refuses the delete and Atomize says so. Undo only removes Tasks created by the account the token belongs to, so a pipeline's build-service token can only undo its own runs.
+
 Profiles keep tokens out of Templates: an Atomize YAML File never contains credentials, and the VS Code `atomize.defaultProfile` setting stores only a profile name.
 
 <!-- /atomize:section -->
