@@ -6,6 +6,8 @@ import {
   LOOKBACK_STEPS,
   lookbackSince,
   nextLookbackStep,
+  recentRunsBadge,
+  recentRunsTabVisible,
   summariseUndoResult,
   transitionUndoFlow,
   type UndoFlowEvent,
@@ -77,5 +79,24 @@ describe("Recent Generation Runs lookback", () => {
   it("steps back until the furthest window", () => {
     expect(nextLookbackStep(0)).toBe(1);
     expect(nextLookbackStep(LOOKBACK_STEPS.length - 1)).toBeUndefined();
+  });
+});
+
+describe("Recent runs tab", () => {
+  const runs = (n: number) => ({ kind: "ready" as const, runs: Array.from({ length: n }, (_, i) => ({ runId: `r${i}` }) as never) });
+  it("is visible when Undo is supported or the list failed, hidden otherwise", () => {
+    expect(recentRunsTabVisible(true, { kind: "loading" })).toBe(true);
+    expect(recentRunsTabVisible(false, { kind: "error", message: "x" })).toBe(true);
+    expect(recentRunsTabVisible(false, runs(2))).toBe(false);
+    expect(recentRunsTabVisible(false, { kind: "loading" })).toBe(false);
+  });
+  it("badges the count of loaded runs only when there are some", () => {
+    expect(recentRunsBadge(runs(3))).toBe("3");
+    expect(recentRunsBadge(runs(0))).toBeUndefined();
+    expect(recentRunsBadge({ kind: "loading" })).toBeUndefined();
+    expect(recentRunsBadge({ kind: "error", message: "x" })).toBeUndefined();
+  });
+  it("caps large counts", () => {
+    expect(recentRunsBadge(runs(120))).toBe("99+");
   });
 });

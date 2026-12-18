@@ -1,9 +1,10 @@
+import { Tabs } from "@kobalte/core";
 import { type Accessor, createEffect, createSignal, For, Match, on, onMount, Show, Switch } from "solid-js";
 import { type CatalogItem, parseCatalogItems } from "../catalog/catalog-item";
 import { pickLocalFile } from "../files/pick-local-file";
 import { buildMockStoryJson, type InspectResult, type PreviewResult, type PreviewSource, parseInspectResult, parsePreviewResult, previewSourceLabel, previewSourceValue } from "../generate/preview";
 import { inspectPreview, listCatalogItems, listUndoRuns, runMockPreview, SidecarRequestError } from "../sidecar/sidecar-client";
-import { lookbackSince } from "../undo/undo";
+import { lookbackSince, recentRunsBadge, recentRunsTabVisible } from "../undo/undo";
 import { GenerateLiveArea } from "./GenerateLiveArea";
 import { type GenerateMode, GenerateModeToggle } from "./GenerateModeToggle";
 import { GenerateMockPreview } from "./GeneratePreviewVariants";
@@ -68,7 +69,11 @@ export function GenerateArea(props: { sidecarAvailable: Accessor<boolean>; groun
     }
   };
   createEffect(on(() => [props.sidecarAvailable(), props.grounding.selectedProfile()] as const, () => { setLookback(0); void loadRuns(0); }));
-  const showRuns = () => runsSupported() || runsState().kind === "error";
+  const showRuns = () => recentRunsTabVisible(runsSupported(), runsState());
+  const [tab, setTab] = createSignal<"generate" | "runs">("generate");
+  // The Recent runs tab can disappear (profile change, adapter without Undo); fall back to Generate then.
+  const activeTab = () => (showRuns() && props.grounding.selectedProfile() ? tab() : "generate");
+  const showRunsTab = () => showRuns() && !!props.grounding.selectedProfile();
   const undoProfile = () => props.grounding.selectedProfile();
 
   const loadCatalog = async () => {
@@ -142,6 +147,14 @@ export function GenerateArea(props: { sidecarAvailable: Accessor<boolean>; groun
             : "Run Mock Preview against a Template - offline, without connecting to a platform."}
         </p>
 
+        <Tabs.Root value={activeTab()} onChange={(value) => setTab(value as "generate" | "runs")}>
+          <Show when={showRunsTab()}>
+            <Tabs.List class="mt-5 flex gap-1 border-b border-slate-200 dark:border-slate-700" aria-label="Generate sections">
+              <RunsTabTrigger value="generate" label="Generate" />
+              <RunsTabTrigger value="runs" label="Recent runs" badge={recentRunsBadge(runsState())} />
+            </Tabs.List>
+          </Show>
+          <Tabs.Content value="generate" forceMount classList={{ hidden: activeTab() !== "generate" }}>
         <Show when={source()}>
           {(current) => {
             const selectedSource = current();
@@ -255,15 +268,19 @@ export function GenerateArea(props: { sidecarAvailable: Accessor<boolean>; groun
             </Show>
           </div>
         </Show>
-        <Show when={showRuns() && props.grounding.selectedProfile()}>
-          <RecentRunsPanel
-            state={runsState()}
-            lookback={lookback()}
-            onUndo={setUndoRunId}
-            onLookFurtherBack={(step) => { setLookback(step); void loadRuns(step); }}
-            onRefresh={() => void loadRuns()}
-          />
-        </Show>
+          </Tabs.Content>
+          <Show when={showRunsTab()}>
+            <Tabs.Content value="runs" forceMount classList={{ hidden: activeTab() !== "runs" }}>
+              <RecentRunsPanel
+                state={runsState()}
+                lookback={lookback()}
+                onUndo={setUndoRunId}
+                onLookFurtherBack={(step) => { setLookback(step); void loadRuns(step); }}
+                onRefresh={() => void loadRuns()}
+              />
+            </Tabs.Content>
+          </Show>
+        </Tabs.Root>
         <Show when={undoRunId()}>
           {(runId) => (
             <Show when={undoProfile()}>
@@ -273,5 +290,19 @@ export function GenerateArea(props: { sidecarAvailable: Accessor<boolean>; groun
         </Show>
       </section>
     </div>
+  );
+}
+
+function RunsTabTrigger(props: { value: string; label: string; badge?: string }) {
+  return (
+    <Tabs.Trigger
+      value={props.value}
+      class="-mb-px flex items-center gap-2 border-b-2 border-transparent px-3 py-2 text-sm font-semibold text-slate-500 !shadow-none hover:text-slate-800 data-[selected]:border-indigo-600 data-[selected]:text-indigo-700 dark:text-slate-400 dark:hover:text-slate-200 dark:data-[selected]:border-indigo-400 dark:data-[selected]:text-indigo-300"
+    >
+      {props.label}
+      <Show when={props.badge}>
+        <span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{props.badge}</span>
+      </Show>
+    </Tabs.Trigger>
   );
 }

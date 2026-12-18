@@ -43,6 +43,18 @@ export function lookbackSince(step: number, now: Date = new Date()): string | un
 /** The next step further back, or undefined at the furthest. */
 export const nextLookbackStep = (step: number): number | undefined => (step + 1 < LOOKBACK_STEPS.length ? step + 1 : undefined);
 
+/** The loaded state of Recent Generation Runs, as far as the tab needs it. */
+export type RecentRunsListState = { kind: "loading" } | { kind: "ready"; runs: readonly unknown[] } | { kind: "error"; message: string };
+
+/** The "Recent runs" tab shows once the adapter supports Undo, or when loading the list failed so the error is seen. */
+export const recentRunsTabVisible = (supported: boolean, state: RecentRunsListState): boolean => supported || state.kind === "error";
+
+/** The count on the "Recent runs" tab, from the runs already loaded; none when there are no runs to count. */
+export function recentRunsBadge(state: RecentRunsListState): string | undefined {
+  if (state.kind !== "ready" || state.runs.length === 0) return undefined;
+  return state.runs.length > 99 ? "99+" : String(state.runs.length);
+}
+
 /**
  * One Undo, from planning to its result. Execution always follows a shown plan and an explicit
  * confirmation, and only `preview` can start it, as the Generate flow's Live Execution Confirmation does.

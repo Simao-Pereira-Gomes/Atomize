@@ -18,7 +18,7 @@ export function RecentRunsPanel(props: {
 }) {
   const further = () => nextLookbackStep(props.lookback);
   return (
-    <section class="mt-10 rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900" aria-label="Recent Generation Runs">
+    <section class="mt-6 rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900" aria-label="Recent Generation Runs">
       <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
         <div>
           <p class="text-xs font-bold tracking-widest text-slate-400 uppercase">Recent Generation Runs</p>
