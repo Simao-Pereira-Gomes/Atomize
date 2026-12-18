@@ -219,6 +219,7 @@ export class AzureDevOpsAdapter implements IPlatformAdapter, UndoPlatform {
       const query =
         "SELECT [System.Id] FROM WorkItems " +
         `WHERE [System.TeamProject] = '${this.config.project.replace(/'/g, "''")}' ` +
+        `AND [System.WorkItemType] = '${this.getEstimationDefaults().taskWorkItemType.replace(/'/g, "''")}' ` +
         "AND [System.CreatedBy] = @Me " +
         `AND [System.CreatedDate] >= '${since.toISOString()}' ` +
         "ORDER BY [System.CreatedDate] DESC";
