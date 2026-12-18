@@ -2,7 +2,7 @@
 	"name": "atomize",
 	"displayName": "Atomize",
 	"description": "VS Code extension for Atomize: generate tasks from YAML templates",
-	"version": "0.9.1",
+	"version": "0.10.0",
 	"publisher": "atomize",
 	"license": "MIT",
 	"repository": {
@@ -99,6 +99,11 @@
 			{
 				"command": "atomize.generate",
 				"title": "Generate",
+				"category": "Atomize"
+			},
+			{
+				"command": "atomize.undoGenerationRun",
+				"title": "Undo a Generation Run",
 				"category": "Atomize"
 			},
 			{
