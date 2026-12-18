@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { GenerateReport } from '../generate/generate-html.js';
-import { renderGenerateLivePartial, renderGenerateLiveStopped, renderGenerateLiveSuccess, renderGenerateLiveRunning } from '../generate/generate-html.js';
+import { renderGenerateDrySuccess, renderGenerateLivePartial, renderGenerateLiveStopped, renderGenerateLiveSuccess, renderGenerateLiveRunning } from '../generate/generate-html.js';
 
 function makeDryReport(overrides?: Partial<GenerateReport>): GenerateReport {
 	return {
@@ -61,5 +61,20 @@ describe('the Generation Run id on a live result', () => {
 	it('is not mentioned when the report has none', () => {
 		const html = renderGenerateLiveSuccess(makeDryReport(), makeDryReport({ dryRun: false }), 'default', 'a.atomize.yaml', 'work');
 		expect(html).not.toContain('Run id');
+	});
+});
+
+describe('Resume Template warnings (#375)', () => {
+	const warned = makeDryReport({ templateWarnings: ['7: its Tasks record <b>team/old</b>, not team/new'] });
+
+	it('shows an escaped warning per Story in the dry run', () => {
+		const html = renderGenerateDrySuccess(warned, 'default', 'a.atomize.yaml', 'work');
+		expect(html).toContain('Resuming with a different Template than the one recorded');
+		expect(html).toContain('7: its Tasks record &lt;b&gt;team/old&lt;/b&gt;, not team/new');
+		expect(html).not.toContain('<b>team/old</b>');
+	});
+
+	it('shows nothing when no Template differs', () => {
+		expect(renderGenerateDrySuccess(makeDryReport(), 'default', 'a.atomize.yaml', 'work')).not.toContain('Resuming with a different Template');
 	});
 });

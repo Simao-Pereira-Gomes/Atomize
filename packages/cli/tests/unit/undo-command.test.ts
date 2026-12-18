@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { Atomizer } from "@sppg2001/atomize-core/core/atomizer";
 import { MockPlatformAdapter } from "@sppg2001/atomize-core/platforms/adapters/mock/mock.adapter";
 import type { TaskTemplate } from "@sppg2001/atomize-core/templates/schema";
+import { connectUndoPlatform } from "@/cli/commands/undo.command";
+import { supportsUndo } from "@sppg2001/atomize-core/platforms/interfaces/undo-platform";
 import { type UndoCommandOptions, runUndoApplication } from "@/cli/commands/undo-application";
 import { ExitCode } from "@/cli/utilities/exit-codes";
 
@@ -147,5 +149,12 @@ describe("atomize undo", () => {
     expect((await undo({ json: true })).text).toBe("[]");
     const since = new Date(Date.now() - 60 * 86_400_000).toISOString().slice(0, 10);
     expect(JSON.parse((await undo({ json: true, since })).text)).toHaveLength(1);
+  });
+});
+
+describe("atomize undo --platform mock", () => {
+  test("connects to the Mock adapter, which supports Undo, without a saved profile", async () => {
+    const platform = await connectUndoPlatform({ json: false, execute: false, platform: "mock" }, {} as never);
+    expect(supportsUndo(platform)).toBe(true);
   });
 });
