@@ -207,7 +207,7 @@ atomize generate examples/advanced-filtering.atomize.yaml --platform mock --stor
 
 # Dry-run the estimation configuration examples
 for f in examples/points-to-hours.atomize.yaml examples/fibonacci-hours-table.atomize.yaml examples/tshirt-size-estimation.atomize.yaml examples/custom-fields-and-task-type.atomize.yaml; do
-  atomize generate "$f" --platform mock --story STORY-003 STORY-005
+  atomize generate "$f" --platform mock --story STORY-003,STORY-005   # commas or spaces both work
 done
 ```
 
