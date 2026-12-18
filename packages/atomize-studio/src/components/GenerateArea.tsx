@@ -1,13 +1,16 @@
-import { type Accessor, createSignal, For, Match, onMount, Show, Switch } from "solid-js";
+import { type Accessor, createEffect, createSignal, For, Match, on, onMount, Show, Switch } from "solid-js";
 import { type CatalogItem, parseCatalogItems } from "../catalog/catalog-item";
 import { pickLocalFile } from "../files/pick-local-file";
 import { buildMockStoryJson, type InspectResult, type PreviewResult, type PreviewSource, parseInspectResult, parsePreviewResult, previewSourceLabel, previewSourceValue } from "../generate/preview";
-import { inspectPreview, listCatalogItems, runMockPreview, SidecarRequestError } from "../sidecar/sidecar-client";
+import { inspectPreview, listCatalogItems, listUndoRuns, runMockPreview, SidecarRequestError } from "../sidecar/sidecar-client";
+import { lookbackSince } from "../undo/undo";
 import { GenerateLiveArea } from "./GenerateLiveArea";
 import { type GenerateMode, GenerateModeToggle } from "./GenerateModeToggle";
 import { GenerateMockPreview } from "./GeneratePreviewVariants";
 import { GenerateSourcePicker } from "./GenerateSourcePicker";
 import type { GroundingSession } from "./GroundingSettings";
+import { type RecentRunsState, RecentRunsPanel } from "./RecentRunsPanel";
+import { UndoRunPanel } from "./UndoRunPanel";
 
 type CatalogTemplateItem = Extract<CatalogItem, { kind: "template" }>;
 
@@ -39,6 +42,34 @@ export function GenerateArea(props: { sidecarAvailable: Accessor<boolean>; groun
   const [formValues, setFormValues] = createSignal<Record<string, string>>({});
   const [run, setRun] = createSignal<RunState>({ kind: "idle" });
   const [generateMode, setGenerateMode] = createSignal<GenerateMode>("mock");
+
+  // Recent Generation Runs and Undo: both are hidden until the connected adapter reports it supports Undo.
+  const [runsSupported, setRunsSupported] = createSignal(false);
+  const [runsState, setRunsState] = createSignal<RecentRunsState>({ kind: "loading" });
+  const [lookback, setLookback] = createSignal(0);
+  const [undoRunId, setUndoRunId] = createSignal<string>();
+  let runsRequest = 0;
+
+  const loadRuns = async (step = lookback()) => {
+    const profile = props.sidecarAvailable() ? props.grounding.selectedProfile() : undefined;
+    const request = ++runsRequest;
+    if (!profile) { setRunsSupported(false); return; }
+    setRunsState({ kind: "loading" });
+    try {
+      const { supported, runs } = await listUndoRuns(profile, lookbackSince(step));
+      if (request !== runsRequest) return;
+      setRunsSupported(supported);
+      setRunsState({ kind: "ready", runs });
+    } catch (error) {
+      if (request !== runsRequest) return;
+      // Whether Undo is supported is unknown, so the list shows what went wrong; the result's Undo button stays hidden.
+      setRunsSupported(false);
+      setRunsState({ kind: "error", message: error instanceof Error ? error.message : "We could not load your recent Generation Runs." });
+    }
+  };
+  createEffect(on(() => [props.sidecarAvailable(), props.grounding.selectedProfile()] as const, () => { setLookback(0); void loadRuns(0); }));
+  const showRuns = () => runsSupported() || runsState().kind === "error";
+  const undoProfile = () => props.grounding.selectedProfile();
 
   const loadCatalog = async () => {
     if (!props.sidecarAvailable()) return;
@@ -144,7 +175,7 @@ export function GenerateArea(props: { sidecarAvailable: Accessor<boolean>; groun
                         when={props.grounding.selectedProfile()}
                         fallback={<p class="mt-6 text-sm text-slate-600 dark:text-slate-300">Choose a Work Project in the header before running Live Preview or Execute.</p>}
                       >
-                        {(profile) => <GenerateLiveArea source={selectedSource} profile={profile} />}
+                        {(profile) => <GenerateLiveArea source={selectedSource} profile={profile} canUndo={runsSupported} onUndoRun={setUndoRunId} onRunFinished={() => void loadRuns()} />}
                       </Show>
                     </Show>
                   </div>
@@ -223,6 +254,22 @@ export function GenerateArea(props: { sidecarAvailable: Accessor<boolean>; groun
               </Switch>
             </Show>
           </div>
+        </Show>
+        <Show when={showRuns() && props.grounding.selectedProfile()}>
+          <RecentRunsPanel
+            state={runsState()}
+            lookback={lookback()}
+            onUndo={setUndoRunId}
+            onLookFurtherBack={(step) => { setLookback(step); void loadRuns(step); }}
+            onRefresh={() => void loadRuns()}
+          />
+        </Show>
+        <Show when={undoRunId()}>
+          {(runId) => (
+            <Show when={undoProfile()}>
+              {(profile) => <UndoRunPanel runId={runId()} profile={profile()} since={lookbackSince(lookback())} onClose={(changed) => { setUndoRunId(undefined); if (changed) void loadRuns(); }} />}
+            </Show>
+          )}
         </Show>
       </section>
     </div>
