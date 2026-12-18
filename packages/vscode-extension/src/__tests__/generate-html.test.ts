@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { GenerateReport } from '../generate/generate-html.js';
-import { renderGenerateLiveRunning } from '../generate/generate-html.js';
+import { renderGenerateLivePartial, renderGenerateLiveStopped, renderGenerateLiveSuccess, renderGenerateLiveRunning } from '../generate/generate-html.js';
 
 function makeDryReport(overrides?: Partial<GenerateReport>): GenerateReport {
 	return {
@@ -45,5 +45,21 @@ describe('renderGenerateLiveRunning', () => {
 	it('contains a liveProgress message handler in the page script', () => {
 		const html = renderGenerateLiveRunning(makeDryReport(), 'templates/auth.atomize.yaml', 'work-ado');
 		expect(html).toContain('liveProgress');
+	});
+});
+
+describe('the Generation Run id on a live result', () => {
+	const exec = makeDryReport({ dryRun: false, tasksCreated: 6, runId: '7f3a9c1e' });
+	const render = { success: renderGenerateLiveSuccess, partial: renderGenerateLivePartial, stopped: renderGenerateLiveStopped };
+
+	for (const [name, fn] of Object.entries(render)) {
+		it(`is shown when the run ${name === 'success' ? 'succeeds' : name === 'partial' ? 'partly fails' : 'is stopped'}`, () => {
+			expect(fn(makeDryReport(), exec, 'default', 'a.atomize.yaml', 'work')).toContain('7f3a9c1e');
+		});
+	}
+
+	it('is not mentioned when the report has none', () => {
+		const html = renderGenerateLiveSuccess(makeDryReport(), makeDryReport({ dryRun: false }), 'default', 'a.atomize.yaml', 'work');
+		expect(html).not.toContain('Run id');
 	});
 });

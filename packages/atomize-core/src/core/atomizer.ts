@@ -10,6 +10,7 @@ import { applyTaskDefaults } from "../templates/task-defaults";
 import { runWithConcurrency } from "../utils/concurrency";
 import { GenerationTimeoutError, getErrorMessage } from "../utils/errors";
 import { type RunTimings, type StoryOutcome, timePhase } from "../utils/run-timings";
+import { formatProvenanceMarker, newRunId, type ProvenanceTemplate, type TemplateSource } from "./provenance";
 import { DependencyResolver } from "./dependency-resolver.js";
 import type { CalculatedTask } from "./estimation-calculator";
 import { FilterEngine } from "./filter-engine";
@@ -45,6 +46,8 @@ export interface ProgressEvent {
   error?: string;
   /** The task that was just created (type: task_created) */
   task?: WorkItem;
+  /** The Generation Run these events belong to; absent for a dry run. */
+  runId?: string;
 }
 
 /**
@@ -101,6 +104,12 @@ export interface AtomizationOptions {
    */
   stallTimeoutMs?: number;
 
+  /**
+   * Where the Template came from, recorded on every Task the run creates. A Catalog ref, or a file;
+   * omitted means a file, recorded by the Template's name.
+   */
+  templateSource?: TemplateSource;
+
   /** Records where the run spends its time (`generate --timings`): the Story query, Story processing, and each Story. */
   timings?: RunTimings;
 }
@@ -112,6 +121,8 @@ interface StoryRun {
   connectUserEmail: string;
   options: AtomizationOptions;
   warnings: string[];
+  /** The provenance marker for this run's Tasks; absent for a dry run. */
+  parentLinkComment?: string;
 }
 
 /** A Story the run has started and not finished: what it plans to create and has created so far. */
@@ -122,6 +133,8 @@ interface InFlightStory {
 
 /** What a run has done so far, kept outside it so a run given up on can still be reported. */
 interface RunState {
+  /** The Generation Run's id: made when a live run starts, never for a dry run. */
+  runId?: string;
   startTime: number;
   queried: boolean;
   stories: WorkItem[];
@@ -133,8 +146,9 @@ interface RunState {
   partlyCreated: AtomizationReport["partlyCreated"];
 }
 
-function newRunState(): RunState {
+function newRunState(options: AtomizationOptions): RunState {
   return {
+    ...(options.dryRun ? {} : { runId: newRunId() }),
     startTime: Date.now(),
     queried: false,
     stories: [],
@@ -261,6 +275,9 @@ export interface AtomizationReport {
 
   /** Dry run mode */
   dryRun: boolean;
+
+  /** The Generation Run's id, written on every Task it created; absent for a dry run. */
+  runId?: string;
 }
 
 /**
@@ -284,7 +301,7 @@ export class Atomizer {
     options: AtomizationOptions = {},
   ): Promise<AtomizationReport> {
     const { stallTimeoutMs } = options;
-    if (stallTimeoutMs === undefined) return await this.run(template, options, newRunState());
+    if (stallTimeoutMs === undefined) return await this.run(template, options, newRunState(options));
 
     const deadline = new AbortController();
     const signal = options.signal ? AbortSignal.any([options.signal, deadline.signal]) : deadline.signal;
@@ -308,7 +325,7 @@ export class Atomizer {
     };
 
     restartDeadline();
-    const state = newRunState();
+    const state = newRunState(options);
     const run = this.run(template, { ...options, signal, onProgress }, state);
     // A run still winding down after the deadline settles later; its outcome is no longer reported.
     run.catch(() => undefined);
@@ -328,6 +345,11 @@ export class Atomizer {
     options: AtomizationOptions,
     state: RunState,
   ): Promise<AtomizationReport> {
+    const { runId } = state;
+    if (runId && options.onProgress) {
+      const forward = options.onProgress;
+      options = { ...options, onProgress: (event) => forward({ ...event, runId }) };
+    }
     logger.info("Starting atomization process...");
     logger.info(`Template: ${template.name}`);
     logger.info(`Dry run: ${options.dryRun ? "Yes" : "No"}`);
@@ -386,7 +408,7 @@ export class Atomizer {
     const process = () =>
       this.processStories(
         stories,
-        { orderedTasks, template, connectUserEmail, options, warnings },
+        { orderedTasks, template, connectUserEmail, options, warnings, ...provenanceOf(template, options, state.runId) },
         storyConcurrency,
         state,
       );
@@ -439,6 +461,7 @@ export class Atomizer {
       ...(stopped ? { stopped: { ...stopped, storiesNotStarted } } : {}),
       executionTime: Date.now() - state.startTime,
       dryRun: options.dryRun || false,
+      ...(state.runId ? { runId: state.runId } : {}),
     };
   }
 
@@ -522,6 +545,7 @@ export class Atomizer {
             run.connectUserEmail,
             {
               ...run.options,
+              ...(run.parentLinkComment !== undefined ? { parentLinkComment: run.parentLinkComment } : {}),
               onTaskCreated,
               onPlanned: (planned) => {
                 inFlight.planned = planned;
@@ -642,4 +666,13 @@ function outcomeOf(result: StoryAtomizationResult): StoryOutcome {
   if (result.stoppedEarly) return "stopped";
   if (result.skipReason !== undefined) return "skipped";
   return result.success ? "success" : "failed";
+}
+
+/** The parent-link comment for a live run's Tasks: its provenance marker (ADR-0075). */
+function provenanceOf(template: TaskTemplate, options: AtomizationOptions, runId: string | undefined): { parentLinkComment?: string } {
+  if (!runId) return {};
+  const source = options.templateSource;
+  const provenanceTemplate: ProvenanceTemplate =
+    source?.kind === "catalog" ? { kind: "catalog", ref: source.ref } : { kind: "file", name: template.name };
+  return { parentLinkComment: formatProvenanceMarker({ template: provenanceTemplate, revision: template.version, runId }) };
 }

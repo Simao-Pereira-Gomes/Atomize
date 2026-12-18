@@ -41,6 +41,8 @@ export type GenerateReport = {
   results: GenerateResultRow[];
   stopped?: GenerateStopped;
   partlyCreated: GeneratePartlyCreated[];
+  /** The Generation Run's id, written on every Task it created; absent for a dry run. */
+  runId?: string;
 };
 
 export type GenerateProgressEventType =
@@ -159,6 +161,7 @@ export function parseGenerateReport(value: unknown): GenerateReport {
     results,
     ...(parseStopped(report.stopped) ? { stopped: parseStopped(report.stopped) } : {}),
     partlyCreated: parsePartlyCreated(report.partlyCreated),
+    ...(typeof report.runId === "string" && report.runId !== "" ? { runId: report.runId } : {}),
   };
 }
 

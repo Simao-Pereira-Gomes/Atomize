@@ -94,7 +94,7 @@ export function buildCreateTaskPatch(
     ...(task.priority !== undefined ? [setField("Microsoft.VSTS.Common.Priority", task.priority)] : []),
     ...(task.activity ? [setField("Microsoft.VSTS.Common.Activity", task.activity)] : []),
     ...Object.entries(task.customFields ?? {}).map(([referenceName, value]) => setField(referenceName, resolveDateMacro(value))),
-    addRelation(organizationUrl, "System.LinkTypes.Hierarchy-Reverse", parentId, "Parent link"),
+    addRelation(organizationUrl, "System.LinkTypes.Hierarchy-Reverse", parentId, task.parentLinkComment ?? "Parent link"),
     ...(task.predecessorIds ?? []).flatMap((predecessorId) => buildDependencyLinkPatch(organizationUrl, predecessorId)),
   ];
 }

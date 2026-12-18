@@ -537,6 +537,9 @@ export function GenerateLiveArea(props: { source: PreviewSource; profile: () => 
                   >
                     {stoppedBlock(report)}
                   </Show>
+                  <Show when={report.runId}>
+                    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Run id <code class="font-mono">{report.runId}</code></p>
+                  </Show>
                   {partlyCreatedBlock(report)}
                   {rowsList(report.results)}
                 </div>

@@ -470,6 +470,7 @@ export function printReport(
           `Created ${report.tasksCreated} tasks for ${report.storiesSuccess} ${report.storiesSuccess === 1 ? "story" : "stories"}.`,
         ),
       );
+      if (report.runId) output.printAlways(`Run id: ${report.runId}`);
     } else {
       output.printAlways(chalk.red("No tasks were created."));
     }
@@ -487,6 +488,7 @@ export function printReport(
   output.print(`  Tasks calculated:  ${chalk.bold(report.tasksCalculated)}`);
   output.print(`  Tasks created:     ${chalk.bold(report.tasksCreated)}`);
   output.print(`  Execution time:    ${chalk.gray(`${report.executionTime}ms`)}`);
+  if (report.runId) output.print(`  Run id:            ${chalk.bold(report.runId)}`);
   output.blankLine();
 
   if (options.verbose || report.storiesProcessed <= 5) {

@@ -1,3 +1,4 @@
+import { type TemplateSource, templateSourceOf } from "@sppg2001/atomize-core/core/provenance";
 import { writeFile } from "node:fs/promises";
 import { logger } from "@config/logger";
 import type { AtomizationReport } from "@sppg2001/atomize-core/core/atomizer";
@@ -104,6 +105,7 @@ export interface GenerateCommandApplicationDeps {
       isTTYSession: boolean;
       profileLabel?: string;
       jsonStream?: boolean;
+      templateSource?: TemplateSource;
       timings?: RunTimings;
     },
     output: OutputSink,
@@ -224,6 +226,7 @@ export async function runGenerateCommandApplication(input: {
         isTTYSession,
         profileLabel: options.profile,
         jsonStream: options.jsonStream,
+        templateSource: templateSourceOf(templatePath),
         timings,
       },
       output,
