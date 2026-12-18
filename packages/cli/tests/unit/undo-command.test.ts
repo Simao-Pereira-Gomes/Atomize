@@ -55,6 +55,27 @@ describe("atomize undo", () => {
     expect(json).toEqual([expect.objectContaining({ runId, taskCount: 2, storyIds: ["STORY-001"] })]);
   });
 
+  test("a platform error from listing runs is printed on stderr, stdout stays clean, exit code is a failure", async () => {
+    platform.listTasksCreatedSince = async () => {
+      throw new Error("Failed to list the Tasks you created: WIQL rejected the date");
+    };
+    for (const json of [false, true]) {
+      const result = await undo({ json });
+      expect(result.exitCode).toBe(ExitCode.Failure);
+      expect(result.errText).toBe("Error: Failed to list the Tasks you created: WIQL rejected the date");
+      expect(result.text).toBe("");
+    }
+  });
+
+  test("a platform error while planning or removing is printed on stderr too", async () => {
+    platform.getTaskRevisions = async () => {
+      throw new Error("history unavailable");
+    };
+    const plan = await undo({ run: runId });
+    expect(plan.exitCode).toBe(ExitCode.Failure);
+    expect(plan.errText).toContain("Error: history unavailable");
+  });
+
   test("--run alone is a dry run: it prints the plan and removes nothing", async () => {
     const [design] = await platform.getChildren("STORY-001");
     await platform.editTaskAs("colleague@example.com", design?.id as string, { state: "Active" });

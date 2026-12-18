@@ -216,12 +216,15 @@ export class AzureDevOpsAdapter implements IPlatformAdapter, UndoPlatform {
     this.ensureAuthenticated();
     const witApi = this.requireWitApi();
     try {
+      // WIQL compares dates at day precision and rejects a time component, so send the UTC day one
+      // day early (timezone safety); the precise `since` cut happens client-side below.
+      const wiqlDay = new Date(Date.UTC(since.getUTCFullYear(), since.getUTCMonth(), since.getUTCDate() - 1)).toISOString().slice(0, 10);
       const query =
         "SELECT [System.Id] FROM WorkItems " +
         `WHERE [System.TeamProject] = '${this.config.project.replace(/'/g, "''")}' ` +
         `AND [System.WorkItemType] = '${this.getEstimationDefaults().taskWorkItemType.replace(/'/g, "''")}' ` +
         "AND [System.CreatedBy] = @Me " +
-        `AND [System.CreatedDate] >= '${since.toISOString()}' ` +
+        `AND [System.CreatedDate] >= '${wiqlDay}' ` +
         "ORDER BY [System.CreatedDate] DESC";
       const result = await witApi.queryByWiql({ query }, { project: this.config.project, team: this.config.team });
       const ids = (result.workItems ?? []).map((ref) => ref.id).filter((id): id is number => id !== undefined);

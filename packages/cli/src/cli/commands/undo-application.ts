@@ -10,6 +10,7 @@ import {
   type UndoRunSummary,
 } from "@sppg2001/atomize-core/core/undo";
 import type { UndoPlatform } from "@sppg2001/atomize-core/platforms/interfaces/undo-platform";
+import { getErrorMessage } from "@sppg2001/atomize-core/utils/errors";
 import { ExitCode } from "../utilities/exit-codes";
 import type { PromptDriver } from "../utilities/prompt-driver";
 import { sanitizeTty } from "../utilities/prompt-utilities";
@@ -60,7 +61,17 @@ export function parseSince(since: string | undefined): Date | undefined {
   return date;
 }
 
-export async function runUndoApplication(input: {
+/** Runs Undo; any error is printed as `Error: <message>` on stderr and ends in a failure exit code. */
+export async function runUndoApplication(input: Parameters<typeof runUndo>[0]): Promise<UndoOutcome> {
+  try {
+    return await runUndo(input);
+  } catch (error) {
+    (input.printErr ?? input.print)(`Error: ${sanitizeTty(getErrorMessage(error))}`);
+    return { exitCode: ExitCode.Failure };
+  }
+}
+
+async function runUndo(input: {
   options: UndoCommandOptions;
   platform: UndoPlatform;
   prompts: Pick<PromptDriver, "confirm">;

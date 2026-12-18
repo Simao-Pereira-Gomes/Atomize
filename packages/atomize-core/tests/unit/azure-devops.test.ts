@@ -1441,12 +1441,41 @@ describe("AzureDevOpsAdapter Undo", () => {
     expect(query).toContain("[System.CreatedBy] = @Me");
     expect(query).toContain("[System.WorkItemType] = 'Task'");
     expect(query).toContain("[System.TeamProject] = 'SampleProject'");
-    expect(query).toContain("[System.CreatedDate] >= '2026-12-18T09:00:00.000Z'");
+    // Date precision only: Azure DevOps rejects a time component, so the day starts a day early and the precise cut is client-side.
+    expect(query).toContain("[System.CreatedDate] >= '2026-12-17'");
     expect(query).not.toContain("Links.Comment");
     expect(tasks.map((t) => t.id)).toEqual(["11"]);
     expect(tasks[0]?.parentId).toBe("100");
     expect(tasks[0]?.parentLinkComment).toBe(marker("r1"));
     expect(api.getWorkItems.mock.calls[0]?.[3]).toBe(1); // WorkItemExpand.Relations
+  });
+
+  test("never sends a time component in the WIQL date, for any time of day", async () => {
+    api.queryByWiql = mock(async () => ({ workItems: [] }));
+    for (const iso of ["2026-11-18T22:12:18.704Z", "2026-11-18T00:00:00.000Z", "2026-03-01T00:30:00.000Z"]) {
+      await adapter.listTasksCreatedSince(new Date(iso));
+    }
+    for (const call of api.queryByWiql.mock.calls as unknown as [{ query: string }][]) {
+      const literal = /\[System\.CreatedDate\] >= '([^']*)'/.exec(call[0].query)?.[1] ?? "";
+      expect(literal).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(literal).not.toContain("T");
+    }
+    const first = (api.queryByWiql.mock.calls[0] as unknown as [{ query: string }])[0].query;
+    expect(first).toContain(">= '2026-11-17'");
+    const third = (api.queryByWiql.mock.calls[2] as unknown as [{ query: string }])[0].query;
+    expect(third).toContain(">= '2026-02-28'");
+  });
+
+  test("the 30-day default window keeps a Task from 29 days ago and drops one from 31 days ago", async () => {
+    const now = Date.now();
+    const iso = (days: number) => new Date(now - days * 86_400_000).toISOString();
+    api.queryByWiql = mock(async () => ({ workItems: [{ id: 11 }, { id: 12 }] }));
+    api.getWorkItems = mock(async () => [
+      taskWith(11, marker("r1"), { "System.CreatedDate": iso(29) }),
+      taskWith(12, marker("r1"), { "System.CreatedDate": iso(31) }),
+    ]);
+    const tasks = await adapter.listTasksCreatedSince(new Date(now - 30 * 86_400_000));
+    expect(tasks.map((t) => t.id)).toEqual(["11"]);
   });
 
   test("drops Tasks created before the window (WIQL compares dates only)", async () => {
