@@ -106,7 +106,7 @@ The confirmation step shown in the Generate Area before every task-creating exec
 _Avoid_: assuming a "don't ask again this session" affordance exists (it was deliberately rejected to keep this safeguard identical to the CLI's).
 
 **Recent Generation Runs**:
-The Generate Area's list of the Generation Runs the Work Project's identity made in the last 30 days, newest first, with a way to look further back and an Undo button per run. The same Undo opens from the result of an Execute ("Undo this run"). Undo shows a preview of the Tasks it would remove and keep (with reasons), needs an explicit confirmation, shows progress that can be cancelled, and ends with a result of removed, kept and failed Tasks that link to Azure DevOps. Both entry points are hidden when the connected adapter does not support Undo.
+The Generate Area's "Recent runs" tab (next to "Generate", with a count badge when there are runs; the Generate tab keeps its state while you switch) lists the Generation Runs the Work Project's identity made in the last 30 days, newest first, with a way to look further back and an Undo button per run. The same Undo opens from the result of an Execute ("Undo this run"). Undo shows a preview of the Tasks it would remove and keep (with reasons), needs an explicit confirmation, shows progress that can be cancelled, and ends with a result of removed, kept and failed Tasks that link to Azure DevOps. Both entry points, including the tab, are hidden when the connected adapter does not support Undo.
 _Avoid_: calling it history or an audit log: it lists only runs whose Tasks carry a readable provenance marker and were created by the current identity.
 
 **Work Project Setting**:

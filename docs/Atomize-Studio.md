@@ -318,7 +318,7 @@ Studio stops at the first failing Story: Stories already being processed (up to 
 
 ### Undo a Generation Run
 
-In the Generate Area, **Recent Generation Runs** lists the runs the Work project's account made in the last 30 days, newest first, each with its Template, Task count and an Undo button. **Look further back** widens the list to 3 months, then a year. The result of a Live run offers the same Undo.
+In the Generate Area, the **Recent runs** tab (beside the **Generate** tab, with a count of your runs) shows **Recent Generation Runs**: it lists the runs the Work project's account made in the last 30 days, newest first, each with its Template, Task count and an Undo button. **Look further back** widens the list to 3 months, then a year. The result of a Live run offers the same Undo.
 
 Undo opens a preview of the Tasks that will be removed and the Tasks that will be kept, each kept Task with the reason (someone else created it, or it changed after creation). Nothing is removed until you choose **Remove *N* Tasks**. **Cancel** while removing stops starting new deletes, and the Tasks it didn't reach are listed as **Not reached**. Removed Tasks go to the Azure DevOps Recycle Bin, and Undo needs the **Delete and restore work items** permission. See [Undo A Generation Run](./Workflows.md#undo-a-generation-run) for the rules and the marker on each Task.
 
