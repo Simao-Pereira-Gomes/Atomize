@@ -74,7 +74,9 @@ export interface UndoTask {
 }
 
 /** Why a Task stays: someone changed it after the run wrote it, or someone else created it. */
-export type KeptReason = { kind: "changed"; by: string; at: Date } | { kind: "not-yours"; createdBy: string };
+export type KeptReason = { kind: "changed"; by: string; at: Date } | { kind: "not-yours"; createdBy: string }
+  /** Planned for removal now but absent from the preview the user confirmed (set by a caller that replays a preview, never by `planUndo`). */
+  | { kind: "not-previewed" };
 
 export interface KeptTask extends UndoTask {
   reason: KeptReason;

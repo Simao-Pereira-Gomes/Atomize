@@ -47,10 +47,11 @@ const describeTemplate = (run: Pick<UndoRunSummary, "template" | "revision">): s
   return sanitizeTty(run.revision ? `${name} rev ${run.revision}` : name);
 };
 
-const describeReason = (reason: KeptReason): string =>
-  reason.kind === "changed"
-    ? `changed by ${sanitizeTty(reason.by)} at ${reason.at.toISOString()}`
-    : `created by ${sanitizeTty(reason.createdBy)}, not you`;
+const describeReason = (reason: KeptReason): string => {
+  if (reason.kind === "changed") return `changed by ${sanitizeTty(reason.by)} at ${reason.at.toISOString()}`;
+  if (reason.kind === "not-previewed") return "not in the preview you confirmed";
+  return `created by ${sanitizeTty(reason.createdBy)}, not you`;
+};
 
 export function parseSince(since: string | undefined): Date | undefined {
   if (since === undefined) return undefined;

@@ -78,13 +78,15 @@ export function UndoRunPanel(props: {
   onCleanup(() => { closed = true; unlisten?.(); });
 
   const confirm = async () => {
-    if (flow().kind !== "preview") return;
+    const current = flow();
+    if (current.kind !== "preview") return;
+    const previewedTaskIds = current.plan.removable.map((task) => task.id);
     dispatch({ type: "confirm" });
     unlisten = await listenUndoProgress((progress) => {
       if (progress.undoId === undoId) dispatch({ type: "progress", done: progress.done, total: progress.total });
     });
     try {
-      const { result } = await executeUndo(undoId, props.runId, props.profile, props.since);
+      const { result } = await executeUndo(undoId, props.runId, props.profile, previewedTaskIds, props.since);
       dispatch({ type: "finished", result });
     } catch (error) {
       dispatch({ type: "failed", message: messageOf(error, "We could not undo this Generation Run.") });

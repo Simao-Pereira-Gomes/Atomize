@@ -540,12 +540,19 @@ export async function planUndoRun(params: UndoPlanParams, signal: AbortSignal, c
 
 /**
  * Removes a run's untouched Tasks. The run is planned again here rather than trusting a plan sent
- * back by the webview, and each Task is checked once more just before its delete. A cancel
+ * back by the webview, and only Tasks the user previewed (`previewedTaskIds`) are removed: one that
+ * appeared since is kept and reported as not previewed. Each Task is checked once more just before its delete. A cancel
  * (`$/cancelRequest`) stops starting deletes and the request is still answered with what happened.
  */
 export async function executeUndoRun(params: UndoExecuteParams, notify: SidecarServices["notify"], signal: AbortSignal, connect?: typeof connectTo): Promise<SidecarResult<"undo.execute">> {
   return withUndoPlatform(params.connection, signal, async (platform) => {
-    const plan = await planUndo(platform, params.runId, sinceOf(params));
+    const fresh = await planUndo(platform, params.runId, sinceOf(params));
+    const previewed = new Set(params.previewedTaskIds);
+    const plan: UndoPlan = {
+      ...fresh,
+      removable: fresh.removable.filter((task) => previewed.has(task.id)),
+      kept: [...fresh.kept, ...fresh.removable.filter((task) => !previewed.has(task.id)).map((task): KeptTask => ({ ...task, reason: { kind: "not-previewed" } }))],
+    };
     const result = await executeUndo(platform, plan, {
       signal,
       onProgress: ({ outcome, task, done, total }) =>

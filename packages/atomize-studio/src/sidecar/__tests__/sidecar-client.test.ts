@@ -274,12 +274,12 @@ describe('Undo bridge', () => {
 	it('plans and executes by the Generation Run id, with a request id for cancelling', async () => {
 		const { calls, reply } = recorder();
 		await planUndo('plan-1', 'run-1', 'ado', undefined, reply({ plan: { runId: 'run-1', removable: [], kept: [] } }));
-		await executeUndo('undo-1', 'run-1', 'ado', '2026-01-01T00:00:00.000Z', reply({ result: { runId: 'run-1', removed: [], kept: [], failed: [], notAttempted: [], cancelled: false } }));
+		await executeUndo('undo-1', 'run-1', 'ado', ['7', '8'], '2026-01-01T00:00:00.000Z', reply({ result: { runId: 'run-1', removed: [], kept: [], failed: [], notAttempted: [], cancelled: false } }));
 		await cancelUndoPlan('plan-1', reply(undefined));
 		await cancelUndoExecute('undo-1', reply(undefined));
 		expect(calls).toEqual([
 			{ command: 'undo_plan', args: { planId: 'plan-1', runId: 'run-1', profile: 'ado', since: null } },
-			{ command: 'undo_execute', args: { undoId: 'undo-1', runId: 'run-1', profile: 'ado', since: '2026-01-01T00:00:00.000Z' } },
+			{ command: 'undo_execute', args: { undoId: 'undo-1', runId: 'run-1', profile: 'ado', previewedTaskIds: ['7', '8'], since: '2026-01-01T00:00:00.000Z' } },
 			{ command: 'undo_cancel_plan', args: { planId: 'plan-1' } },
 			{ command: 'undo_cancel_execute', args: { undoId: 'undo-1' } },
 		]);

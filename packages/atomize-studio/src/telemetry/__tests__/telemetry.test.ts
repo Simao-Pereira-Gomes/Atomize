@@ -133,8 +133,8 @@ describe('Studio actions report one command_finished each', () => {
 		await listUndoRuns('ado', undefined, withResult({ supported: true, runs: [{}, {}] }));
 		await planUndo('p1', 'r1', 'ado', undefined, withResult({ plan: { removable: [task, task, task], kept: [task] } }));
 		const result = { runId: 'r1', removed: [task, task], kept: [task], failed: [], notAttempted: [], cancelled: false };
-		await executeUndo('u1', 'r1', 'ado', undefined, withResult({ result }));
-		await executeUndo('u2', 'r1', 'ado', undefined, withResult({ result: { ...result, cancelled: true } }));
+		await executeUndo('u1', 'r1', 'ado', [], undefined, withResult({ result }));
+		await executeUndo('u2', 'r1', 'ado', [], undefined, withResult({ result: { ...result, cancelled: true } }));
 		expect(events()).toMatchObject([
 			{ action: 'undo.list', outcome: 'success', runCount: 2 },
 			{ action: 'undo.plan', outcome: 'success', removableCount: 3, keptCount: 1 },

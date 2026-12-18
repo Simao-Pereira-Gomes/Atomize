@@ -139,8 +139,8 @@ fn undo_cancel_plan(plan_id: String, relay: tauri::State<'_, Arc<SidecarRelay>>)
 }
 
 #[tauri::command]
-async fn undo_execute(undo_id: String, run_id: String, profile: String, since: Option<String>, relay: tauri::State<'_, Arc<SidecarRelay>>) -> Result<serde_json::Value, sidecar::SidecarError> {
-    forget_if_rejected(&profile, relay.execute_undo(undo_id.clone(), json!({ "connection": grounding_connection(&profile)?, "undoId": undo_id, "runId": run_id, "since": since })).await)
+async fn undo_execute(undo_id: String, run_id: String, profile: String, previewed_task_ids: Vec<String>, since: Option<String>, relay: tauri::State<'_, Arc<SidecarRelay>>) -> Result<serde_json::Value, sidecar::SidecarError> {
+    forget_if_rejected(&profile, relay.execute_undo(undo_id.clone(), json!({ "connection": grounding_connection(&profile)?, "undoId": undo_id, "runId": run_id, "previewedTaskIds": previewed_task_ids, "since": since })).await)
 }
 
 #[tauri::command]
