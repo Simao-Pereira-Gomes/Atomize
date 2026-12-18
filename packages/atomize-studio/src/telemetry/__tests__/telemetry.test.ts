@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { removeConnectionProfile, rotateAzureDevOpsToken, setDefaultConnectionProfile } from '../../connections/connection-client.js';
-import { inspectPreview, installCatalogItem, removeCatalogItem, runGenerate, runMockPreview, validateOnline } from '../../sidecar/sidecar-client.js';
+import { executeUndo, inspectPreview, installCatalogItem, listUndoRuns, planUndo, removeCatalogItem, runGenerate, runMockPreview, validateOnline } from '../../sidecar/sidecar-client.js';
 import {
 	endingOfError,
 	observed,
@@ -126,6 +126,21 @@ describe('Studio actions report one command_finished each', () => {
 		const report = { storiesProcessed: 1, storiesSuccess: 1, storiesFailed: 0, tasksCalculated: 2, tasksCreated: 2 };
 		await runGenerate('r3', 'x.yaml', 'ado', false, { kind: 'stories', storyIds: ['1'], resume: true }, false, withResult({ report }));
 		expect(events()[0]).toMatchObject({ action: 'generate.resume', outcome: 'success' });
+	});
+
+	it('undo list, plan and execute report counts, and a cancelled Undo is cancelled', async () => {
+		const task = { id: '1', title: 't', storyId: 's', createdAt: '' };
+		await listUndoRuns('ado', undefined, withResult({ supported: true, runs: [{}, {}] }));
+		await planUndo('p1', 'r1', 'ado', undefined, withResult({ plan: { removable: [task, task, task], kept: [task] } }));
+		const result = { runId: 'r1', removed: [task, task], kept: [task], failed: [], notAttempted: [], cancelled: false };
+		await executeUndo('u1', 'r1', 'ado', undefined, withResult({ result }));
+		await executeUndo('u2', 'r1', 'ado', undefined, withResult({ result: { ...result, cancelled: true } }));
+		expect(events()).toMatchObject([
+			{ action: 'undo.list', outcome: 'success', runCount: 2 },
+			{ action: 'undo.plan', outcome: 'success', removableCount: 3, keptCount: 1 },
+			{ action: 'undo.execute', outcome: 'success', removedCount: 2, keptCount: 1, failedCount: 0 },
+			{ action: 'undo.execute', outcome: 'cancelled' },
+		]);
 	});
 
 	it('catalog install and remove carry their scope', async () => {

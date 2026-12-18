@@ -124,6 +124,31 @@ fn generate_cancel(run_id: String, relay: tauri::State<'_, Arc<SidecarRelay>>) -
 }
 
 #[tauri::command]
+async fn undo_list(profile: String, since: Option<String>, relay: tauri::State<'_, Arc<SidecarRelay>>) -> Result<serde_json::Value, sidecar::SidecarError> {
+    forget_if_rejected(&profile, relay.request("undo.list", json!({ "connection": grounding_connection(&profile)?, "since": since })).await)
+}
+
+#[tauri::command]
+async fn undo_plan(plan_id: String, run_id: String, profile: String, since: Option<String>, relay: tauri::State<'_, Arc<SidecarRelay>>) -> Result<serde_json::Value, sidecar::SidecarError> {
+    forget_if_rejected(&profile, relay.plan_undo(plan_id, json!({ "connection": grounding_connection(&profile)?, "runId": run_id, "since": since })).await)
+}
+
+#[tauri::command]
+fn undo_cancel_plan(plan_id: String, relay: tauri::State<'_, Arc<SidecarRelay>>) -> Result<(), sidecar::SidecarError> {
+    relay.cancel_undo_plan(&plan_id)
+}
+
+#[tauri::command]
+async fn undo_execute(undo_id: String, run_id: String, profile: String, since: Option<String>, relay: tauri::State<'_, Arc<SidecarRelay>>) -> Result<serde_json::Value, sidecar::SidecarError> {
+    forget_if_rejected(&profile, relay.execute_undo(undo_id.clone(), json!({ "connection": grounding_connection(&profile)?, "undoId": undo_id, "runId": run_id, "since": since })).await)
+}
+
+#[tauri::command]
+fn undo_cancel_execute(undo_id: String, relay: tauri::State<'_, Arc<SidecarRelay>>) -> Result<(), sidecar::SidecarError> {
+    relay.cancel_undo_execute(&undo_id)
+}
+
+#[tauri::command]
 async fn template_resolve_local(path: String, relay: tauri::State<'_, Arc<SidecarRelay>>) -> Result<serde_json::Value, sidecar::SidecarError> {
     relay.request("template.resolveLocal", json!({ "path": path })).await
 }
@@ -239,7 +264,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_shell::init())
         .setup(|app| { let relay = SidecarRelay::new(app.handle().clone()); if relay.start().is_err() { relay.mark_fatal(); } app.manage(relay); Ok(()) })
-        .invoke_handler(tauri::generate_handler![catalog_list_items, catalog_remove_item, catalog_install_item, grounding_load, validation_online, validation_cancel, ai_generate, ai_improve, ai_cancel, ai_auth_status, references_list, references_save, references_load, wiki_list, wiki_pages, generate_query_stories, generate_run, generate_cancel, template_resolve_local, preview_inspect, preview_mock_story, telemetry_report, telemetry_set_consent, telemetry_status, telemetry_request_deletion, retry_sidecar, sidecar_fatal, connection_list_profiles, connection_add_profile, connection_rotate_token, connection_remove_profile, connection_set_default, open_panel::open_atomize_file])
+        .invoke_handler(tauri::generate_handler![catalog_list_items, catalog_remove_item, catalog_install_item, grounding_load, validation_online, validation_cancel, ai_generate, ai_improve, ai_cancel, ai_auth_status, references_list, references_save, references_load, wiki_list, wiki_pages, generate_query_stories, generate_run, generate_cancel, undo_list, undo_plan, undo_cancel_plan, undo_execute, undo_cancel_execute, template_resolve_local, preview_inspect, preview_mock_story, telemetry_report, telemetry_set_consent, telemetry_status, telemetry_request_deletion, retry_sidecar, sidecar_fatal, connection_list_profiles, connection_add_profile, connection_rotate_token, connection_remove_profile, connection_set_default, open_panel::open_atomize_file])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {

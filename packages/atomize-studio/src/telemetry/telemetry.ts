@@ -92,7 +92,7 @@ function categoryOfCode(code: string): ErrorCategory {
 	if (code.startsWith("TEMPLATE_")) return "template";
 	if (code.startsWith("REFERENCE_")) return "reference-docs";
 	if (code === "PROJECT_WORKSPACE_REQUIRED") return "config";
-	if (/^(GENERATE_|GROUNDING_|WIKI_|ONLINE_VALIDATION_)/.test(code)) return "platform";
+	if (/^(GENERATE_|GROUNDING_|WIKI_|ONLINE_VALIDATION_|UNDO_)/.test(code)) return "platform";
 	return "unknown";
 }
 

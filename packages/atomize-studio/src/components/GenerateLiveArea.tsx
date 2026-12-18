@@ -26,7 +26,15 @@ const plural = (count: number, one: string, many: string) => `${count} ${count =
 type StoriesState = { kind: "idle" } | { kind: "loading" } | { kind: "ready"; stories: GenerateWorkItem[] } | { kind: "error"; message: string };
 type DryRunState = { kind: "idle" } | { kind: "loading" } | { kind: "ready"; report: GenerateReport } | { kind: "error"; message: string };
 
-export function GenerateLiveArea(props: { source: PreviewSource; profile: () => string }) {
+export function GenerateLiveArea(props: {
+  source: PreviewSource;
+  profile: () => string;
+  /** Whether the connected adapter supports Undo; "Undo this run" is hidden otherwise. */
+  canUndo: () => boolean;
+  onUndoRun: (runId: string) => void;
+  /** An Execute finished, so Recent Generation Runs can refresh. */
+  onRunFinished: () => void;
+}) {
   const [step, setStep] = createSignal<Step>(1);
   const [browsing, setBrowsing] = createSignal(false);
   const [search, setSearch] = createSignal("");
@@ -147,6 +155,7 @@ export function GenerateLiveArea(props: { source: PreviewSource; profile: () => 
       setExecReport(report);
       setCollapsedIds(new Set<string>());
       dispatch({ type: "succeed" });
+      props.onRunFinished();
     } catch (error) {
       const message = error instanceof SidecarRequestError ? error.message : "We could not complete this Generate run.";
       const code = error instanceof SidecarRequestError ? error.code : "";
@@ -551,7 +560,12 @@ export function GenerateLiveArea(props: { source: PreviewSource; profile: () => 
                     {stoppedBlock(report)}
                   </Show>
                   <Show when={report.runId}>
-                    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Run id <code class="font-mono">{report.runId}</code></p>
+                    <div class="mt-2 flex items-center justify-between gap-3">
+                      <p class="text-xs text-slate-500 dark:text-slate-400">Run id <code class="font-mono">{report.runId}</code></p>
+                      <Show when={props.canUndo() && report.tasksCreated > 0}>
+                        <button type="button" class="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-700 !shadow-none hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/30" onClick={() => props.onUndoRun(report.runId as string)}>Undo this run</button>
+                      </Show>
+                    </div>
                   </Show>
                   {templateWarningsBlock(report)}
                   {partlyCreatedBlock(report)}
