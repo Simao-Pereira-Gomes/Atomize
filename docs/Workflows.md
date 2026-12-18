@@ -229,13 +229,13 @@ After you confirm, the summary reports the Tasks created:
 Created 3 tasks for 1 story.
 ```
 
-Without an interactive terminal (a script or CI job), `--execute` refuses to run unless you also pass `--auto-approve`, which acknowledges that Tasks will be created without a prompt:
+Without an interactive terminal (a script or CI job), `--execute` refuses to run unless you also pass `--auto-approve`, which acknowledges that Tasks will be created without a prompt. In a terminal, `--auto-approve` also skips the confirmation:
 
 ```text
 └  Refusing live execution without confirmation in non-interactive mode. Re-run with --auto-approve to acknowledge task creation.
 ```
 
-**When Tasks are created:** only with `--execute`, and only after you confirm or pass `--auto-approve`. Press Ctrl+C at any prompt to cancel. Once creation has started, Ctrl+C stops the run: no further Story or Task is started, the requests already sent finish, and `generate` prints its report and exits `4`. Press Ctrl+C again to quit at once. Tasks already created stay in Azure DevOps. A run that makes no progress for six minutes (for example because Azure DevOps stopped responding) stops the same way and reports the timeout. A long run that keeps creating Tasks is never cut off. A stopped run lists the Stories it left partly created with the command that finishes them; see [A Run Stopped Part-Way](#a-run-stopped-part-way).
+**When Tasks are created:** only with `--execute`, and only after you confirm, or when you pass `--auto-approve` to skip the confirmation. Press Ctrl+C at any prompt to cancel. Once creation has started, Ctrl+C stops the run: no further Story or Task is started, the requests already sent finish, and `generate` prints its report and exits `4`. Press Ctrl+C again to quit at once. Tasks already created stay in Azure DevOps. A run that makes no progress for six minutes (for example because Azure DevOps stopped responding) stops the same way and reports the timeout. A long run that keeps creating Tasks is never cut off. A stopped run lists the Stories it left partly created with the command that finishes them; see [A Run Stopped Part-Way](#a-run-stopped-part-way).
 
 **Results and exit codes:** `generate` exits `0` when every Story succeeded (including a dry run), `1` when one or more Stories failed or the run was refused, `2` when no Stories matched, `3` when authentication failed, and `4` when the run was cancelled or timed out. By default the run stops after the first failing Story: no further Story starts, but Stories already under way (up to 10 at once) still finish, so a run of 10 Stories or fewer processes all of them. Pass `--continue-on-error` to keep processing the rest. To retry only the Stories that failed, re-run with `--story`; with `excludeIfHasTasks: true` in the Template, Stories that already have Tasks are skipped. A Story a stopped run left partly created is skipped too, so finish it with `--story <id> --resume` instead.
 

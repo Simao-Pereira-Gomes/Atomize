@@ -1028,7 +1028,7 @@ atomize --env-file .env.work generate template:backend-api
 atomize --env-file /etc/atomize/ci.env generate template:backend-api --execute --auto-approve
 ```
 
-Shell environment variables always take precedence over values in the file.
+Shell environment variables always take precedence over values in the file. The file may also set `ATOMIZE_ORG_URL`, `ATOMIZE_PROJECT` and `ATOMIZE_TEAM` for an Environment Connection.
 
 Example `.env` file:
 

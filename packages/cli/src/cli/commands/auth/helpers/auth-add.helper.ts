@@ -5,7 +5,7 @@ import {
   setDefaultProfile,
 } from "@config/connections.config";
 import type { ConnectionProfile } from "@config/connections.interface";
-import { storeToken } from "@config/keychain.service";
+import { deleteToken, storeToken } from "@config/keychain.service";
 import { validateOrganizationUrl } from "@sppg2001/atomize-core";
 import { assertNotCancelled } from "@/cli/utilities/prompt-utilities";
 export interface AzureDevOpsProfileInputs {
@@ -122,16 +122,22 @@ export async function persistProfile(
   const now = new Date().toISOString();
 
   if (inputs.platform === "azure-devops") {
-    await saveProfile({
-      name: inputs.name,
-      platform: "azure-devops",
-      organizationUrl: inputs.organizationUrl,
-      project: inputs.project,
-      team: inputs.team,
-      token: tokenData,
-      createdAt: now,
-      updatedAt: now,
-    });
+    try {
+      await saveProfile({
+        name: inputs.name,
+        platform: "azure-devops",
+        organizationUrl: inputs.organizationUrl.trim(),
+        project: inputs.project.trim(),
+        team: inputs.team.trim(),
+        token: tokenData,
+        createdAt: now,
+        updatedAt: now,
+      });
+    } catch (error) {
+      // The profile was not saved, so do not leave its token behind in the keychain.
+      await deleteToken(inputs.name, tokenData);
+      throw error;
+    }
   }
 
   return { useKeychain: tokenData.strategy === "keychain" };

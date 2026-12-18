@@ -5,6 +5,7 @@ import {
 import type { AzureDevOpsConfig } from "@sppg2001/atomize-core/platforms/adapters/azure-devops/azure-devops.adapter";
 import { getDefaultProfile, getProfile } from "./connections.config";
 import { retrieveToken } from "./keychain.service";
+import { logger } from "./logger";
 
 function buildConfigOrThrow(
   fields: AzureDevOpsConnectionFields,
@@ -87,7 +88,12 @@ export async function resolveAzureConfig(
   }
 
   const environmentConnection = resolveEnvironmentConnection();
-  if (environmentConnection) return environmentConnection;
+  if (environmentConnection) {
+    logger.info(
+      `Using the environment connection from ATOMIZE_* variables (${environmentConnection.organizationUrl}, project ${environmentConnection.project}).`,
+    );
+    return environmentConnection;
+  }
 
   const defaultProfile = await getDefaultProfile("azure-devops");
   if (defaultProfile) {

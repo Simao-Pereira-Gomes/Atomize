@@ -97,7 +97,7 @@ Change `title` or `estimation` in the command and run it again to see how the br
 
 ### Connect when you are ready
 
-To work with real Stories, [set up an Azure DevOps Connection Profile](./docs/Auth-Guide.md#quick-setup) and follow [connected generation](./docs/Workflows.md#generate-from-the-cli). A connected dry run reads Stories without creating Tasks. Task creation requires `--execute` and confirmation; non-interactive execution also requires `--auto-approve`.
+To work with real Stories, [set up an Azure DevOps Connection Profile](./docs/Auth-Guide.md#quick-setup) and follow [connected generation](./docs/Workflows.md#generate-from-the-cli). A connected dry run reads Stories without creating Tasks. Task creation requires `--execute` and confirmation; `--auto-approve` skips the confirmation and is required when there is no terminal.
 
 See the [CLI Reference](./docs/Cli-Reference.md#preview) for preview options, or [create your own Template](./docs/Template-Creation.md).
 
@@ -125,7 +125,7 @@ atomize generate template:backend-api          # dry run
 atomize generate template:backend-api --execute # create tasks after confirmation
 ```
 
-Non-interactive live execution requires `--auto-approve`:
+`--auto-approve` skips the confirmation, and is required for non-interactive live execution. In CI, the `ATOMIZE_PAT`, `ATOMIZE_ORG_URL`, `ATOMIZE_PROJECT` and `ATOMIZE_TEAM` variables connect without saving a profile ([CI/CD setup](./docs/Auth-Guide.md#cicd-setup)):
 
 ```bash
 atomize generate template:backend-api --execute --auto-approve

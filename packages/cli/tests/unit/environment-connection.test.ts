@@ -1,12 +1,26 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { resolveAzureConfig } from "@config/profile-resolver";
 import { expectToReject } from "../utils/matchers";
 
+// Bun's homedir() ignores runtime changes to HOME, so the Atomize directory is redirected here.
+// A run that writes anything under it creates the directory, which the tests below assert against.
+let atomizeDir = "";
+
+mock.module("@config/atomize-paths", () => ({
+  getAtomizeDir: () => atomizeDir,
+  ensureAtomizeDir: async () => {
+    await mkdir(atomizeDir, { recursive: true });
+  },
+}));
+
+import { saveProfile, setDefaultProfile } from "@config/connections.config";
+import { encryptWithKeyfile } from "@config/keyfile.service";
+import { resolveAzureConfig } from "@config/profile-resolver";
+
 const VARIABLES = [
-  "HOME",
   "ATOMIZE_PROFILE",
   "ATOMIZE_PAT",
   "ATOMIZE_ORG_URL",
@@ -15,13 +29,13 @@ const VARIABLES = [
 ] as const;
 
 const saved: Record<string, string | undefined> = {};
-let emptyHome: string;
+let root: string;
 
 beforeEach(async () => {
   for (const name of VARIABLES) saved[name] = process.env[name];
   for (const name of VARIABLES) delete process.env[name];
-  emptyHome = await mkdtemp(join(tmpdir(), "atomize-env-connection-"));
-  process.env.HOME = emptyHome;
+  root = await mkdtemp(join(tmpdir(), "atomize-env-connection-"));
+  atomizeDir = join(root, ".atomize");
 });
 
 afterEach(async () => {
@@ -29,8 +43,23 @@ afterEach(async () => {
     if (saved[name] === undefined) delete process.env[name];
     else process.env[name] = saved[name];
   }
-  await rm(emptyHome, { recursive: true, force: true });
+  await rm(root, { recursive: true, force: true });
 });
+
+async function seedDefaultProfile(): Promise<void> {
+  const encrypted = await encryptWithKeyfile("saved-profile-token");
+  await saveProfile({
+    name: "saved",
+    platform: "azure-devops",
+    organizationUrl: "https://dev.azure.com/savedorg",
+    project: "SavedProject",
+    team: "SavedTeam",
+    token: { strategy: "keyfile", ...encrypted },
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  });
+  await setDefaultProfile("saved");
+}
 
 function setCompleteGroup(): void {
   process.env.ATOMIZE_PAT = "pipeline-token";
@@ -52,15 +81,15 @@ describe("Environment Connection", () => {
     expect(config.token).toBe("pipeline-token");
   });
 
-  test("writes nothing under HOME on success", async () => {
+  test("writes nothing under the Atomize directory on success", async () => {
     setCompleteGroup();
 
     await resolveAzureConfig();
 
-    expect(await readdir(emptyHome)).toEqual([]);
+    expect(existsSync(atomizeDir)).toBe(false);
   });
 
-  test("writes nothing under HOME on failure, and names the missing variables", async () => {
+  test("writes nothing under the Atomize directory on failure, and names the missing variables", async () => {
     process.env.ATOMIZE_PAT = "pipeline-token";
     process.env.ATOMIZE_ORG_URL = "https://dev.azure.com/pipelineorg";
 
@@ -69,12 +98,51 @@ describe("Environment Connection", () => {
       "missing ATOMIZE_PROJECT, ATOMIZE_TEAM",
     );
 
-    expect(await readdir(emptyHome)).toEqual([]);
+    expect(existsSync(atomizeDir)).toBe(false);
   });
 
   test("requires ATOMIZE_TEAM and never falls back to a saved profile", async () => {
+    await seedDefaultProfile();
     setCompleteGroup();
     delete process.env.ATOMIZE_TEAM;
+
+    await expectToReject(resolveAzureConfig(), "missing ATOMIZE_TEAM");
+  });
+
+  test("a group started by ATOMIZE_PROJECT alone is incomplete, not a fallback", async () => {
+    await seedDefaultProfile();
+    process.env.ATOMIZE_PROJECT = "OnlyProject";
+
+    await expectToReject(
+      resolveAzureConfig(),
+      "missing ATOMIZE_PAT, ATOMIZE_ORG_URL, ATOMIZE_TEAM",
+    );
+  });
+
+  test("a complete group beats the default profile", async () => {
+    await seedDefaultProfile();
+    setCompleteGroup();
+
+    const config = await resolveAzureConfig();
+
+    expect(config.organizationUrl).toBe("https://dev.azure.com/pipelineorg");
+    expect(config.token).toBe("pipeline-token");
+  });
+
+  test("trims surrounding whitespace from the variables", async () => {
+    setCompleteGroup();
+    process.env.ATOMIZE_PROJECT = "  PipelineProject  ";
+    process.env.ATOMIZE_TEAM = " PipelineTeam ";
+
+    const config = await resolveAzureConfig();
+
+    expect(config.project).toBe("PipelineProject");
+    expect(config.team).toBe("PipelineTeam");
+  });
+
+  test("a whitespace-only variable counts as missing", async () => {
+    setCompleteGroup();
+    process.env.ATOMIZE_TEAM = "   ";
 
     await expectToReject(resolveAzureConfig(), "missing ATOMIZE_TEAM");
   });

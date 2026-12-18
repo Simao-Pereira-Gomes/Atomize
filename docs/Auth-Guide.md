@@ -315,7 +315,25 @@ A job can skip `auth add` entirely. When `ATOMIZE_PAT`, `ATOMIZE_ORG_URL`, `ATOM
   run: atomize generate template:backend-api --execute --auto-approve
 ```
 
-`ATOMIZE_TEAM` is required, and Atomize does not read Azure Pipelines' `SYSTEM_*` variables: map them yourself. `--profile` and `ATOMIZE_PROFILE` still win when set. Profile-management commands such as `auth list` and `auth rotate` ignore the Environment Connection.
+`ATOMIZE_TEAM` is required, and Atomize does not read Azure Pipelines' `SYSTEM_*` variables: map them yourself, as the Azure Pipelines example below does. `--profile` and `ATOMIZE_PROFILE` still win when set. Profile-management commands such as `auth list` and `auth rotate` ignore the Environment Connection. Add `--verbose` (or `LOG_LEVEL=info`) to print which connection a run used.
+
+In Azure Pipelines, `$(System.AccessToken)` is the job's own token, so there is no secret to store. Map the built-in variables to `ATOMIZE_*` in the step's `env`:
+
+```yaml
+- script: |
+    atomize generate template:backend-api \
+      --platform azure-devops \
+      --execute \
+      --auto-approve
+  displayName: Generate Tasks
+  env:
+    ATOMIZE_PAT: $(System.AccessToken)
+    ATOMIZE_ORG_URL: $(System.CollectionUri)
+    ATOMIZE_PROJECT: $(System.TeamProject)
+    ATOMIZE_TEAM: $(System.TeamProject) Team
+```
+
+There is no `auth add` and no cleanup step: nothing is written to `~/.atomize/`. Replace the `ATOMIZE_TEAM` value with the name of your team if it is not the project's default team.
 
 You can also provide the PAT through `ATOMIZE_PAT` while still creating a profile:
 
