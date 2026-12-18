@@ -156,6 +156,13 @@ async function writeConnectionsFile(data: ConnectionsFile): Promise<void> {
 }
 
 export async function saveProfile(profile: ConnectionProfile): Promise<void> {
+  const validated = ConnectionProfileSchema.safeParse(profile);
+  if (!validated.success) {
+    const issues = validated.error.issues
+      .map((i) => `${i.path.join(".")}: ${i.message}`)
+      .join("; ");
+    throw new Error(`Profile "${profile.name}" is invalid: ${issues}. Nothing was saved.`);
+  }
   await withConnectionsLock(async () => {
     const file = await readConnectionsFile();
     const idx = file.profiles.findIndex((p) => p.name === profile.name);

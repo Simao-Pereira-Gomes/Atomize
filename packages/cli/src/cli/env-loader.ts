@@ -13,6 +13,9 @@ const EnvFileSchema = z
   .object({
     ATOMIZE_PAT: z.string().min(1).optional(),
     ATOMIZE_PROFILE: z.string().min(1).optional(),
+    ATOMIZE_ORG_URL: z.string().min(1).optional(),
+    ATOMIZE_PROJECT: z.string().min(1).optional(),
+    ATOMIZE_TEAM: z.string().min(1).optional(),
     ATOMIZE_DEV: z.enum(["true", "false"]).optional(),
     ATOMIZE_EDITOR: z.string().min(1).optional(),
     ATOMIZE_UPDATE_NOTIFIER: updateNotifierModeSchema.optional(),

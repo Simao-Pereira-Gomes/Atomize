@@ -114,7 +114,7 @@ atomize auth add [name] [options]
 |--------|-------------|
 | `--org-url <url>` | Organization URL (e.g. `https://dev.azure.com/myorg`) |
 | `--project <name>` | Project name |
-| `--team <name>` | Team name |
+| `--team <name>` | Team name (required) |
 | `--default` | Set this profile as the default |
 | `--pat-stdin` | Read the PAT from stdin instead of `ATOMIZE_PAT` (preferred in CI) |
 | `--insecure-storage` | Allow storing the token in an insecure local file fallback when the OS keychain is unavailable |
@@ -253,10 +253,10 @@ atomize gen [template] [options]  # alias
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `-p, --platform <platform>` | string | `azure-devops` | Platform to use. Options: `azure-devops`, `mock` |
+| `-p, --platform <platform>` | string | `azure-devops` | Platform to use. Options: `azure-devops`, `mock`. Optional when a connection is given (`--profile`, `ATOMIZE_PROFILE`, or a complete `ATOMIZE_*` group): the platform comes from it and the picker is skipped. A saved default profile alone still shows the picker |
 | `--profile <name>` | string | - | Named connection profile to use (see `auth add`) |
 | `--execute` | flag | - | Actually create tasks (default is dry-run preview) |
-| `--auto-approve` | flag | - | Required with `--execute` in non-interactive mode to acknowledge live task creation |
+| `--auto-approve` | flag | - | Skip the live-execution confirmation. Required with `--execute` when there is no terminal (CI) |
 | `--continue-on-error` | flag | - | Keep processing other stories if one fails. Without it, no further Story starts after the first failure, but Stories already under way (up to `--story-concurrency`, 10 by default) still finish, so a run of 10 Stories or fewer processes all of them |
 | `--story <ids...>` | string[] | - | Target specific work items by ID, bypassing the template filter. `excludeIfHasTasks` still applies. |
 | `--resume` | flag | - | With `--story`: finish Stories a stopped run left partly created, creating only the Tasks whose title isn't already among each Story's child Tasks. `excludeIfHasTasks` is ignored for them. Refused without `--story` |
@@ -987,8 +987,19 @@ AI-assisted template drafting (`template create --ai`) talks to Copilot without 
 **Authentication:**
 
 ```bash
-export ATOMIZE_PAT="your-personal-access-token"          # Used by auth add
+export ATOMIZE_PAT="your-personal-access-token"          # Used by auth add, and by an Environment Connection
 ```
+
+**Environment Connection** (CI, no saved profile). Set all four and connected commands use them for that run without writing anything to `~/.atomize/`:
+
+```bash
+export ATOMIZE_PAT="your-personal-access-token"
+export ATOMIZE_ORG_URL="https://dev.azure.com/myorg"
+export ATOMIZE_PROJECT="MyProject"
+export ATOMIZE_TEAM="MyTeam"
+```
+
+A partly set group is an error that names the missing variables.
 
 **Profile selection:**
 
@@ -999,7 +1010,8 @@ export ATOMIZE_PROFILE="work-ado"       # Azure DevOps profile
 Profile resolution order for ADO commands (`generate`, `fields list`, `queries list`, `validate --profile`, `template metadata`):
 1. `--profile <name>` flag
 2. `ATOMIZE_PROFILE` environment variable
-3. Default profile (set via `atomize auth use`)
+3. Environment Connection, when `ATOMIZE_PAT`, `ATOMIZE_ORG_URL`, `ATOMIZE_PROJECT` and `ATOMIZE_TEAM` are all set
+4. Default profile (set via `atomize auth use`)
 
 **Logging:**
 
@@ -1016,7 +1028,7 @@ atomize --env-file .env.work generate template:backend-api
 atomize --env-file /etc/atomize/ci.env generate template:backend-api --execute --auto-approve
 ```
 
-Shell environment variables always take precedence over values in the file.
+Shell environment variables always take precedence over values in the file. The file may also set `ATOMIZE_ORG_URL`, `ATOMIZE_PROJECT` and `ATOMIZE_TEAM` for an Environment Connection.
 
 Example `.env` file:
 

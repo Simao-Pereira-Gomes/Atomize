@@ -35,11 +35,12 @@ describe("canonical guide rendering", () => {
     expect(document.querySelector("h2#atomize-cli")).not.toBeNull();
   });
 
-  test("CLI profile resolution does not describe a token fallback", async () => {
+  test("CLI profile resolution says ATOMIZE_PAT alone is not a connection", async () => {
     const renderer = await createMarkdownProcessor({ remarkPlugins: [canonicalSections] });
     const { code } = await renderer.render("<!-- atomize:include auth-resolution -->");
-    expect(code).toContain("<code>ATOMIZE_PAT</code> is not a fallback");
-    expect(parseHTML(code).document.querySelectorAll("ol > li")).toHaveLength(3);
+    expect(code).toContain("<code>ATOMIZE_PAT</code> on its own is not a connection");
+    expect(code).toContain("Environment Connection");
+    expect(parseHTML(code).document.querySelectorAll("ol > li")).toHaveLength(4);
   });
 
   test("platform support describes current adapters without planned platforms", async () => {
@@ -79,7 +80,7 @@ describe("canonical guide rendering", () => {
     const renderer = await createMarkdownProcessor({ remarkPlugins: [canonicalSections] });
     const { code } = await renderer.render("<!-- atomize:include workflow-cli-generate -->\n\n<!-- atomize:include workflow-cli-automation -->");
     const { document } = parseHTML(code);
-    expect(code).toContain("only with <code>--execute</code>, and only after you confirm or pass <code>--auto-approve</code>");
+    expect(code).toContain("only with <code>--execute</code>, and only after you confirm, or when you pass <code>--auto-approve</code> to skip the confirmation");
     expect(code).toContain("It runs a dry run unless you also pass <code>--execute</code>");
     expect(document.querySelector('a[href="/connections/profiles/"]')).not.toBeNull();
     expect(document.querySelector('a[href="/connections/automation/#cicd-setup"]')).not.toBeNull();

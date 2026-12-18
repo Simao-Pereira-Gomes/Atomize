@@ -122,9 +122,9 @@ interface ConcurrencySettings {
   dependencyConcurrency: number;
 }
 
-async function promptMissingArgs(
+export async function promptMissingArgs(
   templateArg: string | undefined,
-  options: { platform: string | undefined; execute: boolean },
+  options: { platform: string | undefined; execute: boolean; profile?: string },
 ): Promise<{ templatePath: string; platform: string; dryRun: boolean }> {
   const interactive = isInteractiveTerminal();
 
@@ -173,7 +173,12 @@ async function promptMissingArgs(
     { label: "Azure DevOps", value: "azure-devops" },
   ];
 
-  const platform = options.platform ?? (
+  // A connection already names the platform; --platform still wins.
+  const connectionPlatform = options.platform === undefined
+    ? await (await import("@config/profile-resolver")).resolveConnectionPlatform(options.profile)
+    : undefined;
+
+  const platform = options.platform ?? connectionPlatform ?? (
     interactive
       ? (assertNotCancelled(
           await select({
@@ -722,7 +727,7 @@ export function makeGenerateCommand(makeOutput: OutputSinkFactory, prompts: Prom
   .option("-p, --platform <platform>", "Platform to use")
   .option("--execute", "Execute task creation (default is dry-run preview)", false)
   .option("--continue-on-error", "Continue processing remaining stories if one fails", false)
-  .option("--auto-approve", "Acknowledge live execution in non-interactive mode", false)
+  .option("--auto-approve", "Skip the live-execution confirmation (required with --execute when there is no terminal)", false)
   .addOption(new Option("--story-concurrency <number>", "Max concurrent stories to process").default(String(DEFAULT_STORY_CONCURRENCY)).hideHelp())
   .addOption(new Option("--task-concurrency <number>", "Max concurrent tasks to create per story").default("5").hideHelp())
   .addOption(new Option("--dependency-concurrency <number>", "Max concurrent dependency links to create").default("5").hideHelp())

@@ -12,12 +12,14 @@ function isDirectory(path: string): boolean {
 
 /**
  * The path with symlinks resolved, so one folder reached two ways compares equal (on macOS,
- * /var is /private/var; a home folder can be a symlink). A path that doesn't exist stays as given.
+ * /var is /private/var; a home folder can be a symlink). On Windows this also expands 8.3 short
+ * names, so C:\\Users\\RUNNER~1 and C:\\Users\\runneradmin compare equal: only the native
+ * realpath does that. A path that doesn't exist stays as given.
  */
 export function canonicalPath(path: string): string {
   const absolute = resolve(path);
   try {
-    return realpathSync(absolute);
+    return realpathSync.native(absolute);
   } catch {
     return absolute;
   }

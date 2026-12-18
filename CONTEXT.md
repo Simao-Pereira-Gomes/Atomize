@@ -138,7 +138,7 @@ A named Azure DevOps connection record, with its non-secret fields and default s
 _Avoid_: "auth profile" or "credentials" when referring to a saved named connection; do not use Connection Profile for Copilot sign-in.
 
 **Environment Connection**:
-A connection to Azure DevOps built for one CLI run from `ATOMIZE_*` environment variables and never saved, so a pipeline job needs no Connection Profile and leaves no token on disk. It applies only when no profile is chosen explicitly, and a partly set group of variables is an error, never a fallback to a saved profile. It is a CLI-only concept: Atomize Studio and the VS Code extension keep using Connection Profiles.
+A connection to Azure DevOps built for one CLI run from `ATOMIZE_*` environment variables and never saved, so a pipeline job needs no Connection Profile and leaves no token on disk. It applies only when no profile is chosen explicitly, and a partly set group of variables is an error, never a fallback to a saved profile. `ATOMIZE_PAT` alone is not a group, because `auth add` reads it too. It is a CLI-only concept: Atomize Studio and the VS Code extension keep using Connection Profiles.
 _Avoid_: calling it a temporary or CI profile; it is not a Connection Profile.
 
 **Copilot Session**:

@@ -61,7 +61,7 @@ export function makeAuthAddCommand(config: Config): Command {
     "Organization URL (e.g. https://dev.azure.com/myorg)",
   )
   .option("--project <name>", "Project name")
-  .option("--team <name>", "Team name")
+  .option("--team <name>", "Team name (required)")
   .option("--default", "Set as default profile", false)
   .option(
     "--insecure-storage",
@@ -117,6 +117,22 @@ export function makeAuthAddCommand(config: Config): Command {
         const dupError = await checkProfileNameAvailable(resolvedName);
         if (dupError) {
           output.cancel(dupError);
+          throw new ExitError(ExitCode.Failure);
+        }
+      }
+
+      if (ci) {
+        const missing = [
+          ["--org-url", options.orgUrl],
+          ["--project", options.project],
+          ["--team", options.team],
+        ]
+          .filter(([, value]) => !value?.trim())
+          .map(([flag]) => flag);
+        if (missing.length > 0) {
+          writeCliError(
+            `Missing required option${missing.length > 1 ? "s" : ""}: ${missing.join(", ")}.`,
+          );
           throw new ExitError(ExitCode.Failure);
         }
       }

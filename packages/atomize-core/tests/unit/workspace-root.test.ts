@@ -25,6 +25,18 @@ afterEach(async () => {
 });
 
 describe("discoverWorkspaceRoot", () => {
+  // Windows reaches one folder by a long name and an 8.3 short name (C:\\Users\\RUNNER~1). Only the
+  // native realpath makes them compare equal, so the home folder is still recognised.
+  test.skipIf(process.platform !== "win32")("recognises the home folder when it is reached by its short name", async () => {
+    const shortHome = join(TEST_DIR, "home");
+    await mkdir(join(shortHome, ".atomize"), { recursive: true });
+    const longHome = realpathSync.native(shortHome);
+    const work = join(shortHome, "work");
+    await mkdir(work, { recursive: true });
+
+    expect(defaultCatalogScope(work, longHome)).toBe("user");
+  });
+
   test("prefers nearest .atomize directory over git root", async () => {
     const repo = join(TEST_DIR, "repo");
     const nested = join(repo, "packages", "app");
