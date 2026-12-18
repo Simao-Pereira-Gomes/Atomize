@@ -197,10 +197,10 @@ export async function runGenerateCommandApplication(input: {
     output,
   });
 
-  if (!dryRun && isTTYSession) {
+  if (!dryRun && isTTYSession && !options.autoApprove) {
     await deps.confirmLiveExecution(template, { platform, resume: options.resume }, output, storyIds);
   } else if (!dryRun && outputPolicy.showClackStatus) {
-    output.warn("Live mode: acknowledged for non-interactive execution");
+    output.warn("Live mode: confirmation skipped (--auto-approve)");
   }
 
   if (storyIds && options.limit !== undefined) {

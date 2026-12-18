@@ -722,7 +722,7 @@ export function makeGenerateCommand(makeOutput: OutputSinkFactory, prompts: Prom
   .option("-p, --platform <platform>", "Platform to use")
   .option("--execute", "Execute task creation (default is dry-run preview)", false)
   .option("--continue-on-error", "Continue processing remaining stories if one fails", false)
-  .option("--auto-approve", "Acknowledge live execution in non-interactive mode", false)
+  .option("--auto-approve", "Skip the live-execution confirmation (required with --execute when there is no terminal)", false)
   .addOption(new Option("--story-concurrency <number>", "Max concurrent stories to process").default(String(DEFAULT_STORY_CONCURRENCY)).hideHelp())
   .addOption(new Option("--task-concurrency <number>", "Max concurrent tasks to create per story").default("5").hideHelp())
   .addOption(new Option("--dependency-concurrency <number>", "Max concurrent dependency links to create").default("5").hideHelp())
