@@ -162,6 +162,7 @@ export interface UndoResult {
   failed: FailedTask[];
   /** Removable Tasks never reached because the run was cancelled. */
   notAttempted: UndoTask[];
+  /** True when the signal was aborted by the time the run ended, even if every delete had already started and so finished. */
   cancelled: boolean;
 }
 
@@ -210,6 +211,6 @@ export async function executeUndo(platform: UndoPlatform, plan: UndoPlan, option
     kept,
     failed,
     notAttempted: plan.removable.filter((task) => !started.has(task.id)),
-    cancelled: options.signal?.aborted === true && started.size < total,
+    cancelled: options.signal?.aborted === true,
   };
 }

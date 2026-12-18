@@ -46,6 +46,7 @@ async function undoAction(
       prompts: createPromptDriver(),
       isTTYSession: isInteractiveTerminal(),
       print: (line) => process.stdout.write(`${line}\n`),
+      printErr: (line) => process.stderr.write(`${line}\n`),
       signal: abort.signal,
     });
     report(outcome);

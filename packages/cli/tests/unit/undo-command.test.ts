@@ -27,8 +27,9 @@ describe("atomize undo", () => {
     runId = (await new Atomizer(platform).atomize(template, { storyIds: ["STORY-001"] })).runId as string;
   });
 
-  async function undo(options: Partial<UndoCommandOptions>, session: { isTTYSession?: boolean; confirm?: boolean } = {}) {
+  async function undo(options: Partial<UndoCommandOptions>, session: { isTTYSession?: boolean; confirm?: boolean; signal?: AbortSignal } = {}) {
     const lines: string[] = [];
+    const errLines: string[] = [];
     const confirms: string[] = [];
     const outcome = await runUndoApplication({
       options: { json: false, execute: false, ...options },
@@ -36,8 +37,10 @@ describe("atomize undo", () => {
       isTTYSession: session.isTTYSession ?? true,
       prompts: { confirm: async ({ message }: { message: string }) => (confirms.push(message), session.confirm ?? true) } as never,
       print: (line) => lines.push(line),
+      printErr: (line) => errLines.push(line),
+      ...(session.signal ? { signal: session.signal } : {}),
     });
-    return { ...outcome, text: lines.join("\n"), confirms };
+    return { ...outcome, text: lines.join("\n"), errText: errLines.join("\n"), confirms };
   }
 
   test("lists your recent runs, as JSON too", async () => {
@@ -76,6 +79,25 @@ describe("atomize undo", () => {
     expect(result.exitCode).toBe(ExitCode.Success);
     expect(result.cancelled).toBe(true);
     expect(await platform.getChildren("STORY-001")).toHaveLength(2);
+  });
+
+  test("--json with the interactive prompt shows the plan on stderr and keeps stdout pure JSON", async () => {
+    const result = await undo({ run: runId, execute: true, json: true });
+    expect(result.errText).toContain("Would remove 2 Tasks");
+    expect(result.confirms).toHaveLength(1);
+    expect(() => JSON.parse(result.text)).not.toThrow();
+    expect(result.text).not.toContain("Would remove");
+  });
+
+  test("an interrupted execute exits Stopped, even when every delete had already started", async () => {
+    const controller = new AbortController();
+    const original = platform.deleteTaskToRecycleBin.bind(platform);
+    platform.deleteTaskToRecycleBin = async (id) => {
+      controller.abort();
+      await original(id);
+    };
+    const result = await undo({ run: runId, execute: true, autoApprove: true }, { isTTYSession: false, signal: controller.signal });
+    expect(result.exitCode).toBe(ExitCode.Stopped);
   });
 
   test("non-interactive --execute needs --auto-approve", async () => {
