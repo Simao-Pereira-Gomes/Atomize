@@ -71,6 +71,8 @@ export interface GenerateReport {
 	stopped?: { reason: 'cancelled' | 'timedOut'; message: string; storiesNotStarted: string[] };
 	/** The Generation Run's id, written on every Task it created; absent for a dry run. */
 	runId?: string;
+	/** Resume only: a note per Story whose Tasks record a different Template than the one used. Absent when none. */
+	templateWarnings?: string[];
 	/** Stories excludeIfHasTasks skipped that look partly created. Absent in reports from before #331. */
 	partlyCreated?: Array<{ storyId: string; title: string; tasksExisting: number; tasksPlanned: number }>;
 }
@@ -106,6 +108,13 @@ function resumeLines(result: GenerateResult): string {
 		? `<div style="margin:4px 0 8px;font-size:.8em;color:var(--vscode-descriptionForeground)">Not in the plan, left as they are: ${resume.notInPlan.map(child => `${esc(child.title)} (${workItemLink(child)})`).join(', ')}</div>`
 		: '';
 	return complete + existing + notInPlan;
+}
+
+/** Resume only: the Stories whose Tasks record a different Template than the one this run used. */
+function templateWarningsBlock(report: GenerateReport): string {
+	const warnings = report.templateWarnings ?? [];
+	if (warnings.length === 0) return '';
+	return noticeBox(`<div style="font-weight:600;margin-bottom:4px">Resuming with a different Template than the one recorded</div>${warnings.map(w => `<div>${esc(w)}</div>`).join('')}`);
 }
 
 function finishButton(storyIds: string[], label: string): string {
@@ -694,7 +703,7 @@ export function renderGenerateDrySuccess(
 	const stories = mode === 'default'
 		? report.results.map(storySection).join('')
 		: report.results.map(storySectionCompact).join('');
-	const body = header + kpis + partlyCreatedBlock(report) + stories + splitButton(report.tasksCalculated, profile, options.stale);
+	const body = header + kpis + templateWarningsBlock(report) + partlyCreatedBlock(report) + stories + splitButton(report.tasksCalculated, profile, options.stale);
 	return page('Atomize: Generate', body, SPLIT_BUTTON_SCRIPT);
 }
 
@@ -715,7 +724,7 @@ export function renderGenerateDryWarnings(
 	const action = report.storiesFailed === 0
 		? splitButton(report.tasksCalculated, profile, options.stale)
 		: `<div class="action-zone"><div style="font-size:.84em;color:var(--vscode-descriptionForeground);margin-bottom:10px">⚠ ${report.storiesFailed} ${report.storiesFailed === 1 ? 'story' : 'stories'} failed. Fix errors before creating tasks.</div>${rerunButton()}</div>`;
-	const body = header + kpis + partlyCreatedBlock(report) + stories + action;
+	const body = header + kpis + templateWarningsBlock(report) + partlyCreatedBlock(report) + stories + action;
 	return page('Atomize: Generate', body, report.storiesFailed === 0 ? SPLIT_BUTTON_SCRIPT : SWITCH_MODE_SCRIPT);
 }
 
@@ -747,7 +756,7 @@ export function renderGenerateBlocked(
 		const body = header
 			+ `<div style="margin-bottom:14px"><span class="dry-run-badge">DRY RUN</span></div>`
 			+ errorBubble('○', 'No matching stories', detail, false, rerunButton())
-			+ (report ? partlyCreatedBlock(report) : '');
+			+ (report ? templateWarningsBlock(report) + partlyCreatedBlock(report) : '');
 		return page('Atomize: Generate · No Matches', body, '');
 	}
 
@@ -755,7 +764,7 @@ export function renderGenerateBlocked(
 	const body = header
 		+ `<div style="margin-bottom:14px"><span class="dry-run-badge">DRY RUN</span></div>`
 		+ errorBubble('○', 'No tasks to create', detail, false, rerunButton())
-		+ (report ? partlyCreatedBlock(report) : '');
+		+ (report ? templateWarningsBlock(report) + partlyCreatedBlock(report) : '');
 	return page('Atomize: Generate · No Tasks', body, '');
 }
 
@@ -828,7 +837,7 @@ export function renderGenerateLiveSuccess(
     <span class="live-badge">CREATED</span>
     <span style="font-size:.82em;color:var(--vscode-descriptionForeground)">${execReport.tasksCreated} task${execReport.tasksCreated === 1 ? '' : 's'} created across ${execReport.storiesSuccess} ${execReport.storiesSuccess === 1 ? 'story' : 'stories'} in ${esc(profile)}${runIdNote(execReport)}</span>
   </div>
-  ${partlyCreatedBlock(execReport)}
+  ${templateWarningsBlock(execReport) + partlyCreatedBlock(execReport)}
   ${stories}
 </div>`;
 	return page('Atomize: Generate · Done', body, SWITCH_MODE_SCRIPT);
@@ -855,7 +864,7 @@ export function renderGenerateLivePartial(
     <span class="partial-badge">PARTIAL</span>
     <span style="font-size:.82em;color:var(--vscode-descriptionForeground)">${execReport.tasksCreated} task${execReport.tasksCreated === 1 ? '' : 's'} created · ${execReport.storiesFailed} ${execReport.storiesFailed === 1 ? 'story' : 'stories'} failed${runIdNote(execReport)}</span>
   </div>
-  ${partlyCreatedBlock(execReport)}
+  ${templateWarningsBlock(execReport) + partlyCreatedBlock(execReport)}
   ${stories}
 </div>`;
 	return page('Atomize: Generate · Done', body, SWITCH_MODE_SCRIPT);
@@ -883,7 +892,7 @@ export function renderGenerateLiveStopped(
     <span style="font-size:.82em;color:var(--vscode-descriptionForeground)">${plural(execReport.tasksCreated, 'task', 'tasks')} created in ${esc(profile)}${runIdNote(execReport)}</span>
   </div>
   ${stoppedBlock(execReport)}
-  ${partlyCreatedBlock(execReport)}
+  ${templateWarningsBlock(execReport) + partlyCreatedBlock(execReport)}
   ${stories}
 </div>`;
 	return page('Atomize: Generate · Stopped', body, SWITCH_MODE_SCRIPT);

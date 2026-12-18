@@ -387,6 +387,14 @@ describe('GeneratePanel and Partly Created Stories', () => {
 		expect(calls[2]).toEqual({ dryRun: true, storyIds: ['1'], resume: true });
 	});
 
+	it('a Resume warns for each Story whose Tasks record a different Template', async () => {
+		const note = '7: its Tasks record template:backend-api, but this Resume uses file "Release"';
+		const { panel } = await openPanel([{ ...dryReport, templateWarnings: [note] }], { pickedStoryIds: ['7'], resume: true });
+
+		expect(panel.webview.html).toContain('Resuming with a different Template than the one recorded');
+		expect(panel.webview.html).toContain('7: its Tasks record template:backend-api, but this Resume uses file &quot;Release&quot;');
+	});
+
 	it('a dry run offers to include the partly created Stories excludeIfHasTasks skipped in the same run', async () => {
 		const { panel, calls } = await openPanel([{ ...dryReport, partlyCreated: [{ storyId: '7', title: 'Login', tasksExisting: 2, tasksPlanned: 6 }] }, dryReport]);
 

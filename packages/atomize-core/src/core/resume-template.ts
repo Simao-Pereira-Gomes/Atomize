@@ -1,0 +1,73 @@
+import type { GenerationPlatform } from "../platforms/interfaces/platform-capabilities";
+import type { WorkItem } from "../platforms/interfaces/work-item.interface";
+import { type ParsedProvenance, parseProvenanceMarker, type ProvenanceTemplate, type TemplateSource } from "./provenance";
+
+/** The Template a Resume should use, read from the provenance markers on the named Stories' Tasks (ADR-0075). */
+export type RecordedTemplate = { ok: true; ref: string } | { ok: false; message: string };
+
+const CATALOG_PREFIX = "template:";
+
+/** The markers on a Story's child Tasks; anything without a readable marker is hand-made and not listed. */
+export function recordedProvenanceOf(story: WorkItem): ParsedProvenance[] {
+  return (story.children ?? []).flatMap((child) => {
+    const parsed = parseProvenanceMarker(child.parentLinkComment);
+    return parsed ? [parsed] : [];
+  });
+}
+
+const sameTemplate = (a: ProvenanceTemplate, b: ProvenanceTemplate): boolean =>
+  a.kind === "catalog" ? b.kind === "catalog" && a.ref === b.ref : b.kind === "file" && a.name === b.name;
+
+const describeTemplate = (t: ProvenanceTemplate): string => (t.kind === "catalog" ? `${CATALOG_PREFIX}${t.ref}` : `file "${t.name}"`);
+
+/**
+ * The Catalog Template recorded on `stories`' Tasks, when every Story records the same one. Refuses
+ * (with a message to show the user) on mixed Templates, a file-based Template, a Template that
+ * `canResolve` says no longer resolves, or a Story with no marker at all.
+ */
+export async function recordedTemplateOf(stories: WorkItem[], canResolve?: (ref: string) => Promise<boolean>): Promise<RecordedTemplate> {
+  const recorded: ProvenanceTemplate[] = [];
+  for (const story of stories) {
+    const markers = recordedProvenanceOf(story);
+    if (markers.length === 0) {
+      return { ok: false, message: `${story.id} records no Template on its Tasks (hand-made or made before Atomize recorded one). Name the Template to resume it.` };
+    }
+    for (const { template } of markers) if (!recorded.some((r) => sameTemplate(r, template))) recorded.push(template);
+  }
+  const [first, ...rest] = recorded;
+  if (!first) return { ok: false, message: "The named Stories record no Template. Name the Template to resume them." };
+  if (rest.length > 0) {
+    return { ok: false, message: `The named Stories record different Templates (${recorded.map(describeTemplate).join(", ")}). Name the Template to resume them.` };
+  }
+  if (first.kind === "file") {
+    return { ok: false, message: `The Tasks were made from a Template file ("${first.name}"), and Atomize won't guess which file. Name the Template to resume.` };
+  }
+  if (canResolve && !(await canResolve(first.ref))) {
+    return { ok: false, message: `The recorded Template ${CATALOG_PREFIX}${first.ref} no longer resolves. Name the Template to resume.` };
+  }
+  return { ok: true, ref: `${CATALOG_PREFIX}${first.ref}` };
+}
+
+/** Reads the named Stories' Tasks from `platform` and resolves the Template they record. */
+export async function resolveRecordedTemplate(
+  platform: GenerationPlatform,
+  storyIds: string[],
+  options: { canResolve?: (ref: string) => Promise<boolean> } = {},
+): Promise<RecordedTemplate> {
+  const taskType = platform.getEstimationDefaults?.()?.taskWorkItemType;
+  const stories = await platform.queryWorkItems({ workItemIds: storyIds, includeTaskChildren: true, ...(taskType ? { taskWorkItemTypes: [taskType] } : {}) });
+  if (stories.length === 0) return { ok: false, message: `No Stories found for ${storyIds.join(", ")}.` };
+  return await recordedTemplateOf(stories, options.canResolve);
+}
+
+/** A warning for each Story whose Tasks record a Template other than the one this Resume was given. */
+export function differingTemplateWarnings(stories: WorkItem[], named: TemplateSource, namedTemplateName: string): string[] {
+  const namedTemplate: ProvenanceTemplate = named.kind === "catalog" ? { kind: "catalog", ref: named.ref } : { kind: "file", name: namedTemplateName };
+  return stories.flatMap((story) => {
+    const differing = recordedProvenanceOf(story)
+      .map((m) => m.template)
+      .filter((t, i, all) => !sameTemplate(t, namedTemplate) && all.findIndex((o) => sameTemplate(o, t)) === i);
+    if (differing.length === 0) return [];
+    return [`${story.id}: its Tasks record ${differing.map(describeTemplate).join(", ")}, but this Resume uses ${describeTemplate(namedTemplate)}`];
+  });
+}
