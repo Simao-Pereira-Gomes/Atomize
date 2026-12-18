@@ -50,6 +50,9 @@ function TaskList<T extends UndoTaskWire>(props: { title: string; tone: string; 
 
 const button = "rounded-lg px-4 py-2 text-sm font-bold !shadow-none";
 
+/** Chip width (px) and title width (%) of each placeholder Task row, varied so the skeleton reads like a list. */
+const SKELETON_ROWS: ReadonlyArray<readonly [number, number]> = [[44, 62], [52, 48], [40, 70], [48, 55], [44, 38]];
+
 export function UndoRunPanel(props: {
   runId: string;
   profile: string;
@@ -149,7 +152,23 @@ export function UndoRunPanel(props: {
         <p class="mt-1 mb-4 text-sm text-slate-500 dark:text-slate-400">Only Tasks you created and nobody has changed are removed. Everything else is kept.</p>
         <Switch>
           <Match when={flow().kind === "planning"}>
-            <p class="text-slate-600 dark:text-slate-300">Checking which Tasks can be removed…</p>
+            <div role="status" aria-busy="true">
+              <p class="mb-4 text-sm text-slate-500 dark:text-slate-400">Checking which Tasks can be removed…</p>
+              <div aria-hidden="true" class="animate-pulse motion-reduce:animate-none">
+                <div class="h-4 w-2/5 rounded bg-slate-200 dark:bg-slate-700" />
+                <div class="mt-2 h-3 w-1/4 rounded bg-slate-200 dark:bg-slate-700" />
+                <div class="mt-4 space-y-2">
+                  <For each={SKELETON_ROWS}>
+                    {([chip, title]) => (
+                      <div class="flex items-center gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                        <div class="h-4 rounded bg-slate-200 dark:bg-slate-700" style={{ width: `${chip}px` }} />
+                        <div class="h-3 rounded bg-slate-200 dark:bg-slate-700" style={{ width: `${title}%` }} />
+                      </div>
+                    )}
+                  </For>
+                </div>
+              </div>
+            </div>
             <div class="mt-4 flex justify-end"><button type="button" class={`${button} text-slate-600 hover:underline dark:text-slate-300`} onClick={close}>Cancel</button></div>
           </Match>
           <Match when={flow().kind === "preview"}>{planSummary()}</Match>

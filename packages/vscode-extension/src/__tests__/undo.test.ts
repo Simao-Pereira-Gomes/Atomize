@@ -260,3 +260,20 @@ describe('Generate result "Undo this run"', () => {
 		expect(renderGenerateLiveSuccess(none, none, 'default', 'a.yaml', 'work', undefined, { canUndo: true })).not.toContain('>Undo this run<');
 	});
 });
+
+describe('Undo loading state', () => {
+	it('shows a spaced caption over a skeleton of the preview, with no spinner, announced as busy', async () => {
+		const { renderUndoLoading } = await import(`../undo/undo-html.js?t=${importCounter++}`);
+		const html: string = renderUndoLoading('work', 'Checking the run’s Tasks…');
+		expect(html).toContain('UNDO');
+		expect(html).toContain('work');
+		expect(html).toMatch(/<div class="skeleton-region" role="status" aria-busy="true">/);
+		expect(html).toContain('<p class="muted skeleton-caption">Checking the run’s Tasks…</p>');
+		expect(html).toContain('class="skeleton skeleton-summary" aria-hidden="true"');
+		expect(html).toContain('class="skeleton skeleton-meta" aria-hidden="true"');
+		expect(html.match(/class="skeleton-card" aria-hidden="true"/g)).toHaveLength(5);
+		expect(html).toContain('prefers-reduced-motion: reduce');
+		expect(html).not.toContain('class="spinner"');
+		expect(html).not.toContain('<span class="spinner"');
+	});
+});

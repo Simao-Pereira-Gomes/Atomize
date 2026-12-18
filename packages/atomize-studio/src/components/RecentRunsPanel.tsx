@@ -27,7 +27,24 @@ export function RecentRunsPanel(props: {
         <button type="button" class="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400" onClick={props.onRefresh}>Refresh</button>
       </div>
       <div class="p-2">
-        {props.state.kind === "loading" && <p class="p-3 text-sm text-slate-600 dark:text-slate-300">Loading runs…</p>}
+        {props.state.kind === "loading" && (
+          <div role="status" aria-busy="true" class="p-3">
+            <p class="mb-3 text-sm text-slate-500 dark:text-slate-400">Loading runs…</p>
+            <div aria-hidden="true" class="animate-pulse space-y-3 motion-reduce:animate-none">
+              <For each={[0, 1, 2]}>
+                {() => (
+                  <div class="flex items-center justify-between gap-4">
+                    <div class="min-w-0 flex-1">
+                      <div class="h-4 w-1/2 rounded bg-slate-200 dark:bg-slate-700" />
+                      <div class="mt-2 h-3 w-3/4 rounded bg-slate-200 dark:bg-slate-700" />
+                    </div>
+                    <div class="h-7 w-14 rounded-lg bg-slate-200 dark:bg-slate-700" />
+                  </div>
+                )}
+              </For>
+            </div>
+          </div>
+        )}
         {props.state.kind === "error" && <p class="p-3 text-sm text-rose-600">{props.state.message}</p>}
         <Show when={props.state.kind === "ready" ? props.state : undefined}>
           {(ready) => (
