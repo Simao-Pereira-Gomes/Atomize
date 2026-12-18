@@ -25,6 +25,7 @@ import type {
 } from "../../interfaces/platform.interface";
 import type { CreateTasksOptions, QueryWorkItemsOptions } from "../../interfaces/platform-capabilities";
 import type { StorySearch } from "../../interfaces/story-search.interface";
+import { trimTrailingSlashes } from "../../../utils/url";
 import type {
   BatchTaskDefinition,
   TaskDefinition,
@@ -164,7 +165,7 @@ export class AzureDevOpsAdapter implements IPlatformAdapter, UndoPlatform {
       );
 
       this.connection = new azdev.WebApi(
-        this.config.organizationUrl.replace(/\/+$/, ""),
+        trimTrailingSlashes(this.config.organizationUrl),
         authHandler,
       );
 
@@ -661,7 +662,7 @@ export class AzureDevOpsAdapter implements IPlatformAdapter, UndoPlatform {
   ): Promise<WorkItemBatchResponse[] | "failed" | "unavailable"> {
     const rest = this.connection?.rest;
     if (!rest) throw new UnknownError("Not connected to Azure DevOps");
-    const url = `${this.config.organizationUrl.replace(/\/+$/, "")}/_apis/wit/$batch?api-version=7.1`;
+    const url = `${trimTrailingSlashes(this.config.organizationUrl)}/_apis/wit/$batch?api-version=7.1`;
     try {
       const response = await this.throttle.run(
         async () => {

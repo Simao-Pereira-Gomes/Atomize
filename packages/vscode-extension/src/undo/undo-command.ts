@@ -1,4 +1,5 @@
 import { supportsUndo } from '@sppg2001/atomize-core/platforms/interfaces/undo-platform';
+import { workItemEditUrl } from '@sppg2001/atomize-core/utils/url';
 import type { UndoRunSummary } from '@sppg2001/atomize-core/core/undo';
 import * as vscode from 'vscode';
 import { getDefaultProfile } from '../config/atomize-configuration.js';
@@ -15,7 +16,7 @@ export const UNDO_UNSUPPORTED_MESSAGE = 'Undo is not available for this connecti
 export function taskLinkFor(store: ProfileStore, profile: string): TaskLink {
 	const meta = store.getByName(profile);
 	if (!meta) return () => undefined;
-	return id => `${meta.organizationUrl.replace(/\/+$/, '')}/${encodeURIComponent(meta.project)}/_workitems/edit/${encodeURIComponent(id)}`;
+	return id => workItemEditUrl(meta.organizationUrl, meta.project, id);
 }
 
 type RunItem = vscode.QuickPickItem & { run?: UndoRunSummary; further?: true };

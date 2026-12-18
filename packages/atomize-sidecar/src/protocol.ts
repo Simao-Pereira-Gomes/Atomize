@@ -1,4 +1,5 @@
 import { stat } from "node:fs/promises";
+import { workItemEditUrl } from "@sppg2001/atomize-core/utils/url";
 import { dirname, isAbsolute, resolve } from "node:path";
 import { type AIDraftSession, CopilotAuthenticationError, GitHubCopilotProvider } from "@sppg2001/atomize-ai";
 import { Atomizer, AuthenticatedAdapterCache, buildAzureDevOpsConfig, DEFAULT_GENERATION_STALL_TIMEOUT_MS, TemplateLibrary } from "@sppg2001/atomize-core";
@@ -451,7 +452,7 @@ const UNDO_UNSUPPORTED_MESSAGE = "This connection cannot undo a Generation Run y
 
 /** The Work Item's web link, built as the Azure DevOps adapter builds it, for Tasks Undo names without one. */
 function workItemUrl(connection: GroundingConnection, id: string): string {
-  return `${connection.organizationUrl.replace(/\/+$/, "")}/${encodeURIComponent(connection.project)}/_workitems/edit/${id}`;
+  return workItemEditUrl(connection.organizationUrl, connection.project, id);
 }
 
 const toTaskWire = (connection: GroundingConnection, task: UndoTask): UndoTaskWire => ({
