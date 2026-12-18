@@ -20,7 +20,8 @@ afterEach(async () => {
 async function authAdd(args: string[]) {
   const proc = Bun.spawn(["bun", "run", CLI, "auth", "add", ...args, "--pat-stdin", "--insecure-storage"], {
     cwd: CLI_DIR,
-    env: { ...process.env, HOME: home, ATOMIZE_PROFILE: "", ATOMIZE_PAT: "" },
+    // HOME is what POSIX reads; Windows reads USERPROFILE. Set both so the child never touches the real home.
+    env: { ...process.env, HOME: home, USERPROFILE: home, ATOMIZE_PROFILE: "", ATOMIZE_PAT: "" },
     stdin: new TextEncoder().encode("fake-pat\n"),
     stdout: "pipe",
     stderr: "pipe",
