@@ -1,16 +1,15 @@
-import { Tabs } from "@kobalte/core";
-import { type Accessor, createEffect, createSignal, For, Match, on, onMount, Show, Switch } from "solid-js";
+import { type Accessor, createSignal, For, Match, onMount, Show, Switch } from "solid-js";
 import { type CatalogItem, parseCatalogItems } from "../catalog/catalog-item";
 import { pickLocalFile } from "../files/pick-local-file";
 import { buildMockStoryJson, type InspectResult, type PreviewResult, type PreviewSource, parseInspectResult, parsePreviewResult, previewSourceLabel, previewSourceValue } from "../generate/preview";
-import { inspectPreview, listCatalogItems, listUndoRuns, runMockPreview, SidecarRequestError } from "../sidecar/sidecar-client";
-import { lookbackSince, recentRunsBadge, recentRunsTabVisible } from "../undo/undo";
+import { inspectPreview, listCatalogItems, runMockPreview, SidecarRequestError } from "../sidecar/sidecar-client";
+import type { RunsSession } from "../undo/runs-session";
+import { lookbackSince } from "../undo/undo";
 import { GenerateLiveArea } from "./GenerateLiveArea";
 import { type GenerateMode, GenerateModeToggle } from "./GenerateModeToggle";
 import { GenerateMockPreview } from "./GeneratePreviewVariants";
 import { GenerateSourcePicker } from "./GenerateSourcePicker";
 import type { GroundingSession } from "./GroundingSettings";
-import { type RecentRunsState, RecentRunsPanel } from "./RecentRunsPanel";
 import { UndoRunPanel } from "./UndoRunPanel";
 
 type CatalogTemplateItem = Extract<CatalogItem, { kind: "template" }>;
@@ -32,7 +31,7 @@ type RunState =
   | { kind: "ready"; result: PreviewResult }
   | { kind: "error"; message: string };
 
-export function GenerateArea(props: { sidecarAvailable: Accessor<boolean>; grounding: GroundingSession }) {
+export function GenerateArea(props: { sidecarAvailable: Accessor<boolean>; grounding: GroundingSession; runs: RunsSession }) {
   const [source, setSource] = createSignal<PreviewSource>();
   const [pickerMode, setPickerMode] = createSignal<"catalog" | "file">("catalog");
   const [catalog, setCatalog] = createSignal<CatalogPickerState>({ kind: "loading" });
@@ -44,36 +43,9 @@ export function GenerateArea(props: { sidecarAvailable: Accessor<boolean>; groun
   const [run, setRun] = createSignal<RunState>({ kind: "idle" });
   const [generateMode, setGenerateMode] = createSignal<GenerateMode>("mock");
 
-  // Recent Generation Runs and Undo: both are hidden until the connected adapter reports it supports Undo.
-  const [runsSupported, setRunsSupported] = createSignal(false);
-  const [runsState, setRunsState] = createSignal<RecentRunsState>({ kind: "loading" });
-  const [lookback, setLookback] = createSignal(0);
+  // Undo from the result screen: the Runs Area owns the list; this only needs to know Undo is supported.
+  const runsSupported = props.runs.supported;
   const [undoRunId, setUndoRunId] = createSignal<string>();
-  let runsRequest = 0;
-
-  const loadRuns = async (step = lookback()) => {
-    const profile = props.sidecarAvailable() ? props.grounding.selectedProfile() : undefined;
-    const request = ++runsRequest;
-    if (!profile) { setRunsSupported(false); return; }
-    setRunsState({ kind: "loading" });
-    try {
-      const { supported, runs } = await listUndoRuns(profile, lookbackSince(step));
-      if (request !== runsRequest) return;
-      setRunsSupported(supported);
-      setRunsState({ kind: "ready", runs });
-    } catch (error) {
-      if (request !== runsRequest) return;
-      // Whether Undo is supported is unknown, so the list shows what went wrong; the result's Undo button stays hidden.
-      setRunsSupported(false);
-      setRunsState({ kind: "error", message: error instanceof Error ? error.message : "We could not load your recent Generation Runs." });
-    }
-  };
-  createEffect(on(() => [props.sidecarAvailable(), props.grounding.selectedProfile()] as const, () => { setLookback(0); void loadRuns(0); }));
-  const showRuns = () => recentRunsTabVisible(runsSupported(), runsState());
-  const [tab, setTab] = createSignal<"generate" | "runs">("generate");
-  // The Recent runs tab can disappear (profile change, adapter without Undo); fall back to Generate then.
-  const activeTab = () => (showRuns() && props.grounding.selectedProfile() ? tab() : "generate");
-  const showRunsTab = () => showRuns() && !!props.grounding.selectedProfile();
   const undoProfile = () => props.grounding.selectedProfile();
 
   const loadCatalog = async () => {
@@ -147,14 +119,6 @@ export function GenerateArea(props: { sidecarAvailable: Accessor<boolean>; groun
             : "Run Mock Preview against a Template - offline, without connecting to a platform."}
         </p>
 
-        <Tabs.Root value={activeTab()} onChange={(value) => setTab(value as "generate" | "runs")}>
-          <Show when={showRunsTab()}>
-            <Tabs.List class="mt-5 flex gap-1 border-b border-slate-200 dark:border-slate-700" aria-label="Generate sections">
-              <RunsTabTrigger value="generate" label="Generate" />
-              <RunsTabTrigger value="runs" label="Recent runs" badge={recentRunsBadge(runsState())} />
-            </Tabs.List>
-          </Show>
-          <Tabs.Content value="generate" forceMount classList={{ hidden: activeTab() !== "generate" }}>
         <Show when={source()}>
           {(current) => {
             const selectedSource = current();
@@ -188,7 +152,7 @@ export function GenerateArea(props: { sidecarAvailable: Accessor<boolean>; groun
                         when={props.grounding.selectedProfile()}
                         fallback={<p class="mt-6 text-sm text-slate-600 dark:text-slate-300">Choose a Work Project in the header before running Live Preview or Execute.</p>}
                       >
-                        {(profile) => <GenerateLiveArea source={selectedSource} profile={profile} canUndo={runsSupported} onUndoRun={setUndoRunId} onRunFinished={() => void loadRuns()} />}
+                        {(profile) => <GenerateLiveArea source={selectedSource} profile={profile} canUndo={runsSupported} onUndoRun={setUndoRunId} onRunFinished={props.runs.invalidate} />}
                       </Show>
                     </Show>
                   </div>
@@ -268,41 +232,14 @@ export function GenerateArea(props: { sidecarAvailable: Accessor<boolean>; groun
             </Show>
           </div>
         </Show>
-          </Tabs.Content>
-          <Show when={showRunsTab()}>
-            <Tabs.Content value="runs" forceMount classList={{ hidden: activeTab() !== "runs" }}>
-              <RecentRunsPanel
-                state={runsState()}
-                lookback={lookback()}
-                onUndo={setUndoRunId}
-                onLookFurtherBack={(step) => { setLookback(step); void loadRuns(step); }}
-                onRefresh={() => void loadRuns()}
-              />
-            </Tabs.Content>
-          </Show>
-        </Tabs.Root>
         <Show when={undoRunId()}>
           {(runId) => (
             <Show when={undoProfile()}>
-              {(profile) => <UndoRunPanel runId={runId()} profile={profile()} since={lookbackSince(lookback())} onClose={(changed) => { setUndoRunId(undefined); if (changed) void loadRuns(); }} />}
+              {(profile) => <UndoRunPanel runId={runId()} profile={profile()} since={lookbackSince(props.runs.lookback())} onClose={(changed) => { setUndoRunId(undefined); if (changed) props.runs.invalidate(); }} />}
             </Show>
           )}
         </Show>
       </section>
     </div>
-  );
-}
-
-function RunsTabTrigger(props: { value: string; label: string; badge?: string }) {
-  return (
-    <Tabs.Trigger
-      value={props.value}
-      class="-mb-px flex items-center gap-2 border-b-2 border-transparent px-3 py-2 text-sm font-semibold text-slate-500 !shadow-none hover:text-slate-800 data-[selected]:border-indigo-600 data-[selected]:text-indigo-700 dark:text-slate-400 dark:hover:text-slate-200 dark:data-[selected]:border-indigo-400 dark:data-[selected]:text-indigo-300"
-    >
-      {props.label}
-      <Show when={props.badge}>
-        <span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{props.badge}</span>
-      </Show>
-    </Tabs.Trigger>
   );
 }

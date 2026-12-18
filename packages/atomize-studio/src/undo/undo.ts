@@ -43,16 +43,23 @@ export function lookbackSince(step: number, now: Date = new Date()): string | un
 /** The next step further back, or undefined at the furthest. */
 export const nextLookbackStep = (step: number): number | undefined => (step + 1 < LOOKBACK_STEPS.length ? step + 1 : undefined);
 
-/** The loaded state of Recent Generation Runs, as far as the tab needs it. */
+/** The loaded state of Recent Generation Runs. */
 export type RecentRunsListState = { kind: "loading" } | { kind: "ready"; runs: readonly unknown[] } | { kind: "error"; message: string };
 
-/** The "Recent runs" tab shows once the adapter supports Undo, or when loading the list failed so the error is seen. */
-export const recentRunsTabVisible = (supported: boolean, state: RecentRunsListState): boolean => supported || state.kind === "error";
+/** What the Runs Area shows: the list, or the reason there isn't one. The area itself is always reachable. */
+export type RunsAreaView = "no-sidecar" | "no-project" | "loading" | "error" | "unsupported" | "list";
 
-/** The count on the "Recent runs" tab, from the runs already loaded; none when there are no runs to count. */
-export function recentRunsBadge(state: RecentRunsListState): string | undefined {
-  if (state.kind !== "ready" || state.runs.length === 0) return undefined;
-  return state.runs.length > 99 ? "99+" : String(state.runs.length);
+export function runsAreaView(input: { sidecarAvailable: boolean; hasProject: boolean; supported: boolean; state: RecentRunsListState }): RunsAreaView {
+  if (!input.sidecarAvailable) return "no-sidecar";
+  if (!input.hasProject) return "no-project";
+  if (input.state.kind !== "ready") return input.state.kind;
+  return input.supported ? "list" : "unsupported";
+}
+
+/** Whether the Runs list should be (re)loaded now: first time, other Work Project, or invalidated by a run or Undo. */
+export function runsNeedLoad(input: { profile: string | undefined; loadedFor: string | undefined; stale: boolean; state: RecentRunsListState }): boolean {
+  if (!input.profile || input.state.kind === "loading") return false;
+  return input.loadedFor !== input.profile || input.stale;
 }
 
 /**

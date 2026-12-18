@@ -6,8 +6,8 @@ import {
   LOOKBACK_STEPS,
   lookbackSince,
   nextLookbackStep,
-  recentRunsBadge,
-  recentRunsTabVisible,
+  runsAreaView,
+  runsNeedLoad,
   summariseUndoResult,
   transitionUndoFlow,
   type UndoFlowEvent,
@@ -82,21 +82,41 @@ describe("Recent Generation Runs lookback", () => {
   });
 });
 
-describe("Recent runs tab", () => {
-  const runs = (n: number) => ({ kind: "ready" as const, runs: Array.from({ length: n }, (_, i) => ({ runId: `r${i}` }) as never) });
-  it("is visible when Undo is supported or the list failed, hidden otherwise", () => {
-    expect(recentRunsTabVisible(true, { kind: "loading" })).toBe(true);
-    expect(recentRunsTabVisible(false, { kind: "error", message: "x" })).toBe(true);
-    expect(recentRunsTabVisible(false, runs(2))).toBe(false);
-    expect(recentRunsTabVisible(false, { kind: "loading" })).toBe(false);
+describe("runsAreaView", () => {
+  const ready = { kind: "ready" as const, runs: [] };
+  const base = { sidecarAvailable: true, hasProject: true, supported: true, state: ready };
+  it("explains a missing companion process first", () => {
+    expect(runsAreaView({ ...base, sidecarAvailable: false, hasProject: false })).toBe("no-sidecar");
   });
-  it("badges the count of loaded runs only when there are some", () => {
-    expect(recentRunsBadge(runs(3))).toBe("3");
-    expect(recentRunsBadge(runs(0))).toBeUndefined();
-    expect(recentRunsBadge({ kind: "loading" })).toBeUndefined();
-    expect(recentRunsBadge({ kind: "error", message: "x" })).toBeUndefined();
+  it("asks for a Work Project when none is connected", () => {
+    expect(runsAreaView({ ...base, hasProject: false })).toBe("no-project");
   });
-  it("caps large counts", () => {
-    expect(recentRunsBadge(runs(120))).toBe("99+");
+  it("shows loading and error before judging support, so a failure is seen", () => {
+    expect(runsAreaView({ ...base, supported: false, state: { kind: "loading" } })).toBe("loading");
+    expect(runsAreaView({ ...base, supported: false, state: { kind: "error", message: "x" } })).toBe("error");
+  });
+  it("says Undo is unavailable when the adapter does not support it", () => {
+    expect(runsAreaView({ ...base, supported: false })).toBe("unsupported");
+  });
+  it("lists runs otherwise", () => {
+    expect(runsAreaView(base)).toBe("list");
+  });
+});
+
+describe("runsNeedLoad", () => {
+  const ready = { kind: "ready" as const, runs: [] };
+  it("loads nothing without a Work Project", () => {
+    expect(runsNeedLoad({ profile: undefined, loadedFor: undefined, stale: true, state: ready })).toBe(false);
+  });
+  it("loads the first time and when the Work Project changed", () => {
+    expect(runsNeedLoad({ profile: "a", loadedFor: undefined, stale: false, state: ready })).toBe(true);
+    expect(runsNeedLoad({ profile: "b", loadedFor: "a", stale: false, state: ready })).toBe(true);
+  });
+  it("loads when invalidated by a run or an Undo, not when fresh", () => {
+    expect(runsNeedLoad({ profile: "a", loadedFor: "a", stale: true, state: ready })).toBe(true);
+    expect(runsNeedLoad({ profile: "a", loadedFor: "a", stale: false, state: ready })).toBe(false);
+  });
+  it("does not pile a second load on one in flight", () => {
+    expect(runsNeedLoad({ profile: "a", loadedFor: "a", stale: true, state: { kind: "loading" } })).toBe(false);
   });
 });

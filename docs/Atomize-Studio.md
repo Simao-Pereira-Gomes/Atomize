@@ -1,6 +1,6 @@
 # Atomize Studio
 
-Atomize Studio is a standalone desktop application for visually authoring Templates, generating Tasks, and managing the Catalog and Connection Profiles: the desktop counterpart to the CLI and the VS Code extension. It is organised as independent Studio Areas (Templates, Generate, Catalog) rather than a single linear flow.
+Atomize Studio is a standalone desktop application for visually authoring Templates, generating Tasks, and managing the Catalog and Connection Profiles: the desktop counterpart to the CLI and the VS Code extension. It is organised as independent Studio Areas (Templates, Generate, Runs, Catalog) rather than a single linear flow.
 
 > Formerly named Template Builder. If you have old links, issues, or bookmarks referencing that name, they refer to the same application.
 
@@ -318,7 +318,7 @@ Studio stops at the first failing Story: Stories already being processed (up to 
 
 ### Undo a Generation Run
 
-In the Generate Area, the **Recent runs** tab (beside the **Generate** tab, with a count of your runs) shows **Recent Generation Runs**: it lists the runs the Work project's account made in the last 30 days, newest first, each with its Template, Task count and an Undo button. **Look further back** widens the list to 3 months, then a year. The result of a Live run offers the same Undo.
+The **Runs** area in the sidebar (beside Generate and Catalog) shows **Recent Generation Runs**: it lists the runs the Work project's account made in the last 30 days, newest first, each with its Template, Stories, Task count and an Undo button. **Refresh** reloads it and **Look further back** widens it to 3 months, then a year. The result of a Live run offers the same Undo without leaving Generate. Runs is always in the sidebar; if no Work project is connected, or its platform doesn't support Undo, the area says so and offers a button to connect or switch Work project.
 
 Undo opens a preview of the Tasks that will be removed and the Tasks that will be kept, each kept Task with the reason (someone else created it, or it changed after creation). Nothing is removed until you choose **Remove *N* Tasks**. **Cancel** while removing stops starting new deletes, and the Tasks it didn't reach are listed as **Not reached**. Removed Tasks go to the Azure DevOps Recycle Bin, and Undo needs the **Delete and restore work items** permission. See [Undo A Generation Run](./Workflows.md#undo-a-generation-run) for the rules and the marker on each Task.
 

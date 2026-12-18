@@ -1,5 +1,5 @@
 import type { TaskTemplate } from "@sppg2001/atomize-schema";
-import { type Accessor, createEffect, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { type Accessor, createEffect, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import type { CatalogItem } from "../catalog/catalog-item";
 import { addAzureDevOpsProfile, removeConnectionProfile, rotateAzureDevOpsToken, setDefaultConnectionProfile } from "../connections/connection-client";
 import { loadOriginBaseline, type OriginBaselineSession, type OriginBaselineState, shouldLoadBaseline } from "../diff/origin-baseline";
@@ -19,6 +19,8 @@ import { AtomizeStudio } from "./AtomizeStudio";
 import { CatalogArea } from "./CatalogArea";
 import { dismissOverlay } from "./dismiss-overlay";
 import { GenerateArea } from "./GenerateArea";
+import { RunsArea } from "./RunsArea";
+import { createRunsSession } from "../undo/runs-session";
 import { type GroundingSession, GroundingSettings } from "./GroundingSettings";
 import { StartingPathPicker } from "./StartingPathPicker";
 import { openTemplateReference, StudioSchemaReference, studioFieldPermalink } from "./StudioSchemaReference";
@@ -314,6 +316,9 @@ export function StudioShell(props: { sidecarAvailable: Accessor<boolean>; diagno
   const [profiles, setProfiles] = createSignal<AzureDevOpsProfile[]>([]);
   const [grounded, setGrounded] = createSignal<GroundedFieldOptions>();
   const [selectedProfile, setSelectedProfile] = createSignal("");
+  // Recent Generation Runs outlive any one area: Generate's result screen and the Runs Area share them.
+  const runs = createRunsSession({ sidecarAvailable: props.sidecarAvailable, profile: () => selectedProfile() || undefined });
+  createEffect(on(() => [props.sidecarAvailable(), selectedProfile()] as const, () => runs.reset()));
   const [groundingState, setGroundingState] = createSignal<"idle" | "loading" | "ready" | "error">("idle");
   const [groundingError, setGroundingError] = createSignal("");
 
@@ -446,7 +451,10 @@ export function StudioShell(props: { sidecarAvailable: Accessor<boolean>; diagno
             </Show>
           </Show>
           <Show when={activeArea() === "generate"}>
-            <GenerateArea sidecarAvailable={props.sidecarAvailable} grounding={grounding} />
+            <GenerateArea sidecarAvailable={props.sidecarAvailable} grounding={grounding} runs={runs} />
+          </Show>
+          <Show when={activeArea() === "runs"}>
+            <RunsArea sidecarAvailable={props.sidecarAvailable} grounding={grounding} runs={runs} onManageProjects={() => setManageProjectRequest((request) => request + 1)} />
           </Show>
           <Show when={activeArea() === "catalog"}>
             <CatalogArea sidecarAvailable={props.sidecarAvailable} onClone={requestCatalogClone} />
