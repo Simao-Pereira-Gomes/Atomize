@@ -122,9 +122,9 @@ interface ConcurrencySettings {
   dependencyConcurrency: number;
 }
 
-async function promptMissingArgs(
+export async function promptMissingArgs(
   templateArg: string | undefined,
-  options: { platform: string | undefined; execute: boolean },
+  options: { platform: string | undefined; execute: boolean; profile?: string },
 ): Promise<{ templatePath: string; platform: string; dryRun: boolean }> {
   const interactive = isInteractiveTerminal();
 
@@ -173,7 +173,12 @@ async function promptMissingArgs(
     { label: "Azure DevOps", value: "azure-devops" },
   ];
 
-  const platform = options.platform ?? (
+  // A connection already names the platform; --platform still wins.
+  const connectionPlatform = options.platform === undefined
+    ? await (await import("@config/profile-resolver")).resolveConnectionPlatform(options.profile)
+    : undefined;
+
+  const platform = options.platform ?? connectionPlatform ?? (
     interactive
       ? (assertNotCancelled(
           await select({

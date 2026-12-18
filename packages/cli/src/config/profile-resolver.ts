@@ -69,6 +69,24 @@ function resolveEnvironmentConnection(): AzureDevOpsConfig | undefined {
   }
 }
 
+/**
+ * The platform a connection names, so `generate` can skip its platform picker: a named profile
+ * (`--profile`, ATOMIZE_PROFILE) wins, then a complete ATOMIZE_* group (Azure DevOps). A saved
+ * default profile alone is not a connection here, and neither is a profile for another
+ * platform (e.g. an AI profile): `generate` keeps asking.
+ */
+export async function resolveConnectionPlatform(
+  profileName?: string,
+): Promise<"azure-devops" | undefined> {
+  const name = profileName ?? process.env.ATOMIZE_PROFILE;
+  if (name) {
+    const profile = await getProfile(name);
+    return profile?.platform === "azure-devops" ? "azure-devops" : undefined;
+  }
+  const complete = ENVIRONMENT_CONNECTION_VARIABLES.every((v) => process.env[v]?.trim());
+  return complete ? "azure-devops" : undefined;
+}
+
 export async function resolveAzureConfig(
   profileName?: string,
 ): Promise<AzureDevOpsConfig> {
