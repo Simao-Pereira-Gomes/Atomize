@@ -4,6 +4,8 @@ import {
   type AzureDevOpsConfig,
 } from "@sppg2001/atomize-core/platforms/adapters/azure-devops/azure-devops.adapter";
 import { hasChildRelations } from "@sppg2001/atomize-core/platforms/adapters/azure-devops/work-item-mapper";
+import { formatProvenanceMarker } from "@sppg2001/atomize-core/core/provenance";
+import { planUndo } from "@sppg2001/atomize-core/core/undo";
 import { PlatformError } from "@sppg2001/atomize-core/utils/errors";
 import { RunTimings } from "@sppg2001/atomize-core/utils/run-timings";
 
@@ -1381,5 +1383,149 @@ describe("AzureDevOpsAdapter closed states", () => {
     expect(queries[0]).not.toContain("'Closed'");
     expect(queries[1]).toContain("'Closed'");
     delete api.getWorkItemTypeStates;
+  });
+});
+
+describe("AzureDevOpsAdapter Undo", () => {
+  const identity = (uniqueName: string) => ({ displayName: uniqueName, uniqueName });
+  const marker = (runId: string) => formatProvenanceMarker({ template: { kind: "catalog", ref: "Standard" }, runId });
+  const NOW = new Date("2026-12-18T14:00:00Z");
+  const taskWith = (id: number, comment: string | undefined, extra: Record<string, unknown> = {}) => ({
+    id,
+    fields: {
+      "System.Title": `Task ${id}`,
+      "System.WorkItemType": "Task",
+      "System.State": "New",
+      "System.CreatedDate": "2026-12-18T10:00:00Z",
+      ...extra,
+    },
+    relations: [
+      {
+        rel: "System.LinkTypes.Hierarchy-Reverse",
+        url: "https://dev.azure.com/test/_apis/wit/workItems/100",
+        ...(comment !== undefined ? { attributes: { comment } } : {}),
+      },
+    ],
+  });
+  // biome-ignore lint/suspicious/noExplicitAny: revisions as the SDK reports them
+  const revision = (rev: number, by: string, date = "2026-12-18T10:00:00Z"): any => ({
+    id: 1,
+    rev,
+    fields: { "System.Rev": rev, "System.ChangedBy": identity(by), "System.ChangedDate": date },
+  });
+  let adapter: AzureDevOpsAdapter;
+  // biome-ignore lint/suspicious/noExplicitAny: the mocked API gains the methods Undo calls
+  const api = mockWorkItemTrackingApi as any;
+
+  beforeEach(async () => {
+    api.getRevisions = mock(async () => [revision(1, "test@example.com")]);
+    api.deleteWorkItem = mock(async () => ({ id: 1, deletedDate: "2026-12-18T11:00:00Z" }));
+    adapter = new AzureDevOpsAdapter(validConfig);
+    await adapter.authenticate();
+  });
+
+  test("acts as the connected account", async () => {
+    expect(await adapter.getCurrentIdentity()).toBe("test@example.com");
+  });
+
+  test("lists the identity's Tasks created in the window by WIQL, with their parent and link comment", async () => {
+    api.queryByWiql = mock(async () => ({ workItems: [{ id: 11 }, { id: 12 }] }));
+    api.getWorkItems = mock(async (ids: number[]) => [
+      taskWith(ids[0] ?? 0, marker("r1"), { "System.CreatedDate": "2026-12-18T10:00:00Z" }),
+      taskWith(ids[1] ?? 0, undefined, { "System.CreatedDate": "2026-12-18T10:00:00Z" }),
+    ]);
+
+    const tasks = await adapter.listTasksCreatedSince(new Date("2026-12-18T09:00:00Z"));
+
+    const query = (api.queryByWiql.mock.calls[0] as unknown as [{ query: string }])[0].query;
+    expect(query).toContain("[System.CreatedBy] = @Me");
+    expect(query).toContain("[System.TeamProject] = 'SampleProject'");
+    expect(query).toContain("[System.CreatedDate] >= '2026-12-18T09:00:00.000Z'");
+    expect(query).not.toContain("Links.Comment");
+    expect(tasks.map((t) => t.id)).toEqual(["11"]);
+    expect(tasks[0]?.parentId).toBe("100");
+    expect(tasks[0]?.parentLinkComment).toBe(marker("r1"));
+    expect(api.getWorkItems.mock.calls[0]?.[3]).toBe(1); // WorkItemExpand.Relations
+  });
+
+  test("drops Tasks created before the window (WIQL compares dates only)", async () => {
+    api.queryByWiql = mock(async () => ({ workItems: [{ id: 11 }] }));
+    api.getWorkItems = mock(async () => [taskWith(11, marker("r1"), { "System.CreatedDate": "2026-12-18T08:00:00Z" })]);
+    expect(await adapter.listTasksCreatedSince(new Date("2026-12-18T09:00:00Z"))).toEqual([]);
+  });
+
+  test("lists nothing without a query result", async () => {
+    api.queryByWiql = mock(async () => ({ workItems: [] }));
+    expect(await adapter.listTasksCreatedSince(new Date())).toEqual([]);
+  });
+
+  test("reads revisions oldest first, with who and when, in the form getCurrentIdentity uses", async () => {
+    api.getRevisions = mock(async () => [revision(2, "Other@Example.com", "2026-12-18T12:00:00Z"), revision(1, "Test@Example.com")]);
+
+    const revisions = await adapter.getTaskRevisions("11");
+
+    expect(revisions.map((r) => r.rev)).toEqual([1, 2]);
+    expect(revisions[0]?.changedBy).toBe(await adapter.getCurrentIdentity());
+    expect(revisions[1]).toEqual({ rev: 2, changedBy: "other@example.com", changedDate: new Date("2026-12-18T12:00:00Z") });
+    expect(api.getRevisions.mock.calls[0]?.[0]).toBe(11);
+  });
+
+  test("deletes to the Recycle Bin, not permanently", async () => {
+    await adapter.deleteTaskToRecycleBin("11");
+    expect(api.deleteWorkItem).toHaveBeenCalledWith(11, "SampleProject", false);
+  });
+
+  test("a 403 on delete names the Delete and restore work items permission", async () => {
+    api.deleteWorkItem = mock(async () => {
+      throw Object.assign(new Error("TF401232: denied"), { statusCode: 403 });
+    });
+    const failure = await adapter.deleteTaskToRecycleBin("11").catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(PlatformError);
+    expect((failure as Error).message).toContain("Delete and restore work items");
+  });
+
+  test("other delete failures keep their message", async () => {
+    api.deleteWorkItem = mock(async () => {
+      throw new Error("TF401232: gone");
+    });
+    await expect(adapter.deleteTaskToRecycleBin("11")).rejects.toThrow("gone");
+  });
+
+  describe("planning an Undo against Azure DevOps history", () => {
+    const setUp = (revisions: ReturnType<typeof revision>[]) => {
+      api.queryByWiql = mock(async () => ({ workItems: [{ id: 21 }, { id: 22 }] }));
+      // Tasks created with their parent and dependency links in the creation request.
+      api.getWorkItems = mock(async (ids: number[]) =>
+        ids.map((id) => {
+          const task = taskWith(id, marker("r1"));
+          if (id === 22) {
+            task.relations.push({ rel: "System.LinkTypes.Dependency-Reverse", url: "https://dev.azure.com/test/_apis/wit/workItems/21" } as never);
+          }
+          return task;
+        }),
+      );
+      api.getWorkItem = mock(async () => ({ id: 100, fields: {}, relations: [] }));
+      api.getRevisions = mock(async () => revisions);
+    };
+
+    test("Tasks with dependency links created in one batch stay at Rev 1 and are removable", async () => {
+      setUp([revision(1, "test@example.com")]);
+      const plan = await planUndo(adapter, "r1", { now: NOW });
+      expect(plan.removable.map((t) => t.id).sort()).toEqual(["21", "22"]);
+      expect(plan.kept).toEqual([]);
+    });
+
+    test("a Task changed after creation (Rev 2) is kept", async () => {
+      setUp([revision(1, "test@example.com"), revision(2, "someone@example.com", "2026-12-18T12:00:00Z")]);
+      const plan = await planUndo(adapter, "r1", { now: NOW });
+      expect(plan.removable).toEqual([]);
+      expect(plan.kept.every((t) => t.reason.kind === "changed")).toBe(true);
+    });
+
+    test("a Task created by someone else is kept as not yours", async () => {
+      setUp([revision(1, "someone@example.com")]);
+      const plan = await planUndo(adapter, "r1", { now: NOW });
+      expect(plan.kept.every((t) => t.reason.kind === "not-yours")).toBe(true);
+    });
   });
 });
