@@ -6,6 +6,7 @@ import {
 } from "@clack/prompts";
 import type { Config } from "@config/config";
 import { logger } from "@config/logger";
+import { resolveRecordedTemplate } from "@sppg2001/atomize-core/core/resume-template";
 import { type AtomizationReport, type Atomizer, DEFAULT_STORY_CONCURRENCY } from "@sppg2001/atomize-core/core/atomizer";
 import type {
   GenerationPlatform,
@@ -124,13 +125,15 @@ interface ConcurrencySettings {
 
 export async function promptMissingArgs(
   templateArg: string | undefined,
-  options: { platform: string | undefined; execute: boolean; profile?: string },
-): Promise<{ templatePath: string; platform: string; dryRun: boolean }> {
+  options: { platform: string | undefined; execute: boolean; profile?: string; templateOptional?: boolean },
+): Promise<{ templatePath: string | undefined; platform: string; dryRun: boolean }> {
   const interactive = isInteractiveTerminal();
 
-  let templatePath: string;
+  let templatePath: string | undefined;
   if (templateArg !== undefined) {
     templatePath = templateArg;
+  } else if (options.templateOptional) {
+    templatePath = undefined; // a Resume reads the Template from the Stories' Tasks
   } else {
     const source = assertNotCancelled(
       await select({
@@ -725,7 +728,7 @@ export function makeGenerateCommand(makeOutput: OutputSinkFactory, prompts: Prom
   return new Command("generate")
   .alias("gen")
   .description("Generate tasks from user stories using a template")
-  .argument("[template]", "Path to a YAML template file or catalog ref (e.g. template:backend-api)")
+  .argument("[template]", "Path to a YAML template file or catalog ref (e.g. template:backend-api). With --resume, may be omitted when the named Stories record one Catalog Template.")
   .option("-p, --platform <platform>", "Platform to use")
   .option("--execute", "Execute task creation (default is dry-run preview)", false)
   .option("--continue-on-error", "Continue processing remaining stories if one fails", false)
@@ -835,6 +838,10 @@ export function makeGenerateCommand(makeOutput: OutputSinkFactory, prompts: Prom
             return answers;
           },
           getNonInteractiveLiveExecutionError,
+          resolveRecordedTemplate: (platform, storyIds) =>
+            resolveRecordedTemplate(platform, storyIds, {
+              canResolve: async (ref) => (await new TemplateLibrary().findCatalogItem("template", ref)) !== undefined,
+            }),
           loadTemplate: loadAndValidateTemplate,
           parseConcurrency,
           initPlatform,

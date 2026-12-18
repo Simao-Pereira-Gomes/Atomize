@@ -41,6 +41,8 @@ export type GenerateReport = {
   results: GenerateResultRow[];
   stopped?: GenerateStopped;
   partlyCreated: GeneratePartlyCreated[];
+  /** Resume only: a note per Story whose Tasks record a different Template than the one used. Absent when none. */
+  templateWarnings?: string[];
   /** The Generation Run's id, written on every Task it created; absent for a dry run. */
   runId?: string;
 };
@@ -127,6 +129,10 @@ function parsePartlyCreated(value: unknown): GeneratePartlyCreated[] {
     : []);
 }
 
+function parseTemplateWarnings(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((note): note is string => typeof note === "string") : [];
+}
+
 function parseResultRow(value: unknown): GenerateResultRow | undefined {
   if (!isRecord(value)) return undefined;
   const story = parseWorkItem(value.story);
@@ -161,6 +167,7 @@ export function parseGenerateReport(value: unknown): GenerateReport {
     results,
     ...(parseStopped(report.stopped) ? { stopped: parseStopped(report.stopped) } : {}),
     partlyCreated: parsePartlyCreated(report.partlyCreated),
+    ...(parseTemplateWarnings(report.templateWarnings).length > 0 ? { templateWarnings: parseTemplateWarnings(report.templateWarnings) } : {}),
     ...(typeof report.runId === "string" && report.runId !== "" ? { runId: report.runId } : {}),
   };
 }

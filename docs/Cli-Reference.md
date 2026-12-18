@@ -260,7 +260,7 @@ atomize gen [template] [options]  # alias
 | `--auto-approve` | flag | - | Skip the live-execution confirmation. Required with `--execute` when there is no terminal (CI) |
 | `--continue-on-error` | flag | - | Keep processing other stories if one fails. Without it, no further Story starts after the first failure, but Stories already under way (up to `--story-concurrency`, 10 by default) still finish, so a run of 10 Stories or fewer processes all of them |
 | `--story <ids...>` | string[] | - | Target specific work items by ID, bypassing the template filter. `excludeIfHasTasks` still applies. |
-| `--resume` | flag | - | With `--story`: finish Stories a stopped run left partly created, creating only the Tasks whose title isn't already among each Story's child Tasks. `excludeIfHasTasks` is ignored for them. Refused without `--story` |
+| `--resume` | flag | - | With `--story`: finish Stories a stopped run left partly created, creating only the Tasks whose title isn't already among each Story's child Tasks. `excludeIfHasTasks` is ignored for them. Refused without `--story`. The Template may be omitted when every named Story's Tasks record the same Catalog Template; a named Template that differs from the recorded one still runs, with a warning per Story |
 | `--story-concurrency <n>` | number | `10` | Max stories processed in parallel (max: 20) |
 | `--task-concurrency <n>` | number | `5` | Max tasks created in parallel per story (max: 20) |
 | `--dependency-concurrency <n>` | number | `5` | Max dependency links created in parallel (max: 10) |
@@ -302,6 +302,7 @@ Use `--story` to skip the template's `filter` criteria and process explicit work
 ```bash
 atomize generate template:backend-api --story STORY-123 --resume            # preview: exists / will create / not in plan
 atomize generate template:backend-api --story STORY-123 --resume --execute  # create only the missing tasks
+atomize generate --story STORY-123 --resume                               # no Template: uses the one recorded on STORY-123's Tasks
 ```
 
 A resume plans each story's tasks again and creates only those whose title isn't already among the story's child tasks. It never changes or deletes an existing child, and links new tasks to existing ones where the template's `dependsOn` asks for it. A story with nothing missing is reported as already complete.
