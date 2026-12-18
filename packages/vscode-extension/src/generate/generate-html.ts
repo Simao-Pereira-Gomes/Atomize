@@ -69,6 +69,8 @@ export interface GenerateReport {
 	executionTime: number;
 	/** Present when the run was cancelled or timed out before it finished. */
 	stopped?: { reason: 'cancelled' | 'timedOut'; message: string; storiesNotStarted: string[] };
+	/** The Generation Run's id, written on every Task it created; absent for a dry run. */
+	runId?: string;
 	/** Stories excludeIfHasTasks skipped that look partly created. Absent in reports from before #331. */
 	partlyCreated?: Array<{ storyId: string; title: string; tasksExisting: number; tasksPlanned: number }>;
 }
@@ -800,6 +802,11 @@ btn.addEventListener('click', function() {
 });`);
 }
 
+/** The Generation Run's id, for finding the run later (Undo, the CLI); empty when the report has none. */
+function runIdNote(report: GenerateReport): string {
+	return report.runId ? ` · Run id <code>${esc(report.runId)}</code>` : '';
+}
+
 export function renderGenerateLiveSuccess(
 	dryReport: GenerateReport,
 	execReport: GenerateReport,
@@ -819,7 +826,7 @@ export function renderGenerateLiveSuccess(
 <div>
   <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
     <span class="live-badge">CREATED</span>
-    <span style="font-size:.82em;color:var(--vscode-descriptionForeground)">${execReport.tasksCreated} task${execReport.tasksCreated === 1 ? '' : 's'} created across ${execReport.storiesSuccess} ${execReport.storiesSuccess === 1 ? 'story' : 'stories'} in ${esc(profile)}</span>
+    <span style="font-size:.82em;color:var(--vscode-descriptionForeground)">${execReport.tasksCreated} task${execReport.tasksCreated === 1 ? '' : 's'} created across ${execReport.storiesSuccess} ${execReport.storiesSuccess === 1 ? 'story' : 'stories'} in ${esc(profile)}${runIdNote(execReport)}</span>
   </div>
   ${partlyCreatedBlock(execReport)}
   ${stories}
@@ -846,7 +853,7 @@ export function renderGenerateLivePartial(
 <div>
   <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
     <span class="partial-badge">PARTIAL</span>
-    <span style="font-size:.82em;color:var(--vscode-descriptionForeground)">${execReport.tasksCreated} task${execReport.tasksCreated === 1 ? '' : 's'} created · ${execReport.storiesFailed} ${execReport.storiesFailed === 1 ? 'story' : 'stories'} failed</span>
+    <span style="font-size:.82em;color:var(--vscode-descriptionForeground)">${execReport.tasksCreated} task${execReport.tasksCreated === 1 ? '' : 's'} created · ${execReport.storiesFailed} ${execReport.storiesFailed === 1 ? 'story' : 'stories'} failed${runIdNote(execReport)}</span>
   </div>
   ${partlyCreatedBlock(execReport)}
   ${stories}
@@ -873,7 +880,7 @@ export function renderGenerateLiveStopped(
 <div>
   <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
     <span class="partial-badge">STOPPED</span>
-    <span style="font-size:.82em;color:var(--vscode-descriptionForeground)">${plural(execReport.tasksCreated, 'task', 'tasks')} created in ${esc(profile)}</span>
+    <span style="font-size:.82em;color:var(--vscode-descriptionForeground)">${plural(execReport.tasksCreated, 'task', 'tasks')} created in ${esc(profile)}${runIdNote(execReport)}</span>
   </div>
   ${stoppedBlock(execReport)}
   ${partlyCreatedBlock(execReport)}

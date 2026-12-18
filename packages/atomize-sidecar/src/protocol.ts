@@ -3,6 +3,7 @@ import { dirname, isAbsolute, resolve } from "node:path";
 import { type AIDraftSession, CopilotAuthenticationError, GitHubCopilotProvider } from "@sppg2001/atomize-ai";
 import { Atomizer, AuthenticatedAdapterCache, buildAzureDevOpsConfig, DEFAULT_GENERATION_STALL_TIMEOUT_MS, TemplateLibrary } from "@sppg2001/atomize-core";
 import type { AtomizationReport } from "@sppg2001/atomize-core/core/atomizer";
+import { templateSourceOf } from "@sppg2001/atomize-core/core/provenance";
 import type { IPlatformAdapter } from "@sppg2001/atomize-core/platforms/interfaces/platform.interface";
 import type { WorkItem } from "@sppg2001/atomize-core/platforms/interfaces/work-item.interface";
 import { draftTemplate, improveTemplate } from "@sppg2001/atomize-core/services/template/ai-template-loop";
@@ -410,6 +411,7 @@ export async function runGenerate(params: GenerateRunParams, library: SidecarTem
     const report = await atomizer.atomize(template, {
       dryRun: params.dryRun,
       continueOnError: params.continueOnError,
+      templateSource: templateSourceOf(params.source),
       storyIds: params.scope.kind === "stories" ? params.scope.storyIds : undefined,
       resume: params.scope.kind === "stories" && params.scope.resume === true,
       onProgress: (event) => notify({ jsonrpc: "2.0", method: "generate.progress", params: { runId: params.runId, event } }),

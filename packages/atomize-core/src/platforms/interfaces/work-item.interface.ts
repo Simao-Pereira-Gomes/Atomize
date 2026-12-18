@@ -58,6 +58,12 @@ export interface WorkItem {
   // biome-ignore lint : The any type is used here for flexibility
   customFields?: Record<string, any>;
 
+  /**
+   * The comment on this Work Item's parent link, when the platform reports it. Atomize writes its
+   * provenance marker here (ADR-0075); read it with `parseProvenanceMarker`.
+   */
+  parentLinkComment?: string;
+
   /** Creation date */
   createdDate?: Date;
 
@@ -118,6 +124,9 @@ export interface TaskDefinition {
 
   /** Parent work item ID */
   parentId?: string;
+
+  /** Comment for the Task's parent link; absent means the platform's plain default. Carries the provenance marker. */
+  parentLinkComment?: string;
 
   /** IDs of tasks this task depends on */
   dependsOn?: string[];
