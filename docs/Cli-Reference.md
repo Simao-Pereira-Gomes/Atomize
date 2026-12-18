@@ -253,7 +253,7 @@ atomize gen [template] [options]  # alias
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `-p, --platform <platform>` | string | `azure-devops` | Platform to use. Options: `azure-devops`, `mock` |
+| `-p, --platform <platform>` | string | `azure-devops` | Platform to use. Options: `azure-devops`, `mock`. Optional when a connection is given (`--profile`, `ATOMIZE_PROFILE`, or a complete `ATOMIZE_*` group): the platform comes from it and the picker is skipped. A saved default profile alone still shows the picker |
 | `--profile <name>` | string | - | Named connection profile to use (see `auth add`) |
 | `--execute` | flag | - | Actually create tasks (default is dry-run preview) |
 | `--auto-approve` | flag | - | Skip the live-execution confirmation. Required with `--execute` when there is no terminal (CI) |

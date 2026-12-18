@@ -315,7 +315,7 @@ A job can skip `auth add` entirely. When `ATOMIZE_PAT`, `ATOMIZE_ORG_URL`, `ATOM
   run: atomize generate template:backend-api --execute --auto-approve
 ```
 
-`ATOMIZE_TEAM` is required, and Atomize does not read Azure Pipelines' `SYSTEM_*` variables: map them yourself, as the Azure Pipelines example below does. `--profile` and `ATOMIZE_PROFILE` still win when set. Profile-management commands such as `auth list` and `auth rotate` ignore the Environment Connection. Add `--verbose` (or `LOG_LEVEL=info`) to print which connection a run used.
+`ATOMIZE_TEAM` is required, and Atomize does not read Azure Pipelines' `SYSTEM_*` variables: map them yourself, as the Azure Pipelines example below does. `--profile` and `ATOMIZE_PROFILE` still win when set. `generate` takes the platform from the connection, so it shows no "Select platform" picker and `--platform` is optional (pass it to override). Profile-management commands such as `auth list` and `auth rotate` ignore the Environment Connection. Add `--verbose` (or `LOG_LEVEL=info`) to print which connection a run used.
 
 In Azure Pipelines, `$(System.AccessToken)` is the job's own token, so there is no secret to store. Map the built-in variables to `ATOMIZE_*` in the step's `env`:
 

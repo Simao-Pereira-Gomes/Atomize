@@ -49,7 +49,7 @@ export interface GenerateConcurrencySettings {
 export interface GenerateCommandApplicationDeps {
   promptMissingArgs(
     templateArg: string | undefined,
-    options: { platform: string | undefined; execute: boolean },
+    options: { platform: string | undefined; execute: boolean; profile?: string },
   ): Promise<{ templatePath: string; platform: string; dryRun: boolean }>;
   getNonInteractiveLiveExecutionError(options: {
     dryRun: boolean;
@@ -141,7 +141,7 @@ export async function runGenerateCommandApplication(input: {
 
   const { templatePath, platform, dryRun } = await deps.promptMissingArgs(
     templateArg,
-    { platform: options.platform, execute: options.execute },
+    { platform: options.platform, execute: options.execute, profile: options.profile ?? config.profile },
   );
 
   if (options.resume && !options.story?.length) {
