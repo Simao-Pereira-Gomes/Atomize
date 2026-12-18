@@ -14,6 +14,7 @@ describe("loadLocalFile", () => {
 
     expect(result).toEqual({
       kind: "valid",
+      flattened: false,
       template: { version: "1.0", name: "Backend standard", filter: {}, tasks: [{ title: "Implement" }] },
     });
     expect(resolveCalled).toBe(false);
@@ -67,6 +68,7 @@ describe("loadLocalFile", () => {
     expect(receivedPath).toBe("/tmp/child.atomize.yaml");
     expect(result).toEqual({
       kind: "valid",
+      flattened: true,
       template: { version: "1.0", name: "Child override", filter: { workItemTypes: ["Bug"] }, tasks: [{ title: "From base" }, { title: "From child" }] },
     });
   });
@@ -101,5 +103,26 @@ describe("loadLocalFile", () => {
 
     expect(resolveCalled).toBe(false);
     expect(result.kind).toBe("valid");
+  });
+
+  it("keeps the composed Template's merged taskDefaults block when flattening on Open", async () => {
+    const raw = "version: '1.0'\nname: Child\nextends: ./parent.yaml\nmixins: [./m.yaml]\n";
+    const composed = {
+      version: "1.0",
+      name: "Child",
+      filter: {},
+      extends: "./parent.yaml",
+      mixins: ["./m.yaml"],
+      taskDefaults: { tags: ["parent", "child"], assignTo: "@Me" },
+      tasks: [{ title: "Scan", tags: ["security"] }, { title: "Build" }],
+    };
+    const result = await loadLocalFile(raw, "/tmp/child.yaml", async () => composed);
+    if (result.kind !== "valid") throw new Error("expected valid");
+    expect(result.template.taskDefaults).toEqual({ tags: ["parent", "child"], assignTo: "@Me" });
+    expect("extends" in result.template).toBe(false);
+    const store = createAuthoringStore();
+    store.loadTemplate(result.template);
+    expect(store["task-defaults"].inherited().tags).toEqual(["parent", "child"]);
+    expect(store.tasks.fields.items[0]?.fields.tags).toEqual(["security"]);
   });
 });

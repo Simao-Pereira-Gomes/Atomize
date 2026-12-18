@@ -100,6 +100,27 @@ describe("Atomizer", () => {
       }
     });
 
+    test("applies the Template's Task Defaults to the Tasks a dry run calculates", async () => {
+      await platform.authenticate();
+      const template: TaskTemplate = {
+        ...basicTemplate,
+        taskDefaults: { tags: ["team-a"], priority: 2, activity: "Development", customFields: { "Custom.ClientTier": "Gold" } },
+        tasks: [
+          { id: "task1", title: "Design", estimationPercent: 50, tags: ["design"] },
+          { id: "task2", title: "Implement", estimationPercent: 50, priority: 1, customFields: { "Custom.ClientTier": "Silver" } },
+        ],
+      };
+
+      const report = await atomizer.atomize(template, { dryRun: true });
+
+      const tasks = report.results.flatMap((r) => r.tasksCalculated);
+      expect(tasks.length).toBeGreaterThan(0);
+      const design = tasks.find((t) => t.title === "Design");
+      const implement = tasks.find((t) => t.title === "Implement");
+      expect(design).toMatchObject({ tags: ["design", "team-a"], priority: 2, activity: "Development", customFields: { "Custom.ClientTier": "Gold" } });
+      expect(implement).toMatchObject({ tags: ["team-a"], priority: 1, activity: "Development", customFields: { "Custom.ClientTier": "Silver" } });
+    });
+
     test("labels Task Estimates with the adapter's unit when the default fields are used", async () => {
       await platform.authenticate();
 

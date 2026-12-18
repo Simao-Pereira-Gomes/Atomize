@@ -2,7 +2,7 @@
 
 Undo, Plan Drift and Resume need to know which Tasks Atomize created, from which Template and Revision, and in which Generation Run. Atomize records this in the comment of the parent link it already creates for every Task, replacing today's constant "Parent link" (for example `Atomize · template:backend-api · rev 1.2 · run 7f3a…`). Writing it needs no extra permission, adds no request, and leaves boards and backlogs uncluttered. Atomize reads it whenever it reads a Story's children.
 
-The comment is treated as a hint for finding and grouping Tasks, never as proof that Atomize made them. Anyone who can edit a work item can edit a link comment, so every decision that changes data is checked against fields nobody can forge: who created the Task, when, and whether it has changed since the Generation Run (ADR-0076). Tasks created before this marker existed are treated like hand-made children.
+The comment is treated as a hint for finding and grouping Tasks, never as proof that Atomize made them. Anyone who can edit a work item can edit a link comment, so every decision that changes data is checked against fields nobody can forge: who created the Task, when, and whether it has changed since the Generation Run (ADR-0076). Editing the comment itself leaves no trace in the Task's revisions, so the comment can be altered undetected; that is why it is only a hint. Tasks created before this marker existed are treated like hand-made children.
 
 The marker format is now data stored in customers' projects, so changing it means reading every earlier format.
 

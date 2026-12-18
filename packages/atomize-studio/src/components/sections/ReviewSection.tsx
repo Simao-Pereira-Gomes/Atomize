@@ -459,6 +459,9 @@ export function ReviewSection(props: { store: AuthoringStore; canReview: boolean
               </Show>
             </div>
           </Show>
+          <Show when={props.openFilePath && props.store.isFlattened()}>
+            <p class="mt-3 text-xs text-slate-500">This file used extends or Mixins, so Save writes the flattened Template and comments in the file are not kept.</p>
+          </Show>
           <Show when={downloadError()}>
             <p class="ui-error mt-3">{downloadError()}</p>
           </Show>

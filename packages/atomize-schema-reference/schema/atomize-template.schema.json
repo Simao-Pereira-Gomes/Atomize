@@ -630,6 +630,84 @@
           "description": "Task definitions that will be generated from this template.",
           "x-atomize-guide": "tasks"
         },
+        "taskDefaults": {
+          "x-atomize-guide": "task-defaults",
+          "type": "object",
+          "properties": {
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Tags added to every Task, after the Task's own tags. Duplicates are removed.",
+              "x-atomize-rules": [
+                "Combined: a Task's own tags come first, then the Task Defaults' tags, with duplicates removed.",
+                "These are Task tags. The Template's top-level tags are Catalog discovery tags and never reach a Task."
+              ],
+              "x-atomize-guide": "task-defaults"
+            },
+            "assignTo": {
+              "type": "string",
+              "description": "Assignment for every Task that leaves assignTo unset. A Task opts out with '@Unassigned'.",
+              "x-atomize-rules": [
+                "Fill-in: used only where a Task leaves assignTo unset. Special values such as @ParentAssignee, @Me and @Unassigned resolve per Story, as on a Task."
+              ],
+              "x-atomize-guide": "task-defaults",
+              "examples": [
+                "@ParentAssignee",
+                "@Me",
+                "lead@company.com"
+              ]
+            },
+            "priority": {
+              "type": "number",
+              "description": "Priority for every Task that leaves priority unset.",
+              "x-atomize-rules": [
+                "Fill-in: used only where a Task leaves priority unset."
+              ],
+              "x-atomize-guide": "task-defaults"
+            },
+            "activity": {
+              "type": "string",
+              "description": "Activity for every Task that leaves activity unset (e.g. 'Development', 'Testing').",
+              "x-atomize-rules": [
+                "Fill-in: used only where a Task leaves activity unset."
+              ],
+              "x-atomize-guide": "task-defaults"
+            },
+            "customFields": {
+              "type": "object",
+              "additionalProperties": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              },
+              "description": "Azure DevOps custom fields set on every Task. Keys must be in 'Namespace.FieldName' format (e.g. 'Custom.ClientTier').",
+              "x-atomize-rules": [
+                "Combined by reference name: a Task's own value for a field wins over the default; the Task still receives the other default fields.",
+                "Every key must be a platform field reference in Namespace.FieldName format, such as Custom.ClientTier.",
+                "Values support the same Story interpolation as a Task's customFields.",
+                "Online Validation verifies these references against the project, as it does a Task's."
+              ],
+              "x-atomize-guide": "task-defaults",
+              "examples": [
+                {
+                  "Custom.ClientTier": "Enterprise",
+                  "Custom.ReleaseVersion": "{{ story.customFields['Custom.ReleaseVersion'] }}"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "description": "Task Defaults: attributes declared once and applied to each Task this Template produces, including inherited and Mixin Tasks. Added to format 1.0 without a format bump. First read by CLI 5.5.0, VS Code extension 0.9.0 and Atomize Studio 0.9.0; earlier releases report it as an unrecognized key, so upgrade to use it.",
+          "x-atomize-rules": [
+            "Closest value wins: the Task's own value, then its Mixin's Task Defaults, then this Template's, then the extends parent's.",
+            "tags and customFields are combined; assignTo, priority and activity fill in only where a Task leaves them unset.",
+            "A Mixin's own Task Defaults apply only to the Mixin's Tasks."
+          ]
+        },
         "taskType": {
           "x-atomize-guide": "estimation",
           "type": "string",
@@ -1536,6 +1614,84 @@
           "description": "Task definitions that will be generated from this template.",
           "x-atomize-guide": "tasks"
         },
+        "taskDefaults": {
+          "x-atomize-guide": "task-defaults",
+          "type": "object",
+          "properties": {
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Tags added to every Task, after the Task's own tags. Duplicates are removed.",
+              "x-atomize-rules": [
+                "Combined: a Task's own tags come first, then the Task Defaults' tags, with duplicates removed.",
+                "These are Task tags. The Template's top-level tags are Catalog discovery tags and never reach a Task."
+              ],
+              "x-atomize-guide": "task-defaults"
+            },
+            "assignTo": {
+              "type": "string",
+              "description": "Assignment for every Task that leaves assignTo unset. A Task opts out with '@Unassigned'.",
+              "x-atomize-rules": [
+                "Fill-in: used only where a Task leaves assignTo unset. Special values such as @ParentAssignee, @Me and @Unassigned resolve per Story, as on a Task."
+              ],
+              "x-atomize-guide": "task-defaults",
+              "examples": [
+                "@ParentAssignee",
+                "@Me",
+                "lead@company.com"
+              ]
+            },
+            "priority": {
+              "type": "number",
+              "description": "Priority for every Task that leaves priority unset.",
+              "x-atomize-rules": [
+                "Fill-in: used only where a Task leaves priority unset."
+              ],
+              "x-atomize-guide": "task-defaults"
+            },
+            "activity": {
+              "type": "string",
+              "description": "Activity for every Task that leaves activity unset (e.g. 'Development', 'Testing').",
+              "x-atomize-rules": [
+                "Fill-in: used only where a Task leaves activity unset."
+              ],
+              "x-atomize-guide": "task-defaults"
+            },
+            "customFields": {
+              "type": "object",
+              "additionalProperties": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              },
+              "description": "Azure DevOps custom fields set on every Task. Keys must be in 'Namespace.FieldName' format (e.g. 'Custom.ClientTier').",
+              "x-atomize-rules": [
+                "Combined by reference name: a Task's own value for a field wins over the default; the Task still receives the other default fields.",
+                "Every key must be a platform field reference in Namespace.FieldName format, such as Custom.ClientTier.",
+                "Values support the same Story interpolation as a Task's customFields.",
+                "Online Validation verifies these references against the project, as it does a Task's."
+              ],
+              "x-atomize-guide": "task-defaults",
+              "examples": [
+                {
+                  "Custom.ClientTier": "Enterprise",
+                  "Custom.ReleaseVersion": "{{ story.customFields['Custom.ReleaseVersion'] }}"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "description": "Task Defaults: attributes declared once and applied to each Task this Template produces, including inherited and Mixin Tasks. Added to format 1.0 without a format bump. First read by CLI 5.5.0, VS Code extension 0.9.0 and Atomize Studio 0.9.0; earlier releases report it as an unrecognized key, so upgrade to use it.",
+          "x-atomize-rules": [
+            "Closest value wins: the Task's own value, then its Mixin's Task Defaults, then this Template's, then the extends parent's.",
+            "tags and customFields are combined; assignTo, priority and activity fill in only where a Task leaves them unset.",
+            "A Mixin's own Task Defaults apply only to the Mixin's Tasks."
+          ]
+        },
         "taskType": {
           "x-atomize-guide": "estimation",
           "type": "string",
@@ -2211,6 +2367,84 @@
           },
           "description": "Task definitions contributed by this mixin.",
           "x-atomize-guide": "mixins-mixins"
+        },
+        "taskDefaults": {
+          "x-atomize-guide": "task-defaults",
+          "type": "object",
+          "properties": {
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Tags added to every Task, after the Task's own tags. Duplicates are removed.",
+              "x-atomize-rules": [
+                "Combined: a Task's own tags come first, then the Task Defaults' tags, with duplicates removed.",
+                "These are Task tags. The Template's top-level tags are Catalog discovery tags and never reach a Task."
+              ],
+              "x-atomize-guide": "task-defaults"
+            },
+            "assignTo": {
+              "type": "string",
+              "description": "Assignment for every Task that leaves assignTo unset. A Task opts out with '@Unassigned'.",
+              "x-atomize-rules": [
+                "Fill-in: used only where a Task leaves assignTo unset. Special values such as @ParentAssignee, @Me and @Unassigned resolve per Story, as on a Task."
+              ],
+              "x-atomize-guide": "task-defaults",
+              "examples": [
+                "@ParentAssignee",
+                "@Me",
+                "lead@company.com"
+              ]
+            },
+            "priority": {
+              "type": "number",
+              "description": "Priority for every Task that leaves priority unset.",
+              "x-atomize-rules": [
+                "Fill-in: used only where a Task leaves priority unset."
+              ],
+              "x-atomize-guide": "task-defaults"
+            },
+            "activity": {
+              "type": "string",
+              "description": "Activity for every Task that leaves activity unset (e.g. 'Development', 'Testing').",
+              "x-atomize-rules": [
+                "Fill-in: used only where a Task leaves activity unset."
+              ],
+              "x-atomize-guide": "task-defaults"
+            },
+            "customFields": {
+              "type": "object",
+              "additionalProperties": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              },
+              "description": "Azure DevOps custom fields set on every Task. Keys must be in 'Namespace.FieldName' format (e.g. 'Custom.ClientTier').",
+              "x-atomize-rules": [
+                "Combined by reference name: a Task's own value for a field wins over the default; the Task still receives the other default fields.",
+                "Every key must be a platform field reference in Namespace.FieldName format, such as Custom.ClientTier.",
+                "Values support the same Story interpolation as a Task's customFields.",
+                "Online Validation verifies these references against the project, as it does a Task's."
+              ],
+              "x-atomize-guide": "task-defaults",
+              "examples": [
+                {
+                  "Custom.ClientTier": "Enterprise",
+                  "Custom.ReleaseVersion": "{{ story.customFields['Custom.ReleaseVersion'] }}"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "description": "Task Defaults: attributes declared once and applied to each Task this Template produces, including inherited and Mixin Tasks. Added to format 1.0 without a format bump. First read by CLI 5.5.0, VS Code extension 0.9.0 and Atomize Studio 0.9.0; earlier releases report it as an unrecognized key, so upgrade to use it.",
+          "x-atomize-rules": [
+            "Closest value wins: the Task's own value, then its Mixin's Task Defaults, then this Template's, then the extends parent's.",
+            "tags and customFields are combined; assignTo, priority and activity fill in only where a Task leaves them unset.",
+            "A Mixin's own Task Defaults apply only to the Mixin's Tasks."
+          ]
         },
         "origin": {
           "type": "string",

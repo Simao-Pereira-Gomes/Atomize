@@ -1,4 +1,5 @@
 import type { MixinTemplate, TaskDefinition, TaskTemplate } from "./schema";
+import { applyDefaultsToTask, mergeTaskDefaults } from "./task-defaults";
 
 /**
  * Authoritative rules for Template composition.
@@ -48,6 +49,7 @@ export function mergeTasks(
  * - filter, estimation, validation, metadata: child replaces base entirely when defined
  * - tasks: merged by id — child tasks override matching base tasks in-place, new tasks appended
  * - tags: combined and deduplicated
+ * - taskDefaults: child wins the single values; tags combine; custom fields combine, child winning per key
  * - extends / mixins: stripped from result (composition metadata, not execution data)
  */
 export function mergeTemplates(
@@ -71,6 +73,7 @@ export function mergeTemplates(
     filter: child.filter ?? base.filter,
     tasks: mergeTasks(base.tasks, child.tasks ?? []),
 
+    taskDefaults: mergeTaskDefaults(base.taskDefaults, child.taskDefaults),
     taskType: child.taskType ?? base.taskType,
     estimation: child.estimation ?? base.estimation,
     validation: child.validation ?? base.validation,
@@ -80,12 +83,14 @@ export function mergeTemplates(
 
 /**
  * Applies a mixin's tasks onto a template.
- * Only tasks from mixins are merged; other mixin fields are ignored.
+ * Only tasks from mixins are merged; other mixin fields are ignored, except that the Mixin's
+ * Task Defaults are written into its own Tasks (the block itself is not carried over).
  */
 export function applyMixin(base: TaskTemplate, mixin: MixinTemplate): TaskTemplate {
+  const mixinTasks = mixin.tasks.map((task) => applyDefaultsToTask(task, mixin.taskDefaults));
   return {
     ...base,
-    tasks: mergeTasks(base.tasks, mixin.tasks),
+    tasks: mergeTasks(base.tasks, mixinTasks),
   };
 }
 

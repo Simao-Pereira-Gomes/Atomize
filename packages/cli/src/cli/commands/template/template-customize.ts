@@ -14,6 +14,7 @@ import {
   resolveCommandOutputPolicy,
 } from "@/cli/utilities/command-output";
 import { assertNotCancelled, createManagedSpinner } from "@/cli/utilities/prompt-utilities";
+import { configureTaskDefaults } from "./task-defaults-wizard";
 import {
   configureBasicInfo,
   configureEstimation,
@@ -28,7 +29,7 @@ import type { EstimationWizardContext, FilterWizardContext } from "./template-wi
 
 const output = createCommandOutput(resolveCommandOutputPolicy({}));
 
-type CustomizeSectionKey = "basicInfo" | "filter" | "tasks" | "estimation" | "validation" | "metadata";
+type CustomizeSectionKey = "basicInfo" | "filter" | "taskDefaults" | "tasks" | "estimation" | "validation" | "metadata";
 
 export async function customizeTemplate(
   template: TaskTemplate,
@@ -80,6 +81,7 @@ export async function customizeTemplate(
       options: [
         { label: "Name & Description", value: "basicInfo" },
         { label: "Filter", value: "filter" },
+        { label: "Task Defaults", value: "taskDefaults" },
         { label: "Tasks", value: "tasks" },
         { label: "Estimation", value: "estimation" },
         { label: "Validation Rules", value: "validation" },
@@ -140,7 +142,7 @@ export async function customizeTemplate(
   });
 
   for (const section of (
-    ["filter", "tasks", "estimation", "validation", "metadata"] as const
+    ["filter", "taskDefaults", "tasks", "estimation", "validation", "metadata"] as const
   )) {
     if (!sections.includes(section)) continue;
 
@@ -166,6 +168,20 @@ export async function customizeTemplate(
         storySchemasFetched = false;
         break;
       }
+      case "taskDefaults": {
+        output.print(chalk.cyan("\nEditing Task Defaults\n"));
+        if (!storySchemasFetched) {
+          const wit = template.filter.workItemTypes?.[0];
+          storyFieldSchemas = wit ? await adapterForWizard.getFieldSchemas(wit) : [];
+          storySchemasFetched = true;
+        }
+        template.taskDefaults = await configureTaskDefaults(
+          fieldSchemas,
+          storyFieldSchemas,
+          template.taskDefaults,
+        );
+        break;
+      }
       case "tasks": {
         output.print(chalk.cyan("\nEditing Tasks\n"));
         if (!storySchemasFetched) {
@@ -177,6 +193,7 @@ export async function customizeTemplate(
           template.tasks,
           fieldSchemas,
           storyFieldSchemas,
+          template.taskDefaults,
         );
         break;
       }

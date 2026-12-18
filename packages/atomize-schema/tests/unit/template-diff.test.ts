@@ -170,4 +170,15 @@ describe("diffTemplates", () => {
     expect(diff.taskChanges.every((change) => change.fields.length === 0)).toBe(true);
     expect(diff.taskChanges.map((change) => change.status).sort()).toEqual(["added", "removed"]);
   });
+
+  it("reports a taskDefaults change at its own path", () => {
+    const diff = diffTemplates(
+      template({ taskDefaults: { priority: 2 } }),
+      template({ taskDefaults: { priority: 1, customFields: { "Custom.Tier": "gold" } } }),
+    );
+    expect(diff.fieldChanges).toEqual([
+      { path: ["taskDefaults", "priority"], before: 2, after: 1 },
+      { path: ["taskDefaults", "customFields", "Custom.Tier"], before: undefined, after: "gold" },
+    ]);
+  });
 });
