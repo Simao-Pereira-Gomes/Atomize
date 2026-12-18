@@ -263,11 +263,13 @@ Every `generate --execute` is a **Generation Run** with its own run id: the CLI 
 
 Kept Tasks are listed with who changed them and when, and are never removed. The rule is deliberately strict, so Undo can't delete work a teammate has started. Tasks you want gone anyway can be deleted in Azure DevOps.
 
+**What does not keep a Task on Azure DevOps.** Only a new revision keeps a Task. On Azure DevOps, editing a link comment, or the link a later Resume adds to a Task, does not create a revision, so Undo does not see it and still removes the Task if nothing else changed. Don't rely on a link edit to protect a Task from Undo: change one of its fields instead. The Mock adapter, used for offline testing, is stricter: it records a revision for a link-comment edit too, so a Task edited that way is kept there but removed on Azure DevOps. See [ADR-0076](./adr/0076-undo-is-creator-only-and-untouched-only.md).
+
 **The Recycle Bin.** Removed Tasks are deleted to the Azure DevOps Recycle Bin, not destroyed, so they can be restored there. A removed Task no longer counts toward `excludeIfHasTasks`, so you can fix the Template and run the same Stories again.
 
 **Confirming and cancelling.** The CLI asks before removing; VS Code<!-- atomize:feature studio --> and Studio<!-- /atomize:feature --> show the preview and ask you to confirm with an explicit **Remove *N* Tasks** step. Cancelling mid-removal (Ctrl+C in the CLI, **Cancel** in VS Code<!-- atomize:feature studio --> and Studio<!-- /atomize:feature -->) stops starting new deletes; deletes already sent finish. The Tasks it never reached remain, and the CLI exits `4`. Run Undo again to remove them. A Task whose delete fails is reported with the error and the CLI exits `1`.
 
-**In CI.** Without a terminal there is nobody to confirm, so `atomize undo --run <id> --execute` refuses to run unless you also pass `--auto-approve`. Add `--json` to read the result, which lists what was removed, kept and failed. Exit codes: `0` success, or you declined the confirmation; `1` a delete failed (or the request was refused); `2` the run was not found; `4` cancelled part-way.
+**In CI.** Without a terminal there is nobody to confirm, so `atomize undo --run <id> --execute` refuses to run unless you also pass `--auto-approve`. Add `--json` to read the result, which lists what was removed, kept and failed. In a terminal, `--execute --json` still shows the plan (on stderr, so stdout stays JSON) before asking you to confirm. Exit codes: `0` success, or you declined the confirmation; `1` a delete failed (or the request was refused); `2` the run was not found; `4` cancelled part-way.
 
 ```bash
 atomize undo --run 7f3a9c21 --execute --auto-approve --json
