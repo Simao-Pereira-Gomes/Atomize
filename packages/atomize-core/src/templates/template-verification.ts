@@ -13,6 +13,7 @@ import {
 } from "./custom-field-verifier";
 import { hasEstimationMappingOverrides, verifyEstimationMapping } from "./estimation-verifier";
 import type { TaskTemplate } from "./schema";
+import type { MixinTaskDefaults } from "./task-defaults";
 import {
   TemplateValidator,
   type ValidationError,
@@ -59,6 +60,11 @@ export interface ProjectVerificationOptions {
   strict?: boolean;
   /** Online Validation without a platform (it could not be reached) checks no project references. */
   platform?: ProjectVerificationPlatform;
+  /**
+   * The Mixins the Template includes. Composition drops each Mixin's `taskDefaults` block, so
+   * its custom field references are verified from here, at the Mixin's own block paths.
+   */
+  mixins?: MixinTaskDefaults[];
 }
 
 export interface TemplateVerificationOptions {
@@ -95,7 +101,7 @@ export async function verifyTemplate(
   options: TemplateVerificationOptions = {},
 ): Promise<TemplateVerificationResult> {
   const structural = new TemplateValidator().validate(template, options.validation);
-  const requirements = analyzeTemplateProjectVerification(template);
+  const requirements = analyzeTemplateProjectVerification(template, options.project?.mixins);
   const result: TemplateVerificationResult = {
     ...structural,
     errors: [...structural.errors],
@@ -119,10 +125,12 @@ export async function verifyTemplate(
 /** Which project references a Template has, and so whether Online Validation would check anything. */
 export function analyzeTemplateProjectVerification(
   template: TaskTemplate,
+  mixins: MixinTaskDefaults[] = [],
 ): TemplateProjectVerificationRequirements {
-  const customFieldTaskCount = template.tasks.filter(
-    (task) => task.customFields && Object.keys(task.customFields).length > 0,
-  ).length;
+  const hasFields = (fields: object | undefined) => !!fields && Object.keys(fields).length > 0;
+  const customFieldTaskCount =
+    template.tasks.filter((task) => hasFields(task.customFields)).length +
+    [template.taskDefaults, ...mixins.map((mixin) => mixin.taskDefaults)].filter((defaults) => hasFields(defaults?.customFields)).length;
   const conditionFieldRefs = Array.from(
     new Set(
       template.tasks.flatMap((task) =>
@@ -175,6 +183,7 @@ async function verifyProjectReferences(
       template,
       options.platform.getFieldSchemas.bind(options.platform),
       template.taskType ?? options.platform.getEstimationDefaults?.().taskWorkItemType,
+      options.mixins,
     );
     result.errors.push(...customFields.errors);
     result.warnings.push(...customFields.warnings);

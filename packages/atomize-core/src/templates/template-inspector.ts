@@ -31,6 +31,8 @@ export interface PreviewTask {
   tags?: string[];
   priority?: number;
   activity?: string;
+  assignTo?: string;
+  customFields?: Record<string, string | number | boolean>;
 }
 
 export interface PreviewSkippedTask {
@@ -195,6 +197,8 @@ export async function runPreview(template: TaskTemplate, mockStoryJson: string):
     if (task.tags?.length) preview.tags = task.tags;
     if (task.priority !== undefined) preview.priority = task.priority;
     if (task.activity !== undefined) preview.activity = task.activity;
+    if (task.assignTo !== undefined) preview.assignTo = task.assignTo;
+    if (task.customFields && Object.keys(task.customFields).length > 0) preview.customFields = task.customFields;
     return preview;
   });
 

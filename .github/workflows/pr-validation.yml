@@ -152,4 +152,7 @@ jobs:
         # minimatch <11.0.1 (GHSA-g3hv-75wg-m249) is required by @vscode/vsce, whose latest release (4.1.0)
         # still pins ^10. vsce only globs this repo's own files when packaging the extension.
         # Remove this exception when @vscode/vsce accepts minimatch >=11.0.1.
-        run: bun audit --audit-level=moderate --ignore GHSA-vfj7-8cjw-p6xm --ignore GHSA-g3hv-75wg-m249
+        # minimatch.escape() mismatch (GHSA-c859-jr93-m5j4, fixed in 11.0.8+) is the same vsce ^10 pin: the
+        # 10.x line has no patched release, and vsce only globs this repo's own files when packaging.
+        # Remove this exception together with the one above.
+        run: bun audit --audit-level=moderate --ignore GHSA-vfj7-8cjw-p6xm --ignore GHSA-g3hv-75wg-m249 --ignore GHSA-c859-jr93-m5j4

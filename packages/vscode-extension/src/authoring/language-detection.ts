@@ -49,7 +49,7 @@ export function isMixinDocument(doc: { getText(): string }): boolean {
  * so this module, which runs on every YAML document, doesn't load zod and the schema at activation;
  * language-detection.test.ts fails if the two drift apart.
  */
-export const MIXIN_KEYS: ReadonlySet<string> = new Set(['formatVersion', 'version', 'name', 'description', 'tasks', 'origin']);
+export const MIXIN_KEYS: ReadonlySet<string> = new Set(['formatVersion', 'version', 'name', 'description', 'tasks', 'taskDefaults', 'origin']);
 
 /**
  * Schema support is broader than full tooling: content-only matches get hovers

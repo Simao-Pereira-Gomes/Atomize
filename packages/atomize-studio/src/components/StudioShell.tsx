@@ -31,7 +31,7 @@ type PendingStart =
   | { kind: "scratch" }
   | { kind: "clone"; item: Extract<CatalogItem, { kind: "template" }> }
   | { kind: "ai-draft"; template: TaskTemplate; workProject: string; groundingOptions?: GroundedFieldOptions }
-  | { kind: "open"; template: TaskTemplate; path: string };
+  | { kind: "open"; template: TaskTemplate; path: string; source: string; flattened: boolean };
 
 function AreaRail(props: { active: StudioAreaId; onSelect: (id: StudioAreaId) => void; collapsed: boolean; onToggleCollapsed: () => void; canGoBack: boolean; onBack: () => void }) {
   return (
@@ -374,14 +374,14 @@ export function StudioShell(props: { sidecarAvailable: Accessor<boolean>; diagno
     setSurface("builder");
     setHasActiveDraft(true);
   };
-  const startOpen = (template: TaskTemplate, path: string) => { clearOnlineValidation(); enterBuilderFrom(); setIsAIDraft(false); setOpenFilePath(path); stores.loadTemplate(template); setSurface("builder"); setHasActiveDraft(true); };
+  const startOpen = (template: TaskTemplate, path: string, source: string, flattened: boolean) => { clearOnlineValidation(); enterBuilderFrom(); setIsAIDraft(false); setOpenFilePath(path); stores.loadTemplate(template, flattened ? undefined : source, flattened); setSurface("builder"); setHasActiveDraft(true); };
   const discardDraft = () => { clearOnlineValidation(); history.clear(); setIsAIDraft(false); setOpenFilePath(undefined); stores.reset(); setSurface("starting-paths"); setHasActiveDraft(false); };
 
   const runPendingStart = (start: PendingStart) => {
     if (start.kind === "scratch") startScratch();
     else if (start.kind === "clone") startCatalogClone(start.item);
     else if (start.kind === "ai-draft") startAIDraft(start.template, start.workProject, start.groundingOptions);
-    else startOpen(start.template, start.path);
+    else startOpen(start.template, start.path, start.source, start.flattened);
   };
   // Every Starting Path replaces the Authoring Store's content the same way Discard does, so
   // any of them reachable while a draft is already active — not just Catalog Clone via the
@@ -393,7 +393,7 @@ export function StudioShell(props: { sidecarAvailable: Accessor<boolean>; diagno
   const requestScratch = () => requestStart({ kind: "scratch" });
   const requestCatalogClone = (item: Extract<CatalogItem, { kind: "template" }>) => requestStart({ kind: "clone", item });
   const requestAIDraft = (template: TaskTemplate, workProject: string, groundingOptions?: GroundedFieldOptions) => requestStart({ kind: "ai-draft", template, workProject, groundingOptions });
-  const requestOpen = (template: TaskTemplate, path: string) => requestStart({ kind: "open", template, path });
+  const requestOpen = (template: TaskTemplate, path: string, source: string, flattened: boolean) => requestStart({ kind: "open", template, path, source, flattened });
 
   return (
     <div class={`flex h-screen flex-col overflow-hidden bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 ${theme() === "dark" ? "dark" : ""}`} data-theme={theme()}>

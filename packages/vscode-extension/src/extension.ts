@@ -119,6 +119,11 @@ export function activate(ctx: vscode.ExtensionContext): void {
 	}
 
 	async function checkDirtyDocument(doc: vscode.TextDocument, verb: string): Promise<boolean> {
+		if (doc.isUntitled) {
+			// An unsaved draft has no file to read; saving it from here would leave this document stale.
+			void vscode.window.showInformationMessage(`Atomize: Save this draft as a file before ${verb}ing it.`);
+			return false;
+		}
 		if (!doc.isDirty) return true;
 		const Verb = verb.charAt(0).toUpperCase() + verb.slice(1);
 		const selection = await vscode.window.showWarningMessage(

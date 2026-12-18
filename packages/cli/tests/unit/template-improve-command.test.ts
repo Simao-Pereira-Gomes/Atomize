@@ -66,7 +66,7 @@ function library(options: { catalogRef?: string; builtin?: boolean; existing?: s
   const lib: ImproveLibrary = {
     loadSource: (async () => ({
       template: parse(SOURCE),
-      meta: { isComposed: false, mixinRefs: [], resolvedMixinPaths: [] },
+      meta: { isComposed: false, mixinRefs: [], resolvedMixinPaths: [], mixins: [] },
       source: options.catalogRef
         ? { kind: "catalog", input: options.catalogRef, ref: options.catalogRef, path: sourcePath }
         : { kind: "file", input: sourcePath, path: sourcePath },

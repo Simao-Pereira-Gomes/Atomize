@@ -41,8 +41,14 @@ function countFilledFields(fields: Record<string, unknown>): number {
   return Object.values(fields).filter((value) =>
     Array.isArray(value)
       ? value.length > 0
-      : typeof value === "boolean"
+      : isRecord(value)
+        ? Object.keys(value).length > 0
+        : typeof value === "boolean"
         ? false
         : !FILLED_DEFAULTS.has(value as string),
   ).length;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
 }

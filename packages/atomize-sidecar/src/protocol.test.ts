@@ -79,6 +79,21 @@ describe("validation.online", () => {
     expect(received).toEqual({ template, connection: { organizationUrl: "https://dev.azure.com/org", project: "P", team: "T", token: "secret" } });
   });
 
+  it("passes the Template's Mixins through to Online Validation", async () => {
+    let received: { mixins?: unknown } | undefined;
+    const validating: SidecarServices = {
+      ...services,
+      validateOnline: async (params) => {
+        received = params;
+        return { valid: true, errors: [], warnings: [], mode: "lenient", requirements: { customFieldTaskCount: 0, conditionFieldRefs: [], hasSavedQuery: false, hasEstimationMapping: false, needsOnlineVerification: false } };
+      },
+    };
+    const mixins = [{ ref: "mixin:sec", taskDefaults: { customFields: { "Custom.Tier": "Gold" } } }];
+    await expect(handleLine(JSON.stringify({ jsonrpc: "2.0", id: 72, method: "validation.online", params: { template: makeTemplate(), mixins, connection: { organizationUrl: "https://dev.azure.com/org", project: "P", team: "T", token: "secret" } } }), validating))
+      .resolves.toMatchObject({ result: { valid: true } });
+    expect(received?.mixins).toEqual(mixins);
+  });
+
   it("cancels an in-flight correlated request without emitting a late response", async () => {
     let started!: () => void;
     const validating: SidecarServices = {

@@ -3,8 +3,8 @@ import { parse as parseYaml } from "yaml";
 import { resolveLocalTemplate } from "../sidecar/sidecar-client";
 
 export type LocalFileLoadResult =
-  | { kind: "valid"; template: TaskTemplate }
-  | { kind: "malformed"; template: TaskTemplate }
+  | { kind: "valid"; template: TaskTemplate; flattened: boolean }
+  | { kind: "malformed"; template: TaskTemplate; flattened: boolean }
   | { kind: "wrong-format"; message: string };
 
 export type LocalFileResolver = (path: string) => Promise<unknown>;
@@ -26,7 +26,7 @@ function hasTemplateShape(value: Record<string, unknown>): boolean {
   return Array.isArray(value.tasks) && typeof value.name === "string" && typeof value.filter === "object" && value.filter !== null && !Array.isArray(value.filter);
 }
 
-function declaresComposition(value: Record<string, unknown>): boolean {
+export function declaresComposition(value: Record<string, unknown>): boolean {
   const hasExtends = typeof value.extends === "string" && value.extends.trim() !== "";
   const hasMixins = Array.isArray(value.mixins) && value.mixins.length > 0;
   return hasExtends || hasMixins;
@@ -93,6 +93,6 @@ export async function loadLocalFile(raw: string, path: string, resolve: LocalFil
   }
 
   const result = TaskTemplateSchema.safeParse(effective);
-  if (result.success) return { kind: "valid", template: result.data };
-  return { kind: "malformed", template: toLocalFileTemplate(effective) };
+  if (result.success) return { kind: "valid", template: result.data, flattened: effective !== shape };
+  return { kind: "malformed", template: toLocalFileTemplate(effective), flattened: effective !== shape };
 }

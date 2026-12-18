@@ -15,7 +15,7 @@ import type { AtomizationReport, ProgressEvent } from "@sppg2001/atomize-core/co
 import type { WorkItem } from "@sppg2001/atomize-core/platforms/interfaces/work-item.interface";
 import type { ProjectGrounding } from "@sppg2001/atomize-core/services/template/project-grounding";
 import type { DocumentGrounding } from "@sppg2001/atomize-core/services/template/reference-documents";
-import type { TaskTemplate } from "@sppg2001/atomize-core/templates/schema";
+import type { TaskDefaults, TaskTemplate } from "@sppg2001/atomize-core/templates/schema";
 import type { InspectResult, PreviewResult } from "@sppg2001/atomize-core/templates/template-inspector";
 import type { TemplateCatalogItem } from "@sppg2001/atomize-core/templates/template-library";
 import type { TemplateVerificationResult } from "@sppg2001/atomize-core/templates/template-verification";
@@ -63,6 +63,8 @@ const onlineValidationParams = z.strictObject({
   // Checked only as an object: reporting what's wrong with a Template is Online Validation's job.
   template: z.custom<TaskTemplate>((value) => typeof value === "object" && value !== null && !Array.isArray(value)),
   connection: groundingConnection,
+  // The Mixins the Template includes, whose Task Defaults composition dropped; each is checked at its own block path.
+  mixins: z.array(z.strictObject({ ref: z.string(), taskDefaults: z.custom<TaskDefaults>().optional() })).optional(),
 });
 /** The grounding an AI request carries. It is the sidecar's own output, sent back unchanged, so it isn't checked again. */
 const aiGrounding = { grounding: optionalOrNull(z.unknown()), documentGrounding: optionalOrNull(z.unknown()) };
