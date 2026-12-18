@@ -110,6 +110,14 @@ export async function persistProfile(
   inputs: ProfileInputs,
   { allowKeyfileStorage = false }: { allowKeyfileStorage?: boolean } = {},
 ): Promise<{ useKeychain: boolean }> {
+  if (inputs.platform === "azure-devops") {
+    for (const field of ["organizationUrl", "project", "team"] as const) {
+      if (!inputs[field]?.trim()) {
+        throw new Error(`Profile "${inputs.name}" is missing ${field}; nothing was saved.`);
+      }
+    }
+  }
+
   const tokenData = await storeToken(inputs.name, inputs.pat, { allowKeyfileStorage });
   const now = new Date().toISOString();
 

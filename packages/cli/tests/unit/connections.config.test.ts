@@ -224,4 +224,16 @@ describe("connections.config", () => {
       expect((result as AzureDevOpsProfile | undefined)?.organizationUrl).toBe("https://dev.azure.com/anotherorg");
     });
   });
+
+  describe("saveProfile validation", () => {
+    test("rejects a profile without a team and leaves the file untouched", async () => {
+      await saveProfile(testProfile);
+      const before = await Bun.file(CONNECTIONS_PATH).text();
+
+      const { team: _team, ...withoutTeam } = testProfile as AzureDevOpsProfile;
+      await expectToReject(saveProfile(withoutTeam as unknown as ConnectionProfile));
+
+      expect(await Bun.file(CONNECTIONS_PATH).text()).toBe(before);
+    });
+  });
 });

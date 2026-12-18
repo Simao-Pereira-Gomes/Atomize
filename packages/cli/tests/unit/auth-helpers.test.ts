@@ -214,6 +214,29 @@ describe("persistProfile", () => {
   });
 });
 
+describe("persistProfile with an incomplete profile", () => {
+  test("rejects a missing team and leaves connections.json untouched", async () => {
+    const { existsSync } = await import("node:fs");
+    const connectionsPath = join(ATOMIZE_DIR, "connections.json");
+    const before = existsSync(connectionsPath);
+
+    await expect(
+      persistProfile({
+        name: "no-team",
+        platform: "azure-devops",
+        organizationUrl: "https://dev.azure.com/org",
+        project: "Proj",
+        team: undefined as unknown as string,
+        pat: "some-pat-token",
+      }, { allowKeyfileStorage: true }),
+    ).rejects.toThrow(/team/);
+
+    expect(existsSync(connectionsPath)).toBe(before);
+    const { readConnectionsFile } = await import("@config/connections.config");
+    expect((await readConnectionsFile()).profiles).toHaveLength(0);
+  });
+});
+
 // ─── applyDefault ─────────────────────────────────────────────────────────────
 
 describe("applyDefault", () => {
