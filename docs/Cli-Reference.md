@@ -114,7 +114,7 @@ atomize auth add [name] [options]
 |--------|-------------|
 | `--org-url <url>` | Organization URL (e.g. `https://dev.azure.com/myorg`) |
 | `--project <name>` | Project name |
-| `--team <name>` | Team name |
+| `--team <name>` | Team name (required) |
 | `--default` | Set this profile as the default |
 | `--pat-stdin` | Read the PAT from stdin instead of `ATOMIZE_PAT` (preferred in CI) |
 | `--insecure-storage` | Allow storing the token in an insecure local file fallback when the OS keychain is unavailable |
@@ -987,8 +987,19 @@ AI-assisted template drafting (`template create --ai`) talks to Copilot without 
 **Authentication:**
 
 ```bash
-export ATOMIZE_PAT="your-personal-access-token"          # Used by auth add
+export ATOMIZE_PAT="your-personal-access-token"          # Used by auth add, and by an Environment Connection
 ```
+
+**Environment Connection** (CI, no saved profile). Set all four and connected commands use them for that run without writing anything to `~/.atomize/`:
+
+```bash
+export ATOMIZE_PAT="your-personal-access-token"
+export ATOMIZE_ORG_URL="https://dev.azure.com/myorg"
+export ATOMIZE_PROJECT="MyProject"
+export ATOMIZE_TEAM="MyTeam"
+```
+
+A partly set group is an error that names the missing variables.
 
 **Profile selection:**
 
@@ -999,7 +1010,8 @@ export ATOMIZE_PROFILE="work-ado"       # Azure DevOps profile
 Profile resolution order for ADO commands (`generate`, `fields list`, `queries list`, `validate --profile`, `template metadata`):
 1. `--profile <name>` flag
 2. `ATOMIZE_PROFILE` environment variable
-3. Default profile (set via `atomize auth use`)
+3. Environment Connection, when `ATOMIZE_PAT`, `ATOMIZE_ORG_URL`, `ATOMIZE_PROJECT` and `ATOMIZE_TEAM` are all set
+4. Default profile (set via `atomize auth use`)
 
 **Logging:**
 

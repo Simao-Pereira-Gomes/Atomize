@@ -216,13 +216,14 @@ A Copilot Session is not a Connection Profile: it never appears in `atomize auth
 
 <!-- atomize:section auth-resolution -->
 
-When a CLI command needs Azure DevOps credentials, Atomize chooses a profile in this order:
+When a CLI command needs Azure DevOps credentials, Atomize chooses a connection in this order:
 
 1. `--profile <name>` flag on the command
 2. `ATOMIZE_PROFILE` environment variable
-3. Default Azure DevOps profile (set via `atomize auth use`)
+3. An Environment Connection, when `ATOMIZE_PAT`, `ATOMIZE_ORG_URL`, `ATOMIZE_PROJECT` and `ATOMIZE_TEAM` are all set (see [CI/CD Setup](#cicd-setup))
+4. Default Azure DevOps profile (set via `atomize auth use`)
 
-If none of these names a profile, the command stops and tells you to run `atomize auth add`. `ATOMIZE_PAT` is not a fallback for connected commands: it only supplies the token when `atomize auth add` creates a profile.
+If none of these applies, the command stops and tells you to run `atomize auth add`. `ATOMIZE_PAT` on its own is not a connection: it only supplies the token when `atomize auth add` creates a profile. If `ATOMIZE_ORG_URL`, `ATOMIZE_PROJECT` or `ATOMIZE_TEAM` is set but another variable of the four is missing, the command fails and names the missing variables. It does not fall back to a saved profile.
 
 This order applies to CLI commands that read Azure DevOps, such as a connected `generate`, Online Validation with `validate`, `fields list`, `queries list`, and grounded AI drafts and improvements. The Copilot Session itself does not use profile resolution: see [AI Drafting: Copilot Session](#ai-drafting-copilot-session). <!-- atomize:feature studio -->Studio uses its Work Project Setting. <!-- /atomize:feature -->VS Code asks you to choose a profile for each connected command.
 
@@ -299,6 +300,22 @@ For automated environments, inject the PAT via stdin and create a short-lived pr
 **Why `--pat-stdin`?** Passing the token as a flag (`--pat abc123`) risks it appearing in process listings (`ps aux`) or shell history. Reading from stdin keeps it out of both.
 
 If your runner has a working OS keychain, you can omit `--insecure-storage`. On headless runners, the flag explicitly opts into Atomize's local encrypted file fallback for that job.
+
+### Without a saved profile
+
+A job can skip `auth add` entirely. When `ATOMIZE_PAT`, `ATOMIZE_ORG_URL`, `ATOMIZE_PROJECT` and `ATOMIZE_TEAM` are all set, connected commands build an **Environment Connection** from them for that run only. Nothing is written to `~/.atomize/`, so the token never touches the runner's disk and there is nothing to clean up:
+
+```yaml
+- name: Generate Tasks
+  env:
+    ATOMIZE_PAT: ${{ secrets.AZURE_DEVOPS_PAT }}
+    ATOMIZE_ORG_URL: ${{ secrets.AZURE_DEVOPS_ORG_URL }}
+    ATOMIZE_PROJECT: ${{ secrets.AZURE_DEVOPS_PROJECT }}
+    ATOMIZE_TEAM: ${{ secrets.AZURE_DEVOPS_TEAM }}
+  run: atomize generate template:backend-api --execute --auto-approve
+```
+
+`ATOMIZE_TEAM` is required, and Atomize does not read Azure Pipelines' `SYSTEM_*` variables: map them yourself. `--profile` and `ATOMIZE_PROFILE` still win when set. Profile-management commands such as `auth list` and `auth rotate` ignore the Environment Connection.
 
 You can also provide the PAT through `ATOMIZE_PAT` while still creating a profile:
 

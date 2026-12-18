@@ -22,6 +22,52 @@ function buildConfigOrThrow(
   }
 }
 
+const ENVIRONMENT_CONNECTION_VARIABLES = [
+  "ATOMIZE_PAT",
+  "ATOMIZE_ORG_URL",
+  "ATOMIZE_PROJECT",
+  "ATOMIZE_TEAM",
+] as const;
+
+/**
+ * Builds an Environment Connection from ATOMIZE_* variables. It is never saved.
+ * ATOMIZE_PAT alone is not a connection (`auth add` reads it too); the group
+ * starts when any of the URL, project or team variables is set, and from then
+ * on every variable is required.
+ */
+function resolveEnvironmentConnection(): AzureDevOpsConfig | undefined {
+  const value = (name: string): string | undefined =>
+    process.env[name]?.trim() || undefined;
+
+  const startsGroup = ["ATOMIZE_ORG_URL", "ATOMIZE_PROJECT", "ATOMIZE_TEAM"].some(
+    (name) => value(name),
+  );
+  if (!startsGroup) return undefined;
+
+  const missing = ENVIRONMENT_CONNECTION_VARIABLES.filter((name) => !value(name));
+  if (missing.length > 0) {
+    throw new Error(
+      `Incomplete environment connection: missing ${missing.join(", ")}. ` +
+        `Set all of ${ENVIRONMENT_CONNECTION_VARIABLES.join(", ")}, or unset the ATOMIZE_ORG_URL, ATOMIZE_PROJECT and ATOMIZE_TEAM variables to use a saved profile.`,
+    );
+  }
+
+  try {
+    return buildAzureDevOpsConfig(
+      {
+        organizationUrl: value("ATOMIZE_ORG_URL") as string,
+        project: value("ATOMIZE_PROJECT") as string,
+        team: value("ATOMIZE_TEAM") as string,
+      },
+      value("ATOMIZE_PAT") as string,
+    );
+  } catch (err) {
+    throw new Error(
+      `Invalid ATOMIZE_ORG_URL: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+}
+
 export async function resolveAzureConfig(
   profileName?: string,
 ): Promise<AzureDevOpsConfig> {
@@ -39,6 +85,9 @@ export async function resolveAzureConfig(
     const token = await retrieveToken(profile.name, profile.token);
     return buildConfigOrThrow(profile, token, profile.name);
   }
+
+  const environmentConnection = resolveEnvironmentConnection();
+  if (environmentConnection) return environmentConnection;
 
   const defaultProfile = await getDefaultProfile("azure-devops");
   if (defaultProfile) {
