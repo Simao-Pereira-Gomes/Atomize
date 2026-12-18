@@ -228,7 +228,7 @@ export class AzureDevOpsWorkItemRetrieval {
             return false;
           }
         : undefined,
-      readsChildren ? (round) => this.readChildren(round, children) : undefined,
+      readsChildren ? (round) => this.readChildren(round, children, filter.includeTaskChildren === true) : undefined,
     );
     if (filter.excludeIfHasTasks) {
       logger.info(`AzureDevOps: ${fetched.length} work item(s) without tasks (after excludeIfHasTasks)`);
@@ -236,13 +236,16 @@ export class AzureDevOpsWorkItemRetrieval {
     return fetched.map(convert);
   }
 
-  /** Reads the children of `stories` into `into`, 200 per batch fetch, a few at a time. */
-  private async readChildren(stories: AzureWorkItem[], into: Map<number, AzureWorkItem>): Promise<void> {
+  /**
+   * Reads the children of `stories` into `into`, 200 per batch fetch, a few at a time. Fields only,
+   * unless `withRelations`: a Resume needs each child's parent-link comment (its provenance marker).
+   */
+  private async readChildren(stories: AzureWorkItem[], into: Map<number, AzureWorkItem>, withRelations = false): Promise<void> {
     const ids = [...new Set(stories.flatMap(childIds))].filter((id) => !into.has(id));
     const chunks: number[][] = [];
     for (let start = 0; start < ids.length; start += MAX_BATCH_FETCH) chunks.push(ids.slice(start, start + MAX_BATCH_FETCH));
     await runWithConcurrency(chunks, FETCH_CONCURRENCY, async (chunk) => {
-      for (const child of await this.getWorkItemBatch(chunk, WorkItemExpand.Fields)) {
+      for (const child of await this.getWorkItemBatch(chunk, withRelations ? WorkItemExpand.Relations : WorkItemExpand.Fields)) {
         if (child.id !== undefined) into.set(child.id, child);
       }
     });

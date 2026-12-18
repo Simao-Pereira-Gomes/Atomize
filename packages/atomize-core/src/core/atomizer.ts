@@ -10,6 +10,7 @@ import { applyTaskDefaults } from "../templates/task-defaults";
 import { runWithConcurrency } from "../utils/concurrency";
 import { GenerationTimeoutError, getErrorMessage } from "../utils/errors";
 import { type RunTimings, type StoryOutcome, timePhase } from "../utils/run-timings";
+import { differingTemplateWarnings } from "./resume-template";
 import { formatProvenanceMarker, newRunId, type ProvenanceTemplate, type TemplateSource } from "./provenance";
 import { DependencyResolver } from "./dependency-resolver.js";
 import type { CalculatedTask } from "./estimation-calculator";
@@ -144,6 +145,8 @@ interface RunState {
   errors: Array<{ storyId: string; error: string }>;
   warnings: string[];
   partlyCreated: AtomizationReport["partlyCreated"];
+  /** Resume only: a note per Story whose Tasks record a different Template than the one named. Also in `warnings`. */
+  templateWarnings: string[];
 }
 
 function newRunState(options: AtomizationOptions): RunState {
@@ -158,6 +161,7 @@ function newRunState(options: AtomizationOptions): RunState {
     errors: [],
     warnings: [],
     partlyCreated: [],
+    templateWarnings: [],
   };
 }
 
@@ -269,6 +273,11 @@ export interface AtomizationReport {
 
   /** Stories excludeIfHasTasks skipped that look partly created: some planned Tasks exist, some are missing. */
   partlyCreated: Array<{ storyId: string; title: string; tasksExisting: number; tasksPlanned: number }>;
+  /**
+   * Resume only: one note per Story whose Tasks record a different Template than the one named
+   * (also in `warnings`). Absent when there are none.
+   */
+  templateWarnings?: string[];
 
   /** Execution time in ms */
   executionTime: number;
@@ -375,6 +384,10 @@ export class Atomizer {
     }
 
     const warnings = state.warnings;
+    if (options.resume) {
+      state.templateWarnings = differingTemplateWarnings(stories, options.templateSource ?? { kind: "file" }, template.name);
+      warnings.push(...state.templateWarnings);
+    }
 
     // Resolve task dependencies once (same for all stories)
     const orderedTasks = this.dependencyResolver.resolveDependencies(
@@ -458,6 +471,7 @@ export class Atomizer {
       errors: [...state.errors],
       warnings: [...state.warnings],
       partlyCreated: state.partlyCreated,
+      ...(state.templateWarnings.length > 0 ? { templateWarnings: [...state.templateWarnings] } : {}),
       ...(stopped ? { stopped: { ...stopped, storiesNotStarted } } : {}),
       executionTime: Date.now() - state.startTime,
       dryRun: options.dryRun || false,

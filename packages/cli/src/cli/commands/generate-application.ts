@@ -1,3 +1,4 @@
+import type { RecordedTemplate } from "@sppg2001/atomize-core/core/resume-template";
 import { type TemplateSource, templateSourceOf } from "@sppg2001/atomize-core/core/provenance";
 import { writeFile } from "node:fs/promises";
 import { logger } from "@config/logger";
@@ -50,8 +51,13 @@ export interface GenerateConcurrencySettings {
 export interface GenerateCommandApplicationDeps {
   promptMissingArgs(
     templateArg: string | undefined,
-    options: { platform: string | undefined; execute: boolean; profile?: string },
-  ): Promise<{ templatePath: string; platform: string; dryRun: boolean }>;
+    options: { platform: string | undefined; execute: boolean; profile?: string; templateOptional?: boolean },
+  ): Promise<{ templatePath: string | undefined; platform: string; dryRun: boolean }>;
+  /** The Catalog Template a Resume's Stories record on their Tasks, or why there isn't one to use. */
+  resolveRecordedTemplate(
+    platform: GenerationPlatform,
+    storyIds: string[],
+  ): Promise<RecordedTemplate>;
   getNonInteractiveLiveExecutionError(options: {
     dryRun: boolean;
     isTTYSession: boolean;
@@ -141,15 +147,17 @@ export async function runGenerateCommandApplication(input: {
     deps,
   } = input;
 
-  const { templatePath, platform, dryRun } = await deps.promptMissingArgs(
-    templateArg,
-    { platform: options.platform, execute: options.execute, profile: options.profile ?? config.profile },
-  );
-
   if (options.resume && !options.story?.length) {
     output.cancel("--resume needs --story <ids...>: it finishes only the Stories you name.");
     throw new ExitError(ExitCode.Failure);
   }
+
+  // A Resume with no Template named reads it from the Stories' Tasks instead of asking.
+  const templateOptional = options.resume === true && templateArg === undefined;
+  const { templatePath: namedTemplatePath, platform, dryRun } = await deps.promptMissingArgs(
+    templateArg,
+    { platform: options.platform, execute: options.execute, profile: options.profile ?? config.profile, templateOptional },
+  );
 
   const liveExecutionError = deps.getNonInteractiveLiveExecutionError({
     dryRun,
@@ -168,16 +176,33 @@ export async function runGenerateCommandApplication(input: {
   if (dryRun) output.info("Dry-run mode: no tasks will be created");
   else output.warn("Live mode: tasks will be created");
 
-  const template = await deps.loadTemplate(templatePath, output);
   const { storyConcurrency, taskConcurrency, dependencyConcurrency } =
     deps.parseConcurrency(options, output.print);
   const timingsFile = options.timings;
   const timings = timingsFile ? new RunTimings() : undefined;
-  const platformAdapter = await deps.initPlatform(
-    { platform, profile: options.profile ?? config.profile, timings, batchCreate: options.batchCreate !== false },
-    taskConcurrency,
-    output,
-  );
+  const connect = () =>
+    deps.initPlatform(
+      { platform, profile: options.profile ?? config.profile, timings, batchCreate: options.batchCreate !== false },
+      taskConcurrency,
+      output,
+    );
+
+  // A Resume that names no Template needs the platform first, to read what the Stories' Tasks record.
+  let platformAdapter: Awaited<ReturnType<typeof connect>> | undefined;
+  let templatePath = namedTemplatePath;
+  if (templatePath === undefined) {
+    platformAdapter = await connect();
+    const recorded = await deps.resolveRecordedTemplate(platformAdapter, options.story ?? []);
+    if (!recorded.ok) {
+      output.cancel(sanitizeTty(recorded.message));
+      throw new ExitError(ExitCode.Failure);
+    }
+    templatePath = recorded.ref;
+    output.print(chalk.gray(`Resuming with the recorded Template: ${sanitizeTty(templatePath)}`));
+  }
+
+  const template = await deps.loadTemplate(templatePath, output);
+  platformAdapter ??= await connect();
 
   const forceNormalize = await deps.resolveNormalization(
     template,

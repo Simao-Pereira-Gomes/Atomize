@@ -80,6 +80,11 @@ describe("parseGenerateReport", () => {
     expect(parseGenerateReport(value).stopped).toEqual({ reason: "cancelled", message: "The run was cancelled.", storiesNotStarted: ["3", "4"] });
   });
 
+  it("keeps a Resume's differing-Template warnings, and has none otherwise", () => {
+    expect(parseGenerateReport({ report: { results: [], templateWarnings: ["7: differs", 3] } }).templateWarnings).toEqual(["7: differs"]);
+    expect(parseGenerateReport({ report: { results: [] } }).templateWarnings).toBeUndefined();
+  });
+
   it("keeps the Generation Run's id, and has none for a dry run", () => {
     expect(parseGenerateReport({ report: { results: [], runId: "7f3a9c1e" } }).runId).toBe("7f3a9c1e");
     expect(parseGenerateReport({ report: { results: [] } }).runId).toBeUndefined();
