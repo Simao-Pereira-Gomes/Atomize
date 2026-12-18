@@ -74,7 +74,9 @@ export interface UndoTask {
 }
 
 /** Why a Task stays: someone changed it after the run wrote it, or someone else created it. */
-export type KeptReason = { kind: "changed"; by: string; at: Date } | { kind: "not-yours"; createdBy: string };
+export type KeptReason = { kind: "changed"; by: string; at: Date } | { kind: "not-yours"; createdBy: string }
+  /** Planned for removal now but absent from the preview the user confirmed (set by a caller that replays a preview, never by `planUndo`). */
+  | { kind: "not-previewed" };
 
 export interface KeptTask extends UndoTask {
   reason: KeptReason;
@@ -162,6 +164,7 @@ export interface UndoResult {
   failed: FailedTask[];
   /** Removable Tasks never reached because the run was cancelled. */
   notAttempted: UndoTask[];
+  /** True when the signal was aborted by the time the run ended, even if every delete had already started and so finished. */
   cancelled: boolean;
 }
 
@@ -210,6 +213,6 @@ export async function executeUndo(platform: UndoPlatform, plan: UndoPlan, option
     kept,
     failed,
     notAttempted: plan.removable.filter((task) => !started.has(task.id)),
-    cancelled: options.signal?.aborted === true && started.size < total,
+    cancelled: options.signal?.aborted === true,
   };
 }

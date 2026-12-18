@@ -256,7 +256,7 @@ export async function cancelUndoPlan(planId: string, call: SidecarInvoker = taur
 }
 
 /** Removes the run's untouched Tasks. A cancelled Undo still answers, with the Tasks it never reached. */
-export async function executeUndo(undoId: string, runId: string, profile: string, since?: string, call: SidecarInvoker = tauriInvoke): Promise<SidecarResult<"undo.execute">> {
+export async function executeUndo(undoId: string, runId: string, profile: string, previewedTaskIds: string[], since?: string, call: SidecarInvoker = tauriInvoke): Promise<SidecarResult<"undo.execute">> {
   try {
     return await observed(
       "undo.execute",
@@ -265,7 +265,7 @@ export async function executeUndo(undoId: string, runId: string, profile: string
         keptCount: count(result?.result.kept.length),
         failedCount: count(result?.result.failed.length),
       }),
-      () => call<SidecarResult<"undo.execute">>("undo_execute", { undoId, runId, profile, since: since ?? null }),
+      () => call<SidecarResult<"undo.execute">>("undo_execute", { undoId, runId, profile, previewedTaskIds, since: since ?? null }),
       (result): Ending => result?.result.cancelled ? { outcome: "cancelled" } : (result?.result.failed.length ?? 0) > 0 ? { outcome: "failure" } : { outcome: "success" },
     );
   }

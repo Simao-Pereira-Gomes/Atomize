@@ -1439,6 +1439,7 @@ describe("AzureDevOpsAdapter Undo", () => {
 
     const query = (api.queryByWiql.mock.calls[0] as unknown as [{ query: string }])[0].query;
     expect(query).toContain("[System.CreatedBy] = @Me");
+    expect(query).toContain("[System.WorkItemType] = 'Task'");
     expect(query).toContain("[System.TeamProject] = 'SampleProject'");
     expect(query).toContain("[System.CreatedDate] >= '2026-12-18T09:00:00.000Z'");
     expect(query).not.toContain("Links.Comment");

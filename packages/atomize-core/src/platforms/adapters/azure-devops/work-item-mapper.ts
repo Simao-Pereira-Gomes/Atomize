@@ -4,6 +4,7 @@ import type {
 import type { StoryEstimate, WorkItem, WorkItemType } from "../../interfaces/work-item.interface";
 import { AZURE_DEVOPS_ESTIMATION_DEFAULTS } from "./estimation-defaults";
 
+import { workItemEditUrl } from "../../../utils/url";
 // Falsy values (0, "") fall through, matching the original StoryPoints || OriginalEstimate behaviour.
 function firstEstimate(fields: Record<string, unknown>): StoryEstimate | undefined {
   for (const field of AZURE_DEVOPS_ESTIMATION_DEFAULTS.storyEstimateFields) {
@@ -22,7 +23,7 @@ function webUrl(azureItem: AzureWorkItem, organizationUrl: string | undefined): 
   if (typeof href === "string") return href;
   const project = azureItem.fields?.["System.TeamProject"];
   if (!organizationUrl || typeof project !== "string" || azureItem.id === undefined) return undefined;
-  return `${organizationUrl.replace(/\/+$/, "")}/${encodeURIComponent(project)}/_workitems/edit/${azureItem.id}`;
+  return workItemEditUrl(organizationUrl, project, azureItem.id);
 }
 
 /** The comment on the Work Item's own link to its parent (`Hierarchy-Reverse`), when relations were fetched. */

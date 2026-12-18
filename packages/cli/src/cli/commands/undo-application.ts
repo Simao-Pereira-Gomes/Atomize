@@ -47,10 +47,11 @@ const describeTemplate = (run: Pick<UndoRunSummary, "template" | "revision">): s
   return sanitizeTty(run.revision ? `${name} rev ${run.revision}` : name);
 };
 
-const describeReason = (reason: KeptReason): string =>
-  reason.kind === "changed"
-    ? `changed by ${sanitizeTty(reason.by)} at ${reason.at.toISOString()}`
-    : `created by ${sanitizeTty(reason.createdBy)}, not you`;
+const describeReason = (reason: KeptReason): string => {
+  if (reason.kind === "changed") return `changed by ${sanitizeTty(reason.by)} at ${reason.at.toISOString()}`;
+  if (reason.kind === "not-previewed") return "not in the preview you confirmed";
+  return `created by ${sanitizeTty(reason.createdBy)}, not you`;
+};
 
 export function parseSince(since: string | undefined): Date | undefined {
   if (since === undefined) return undefined;
@@ -65,9 +66,12 @@ export async function runUndoApplication(input: {
   prompts: Pick<PromptDriver, "confirm">;
   isTTYSession: boolean;
   print: (line: string) => void;
+  /** Diagnostics that must not pollute stdout (the plan shown before a prompt under --json); defaults to `print`. */
+  printErr?: (line: string) => void;
   signal?: AbortSignal;
 }): Promise<UndoOutcome> {
   const { options, platform, prompts, isTTYSession, print, signal } = input;
+  const printErr = input.printErr ?? print;
   const fail = (message: string, exitCode: number = ExitCode.Failure): UndoOutcome => {
     print(message);
     return { exitCode };
@@ -111,7 +115,8 @@ export async function runUndoApplication(input: {
   if (!isTTYSession && !options.autoApprove) {
     return fail("Refusing to remove Tasks without confirmation in non-interactive mode. Re-run with --auto-approve to acknowledge the removal.");
   }
-  if (!options.json) printPlan(plan, print);
+  if (plan.removable.length > 0 && !options.autoApprove) printPlan(plan, options.json ? printErr : print);
+  else if (!options.json) printPlan(plan, print);
   if (plan.removable.length > 0 && !options.autoApprove) {
     const proceed = await prompts.confirm({
       message: `Remove ${plan.removable.length} Task${plan.removable.length === 1 ? "" : "s"} to the recycle bin?`,
@@ -126,7 +131,7 @@ export async function runUndoApplication(input: {
   const result = await executeUndo(platform, plan, { ...(signal ? { signal } : {}) });
   await emitJson(result);
   if (!options.json) printResult(result, print);
-  const exitCode = result.failed.length > 0 ? ExitCode.Failure : result.cancelled ? ExitCode.Stopped : ExitCode.Success;
+  const exitCode = result.cancelled ? ExitCode.Stopped : result.failed.length > 0 ? ExitCode.Failure : ExitCode.Success;
   return { exitCode, counts: { removedCount: result.removed.length, keptCount: result.kept.length, failedCount: result.failed.length } };
 }
 

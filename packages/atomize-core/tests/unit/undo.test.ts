@@ -215,6 +215,22 @@ describe("Undo: executing a plan", () => {
     expect(platform.getRecycleBin()).toHaveLength(1);
   });
 
+  test("an abort that arrives once every delete has started still reports cancelled", async () => {
+    const plan = await planUndo(platform, runId);
+    const controller = new AbortController();
+    const original = platform.deleteTaskToRecycleBin.bind(platform);
+    platform.deleteTaskToRecycleBin = async (id) => {
+      controller.abort();
+      await original(id);
+    };
+
+    const result = await executeUndo(platform, plan, { concurrency: plan.removable.length, signal: controller.signal });
+
+    expect(result.cancelled).toBe(true);
+    expect(result.notAttempted).toHaveLength(0);
+    expect(result.removed).toHaveLength(plan.removable.length);
+  });
+
   test("deletes with the bounded concurrency it was given", async () => {
     const plan = await planUndo(platform, runId);
     let inFlight = 0;

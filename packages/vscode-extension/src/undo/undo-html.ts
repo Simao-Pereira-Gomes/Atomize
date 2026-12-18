@@ -58,9 +58,9 @@ function taskLink(task: UndoTask, link: TaskLink): string {
 
 /** Why Undo keeps a Task, in words for the person reading the preview or result. */
 export function describeKeptReason(reason: KeptReason): string {
-	return reason.kind === 'changed'
-		? `changed by ${reason.by} on ${reason.at.toISOString().slice(0, 10)}`
-		: `created by ${reason.createdBy}, not you`;
+	if (reason.kind === 'changed') return `changed by ${reason.by} on ${reason.at.toISOString().slice(0, 10)}`;
+	if (reason.kind === 'not-previewed') return 'not in the preview you confirmed';
+	return `created by ${reason.createdBy}, not you`;
 }
 
 function taskRows(tasks: UndoTask[], link: TaskLink, why: (task: UndoTask) => string = () => ''): string {

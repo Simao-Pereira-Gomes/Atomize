@@ -14,9 +14,9 @@ export function describeRunTemplate(template: UndoRunSummaryWire["template"]): s
 
 /** Why Undo keeps a Task (ADR-0076): someone changed it after the run, or someone else created it. */
 export function describeKeptReason(reason: KeptReasonWire): string {
-  return reason.kind === "changed"
-    ? `Changed by ${reason.by} on ${formatWhen(reason.at)}`
-    : `Created by ${reason.createdBy}, not you`;
+  if (reason.kind === "changed") return `Changed by ${reason.by} on ${formatWhen(reason.at)}`;
+  if (reason.kind === "not-previewed") return "Not in the preview you confirmed";
+  return `Created by ${reason.createdBy}, not you`;
 }
 
 /** A date-time for a list row; the raw text when it isn't a date. */

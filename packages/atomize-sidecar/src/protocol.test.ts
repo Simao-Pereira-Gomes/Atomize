@@ -815,8 +815,11 @@ describe("undo requests", () => {
   it("rejects undo params that don't match, without reaching the service", async () => {
     await expect(request(122, "undo.list", { connection, since: "yesterday" }, services)).resolves.toMatchObject({ error: { code: "INVALID_PARAMS" } });
     await expect(request(123, "undo.plan", { connection }, services)).resolves.toMatchObject({ error: { code: "INVALID_PARAMS" } });
-    await expect(request(124, "undo.execute", { connection, runId: "r1" }, services)).resolves.toMatchObject({ error: { code: "INVALID_PARAMS" } });
-    await expect(request(125, "undo.execute", { connection, runId: " ", undoId: "u1" }, services)).resolves.toMatchObject({ error: { code: "INVALID_PARAMS" } });
+    await expect(request(124, "undo.execute", { connection, runId: "r1", previewedTaskIds: [] }, services)).resolves.toMatchObject({ error: { code: "INVALID_PARAMS" } });
+    await expect(request(125, "undo.execute", { connection, runId: " ", undoId: "u1", previewedTaskIds: [] }, services)).resolves.toMatchObject({ error: { code: "INVALID_PARAMS" } });
+  });
+  it("refuses an execute that names no previewed Tasks", async () => {
+    await expect(request(130, "undo.execute", { connection, undoId: "u", runId: "r1" }, services)).resolves.toMatchObject({ error: { code: "INVALID_PARAMS" } });
   });
   it("hands undo.plan and undo.execute their params, and undo.execute the request's cancel signal", async () => {
     const seen: unknown[] = [];
@@ -827,8 +830,8 @@ describe("undo requests", () => {
       executeUndo: async (params, received) => { seen.push(params); signal = received; return { result: { runId: "r1", removed: [], kept: [], failed: [], notAttempted: [], cancelled: false } }; },
     };
     await request(126, "undo.plan", { connection, runId: "r1" }, undoing);
-    await request(127, "undo.execute", { connection, undoId: "u1", runId: "r1" }, undoing);
-    expect(seen).toEqual([{ connection, runId: "r1" }, { connection, undoId: "u1", runId: "r1" }]);
+    await request(127, "undo.execute", { connection, undoId: "u1", runId: "r1", previewedTaskIds: ["1"] }, undoing);
+    expect(seen).toEqual([{ connection, runId: "r1" }, { connection, undoId: "u1", runId: "r1", previewedTaskIds: ["1"] }]);
     expect(signal).toBeInstanceOf(AbortSignal);
   });
   it("still answers a cancelled undo.execute, with what it did", async () => {
@@ -838,7 +841,7 @@ describe("undo requests", () => {
         signal.addEventListener("abort", () => resolve({ result: { runId: "r1", removed: [], kept: [], failed: [], notAttempted: [], cancelled: true } }));
       }),
     };
-    const pending = request(128, "undo.execute", { connection, undoId: "u1", runId: "r1" }, undoing);
+    const pending = request(128, "undo.execute", { connection, undoId: "u1", runId: "r1", previewedTaskIds: ["1"] }, undoing);
     await handleLine(JSON.stringify({ jsonrpc: "2.0", method: "$/cancelRequest", params: { id: 128 } }), undoing);
     await expect(pending).resolves.toMatchObject({ id: 128, result: { result: { cancelled: true } } });
   });
@@ -877,7 +880,7 @@ describe("Undo against a platform", () => {
   it("answers an adapter that cannot Undo as unsupported for the list, and refuses to plan or execute", async () => {
     expect(await listUndoRuns({ connection }, signal, connectTo({}))).toEqual({ supported: false, runs: [] });
     await expect(planUndoRun({ connection, runId: "r1" }, signal, connectTo({}))).rejects.toMatchObject({ code: "UNDO_UNSUPPORTED" });
-    await expect(executeUndoRun({ connection, undoId: "u", runId: "r1" }, () => {}, signal, connectTo({}))).rejects.toMatchObject({ code: "UNDO_UNSUPPORTED" });
+    await expect(executeUndoRun({ connection, undoId: "u", runId: "r1", previewedTaskIds: [] }, () => {}, signal, connectTo({}))).rejects.toMatchObject({ code: "UNDO_UNSUPPORTED" });
   });
   it("plans removable and kept Tasks with their reasons and browser links", async () => {
     const { plan } = await planUndoRun({ connection, runId: "r1" }, signal, connectTo(undoable));
@@ -891,18 +894,26 @@ describe("Undo against a platform", () => {
   it("executes, reporting progress per Task, and removes only the untouched Task", async () => {
     deleted.length = 0;
     const progress: unknown[] = [];
-    const { result } = await executeUndoRun({ connection, undoId: "u1", runId: "r1" }, (n) => progress.push(n), signal, connectTo(undoable));
+    const { result } = await executeUndoRun({ connection, undoId: "u1", runId: "r1", previewedTaskIds: ["1"] }, (n) => progress.push(n), signal, connectTo(undoable));
     expect(deleted).toEqual(["1"]);
     expect(result.removed.map((task) => task.id)).toEqual(["1"]);
     expect(result.kept.map((task) => task.id)).toEqual(["2"]);
     expect(result.cancelled).toBe(false);
     expect(progress).toMatchObject([{ method: "undo.progress", params: { undoId: "u1", outcome: "removed", done: 1, total: 1, task: { id: "1" } } }]);
   });
+  it("removes only Tasks that were in the preview and reports a Task it never previewed as kept", async () => {
+    deleted.length = 0;
+    const both = { ...undoable, getTaskRevisions: async () => [{ rev: 1, changedBy: "me", changedDate: new Date("2026-05-01T10:00:00Z") }], listTasksCreatedSince: async () => [created("1", "r1"), created("3", "r1")] };
+    const { result } = await executeUndoRun({ connection, undoId: "u3", runId: "r1", previewedTaskIds: ["1"] }, () => {}, signal, connectTo(both));
+    expect(deleted).toEqual(["1"]);
+    expect(result.removed.map((task) => task.id)).toEqual(["1"]);
+    expect(result.kept).toMatchObject([{ id: "3", reason: { kind: "not-previewed" } }]);
+  });
   it("settles a cancelled execute with the Tasks it never reached", async () => {
     deleted.length = 0;
     const controller = new AbortController();
     controller.abort();
-    const { result } = await executeUndoRun({ connection, undoId: "u2", runId: "r1" }, () => {}, controller.signal, connectTo(undoable));
+    const { result } = await executeUndoRun({ connection, undoId: "u2", runId: "r1", previewedTaskIds: ["1"] }, () => {}, controller.signal, connectTo(undoable));
     expect(deleted).toEqual([]);
     expect(result).toMatchObject({ cancelled: true, notAttempted: [{ id: "1" }] });
   });

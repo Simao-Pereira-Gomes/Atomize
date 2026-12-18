@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { Atomizer } from "@sppg2001/atomize-core/core/atomizer";
 import { MockPlatformAdapter } from "@sppg2001/atomize-core/platforms/adapters/mock/mock.adapter";
 import type { TaskTemplate } from "@sppg2001/atomize-core/templates/schema";
+import { connectUndoPlatform } from "@/cli/commands/undo.command";
+import { supportsUndo } from "@sppg2001/atomize-core/platforms/interfaces/undo-platform";
 import { type UndoCommandOptions, runUndoApplication } from "@/cli/commands/undo-application";
 import { ExitCode } from "@/cli/utilities/exit-codes";
 
@@ -27,8 +29,9 @@ describe("atomize undo", () => {
     runId = (await new Atomizer(platform).atomize(template, { storyIds: ["STORY-001"] })).runId as string;
   });
 
-  async function undo(options: Partial<UndoCommandOptions>, session: { isTTYSession?: boolean; confirm?: boolean } = {}) {
+  async function undo(options: Partial<UndoCommandOptions>, session: { isTTYSession?: boolean; confirm?: boolean; signal?: AbortSignal } = {}) {
     const lines: string[] = [];
+    const errLines: string[] = [];
     const confirms: string[] = [];
     const outcome = await runUndoApplication({
       options: { json: false, execute: false, ...options },
@@ -36,8 +39,10 @@ describe("atomize undo", () => {
       isTTYSession: session.isTTYSession ?? true,
       prompts: { confirm: async ({ message }: { message: string }) => (confirms.push(message), session.confirm ?? true) } as never,
       print: (line) => lines.push(line),
+      printErr: (line) => errLines.push(line),
+      ...(session.signal ? { signal: session.signal } : {}),
     });
-    return { ...outcome, text: lines.join("\n"), confirms };
+    return { ...outcome, text: lines.join("\n"), errText: errLines.join("\n"), confirms };
   }
 
   test("lists your recent runs, as JSON too", async () => {
@@ -76,6 +81,25 @@ describe("atomize undo", () => {
     expect(result.exitCode).toBe(ExitCode.Success);
     expect(result.cancelled).toBe(true);
     expect(await platform.getChildren("STORY-001")).toHaveLength(2);
+  });
+
+  test("--json with the interactive prompt shows the plan on stderr and keeps stdout pure JSON", async () => {
+    const result = await undo({ run: runId, execute: true, json: true });
+    expect(result.errText).toContain("Would remove 2 Tasks");
+    expect(result.confirms).toHaveLength(1);
+    expect(() => JSON.parse(result.text)).not.toThrow();
+    expect(result.text).not.toContain("Would remove");
+  });
+
+  test("an interrupted execute exits Stopped, even when every delete had already started", async () => {
+    const controller = new AbortController();
+    const original = platform.deleteTaskToRecycleBin.bind(platform);
+    platform.deleteTaskToRecycleBin = async (id) => {
+      controller.abort();
+      await original(id);
+    };
+    const result = await undo({ run: runId, execute: true, autoApprove: true }, { isTTYSession: false, signal: controller.signal });
+    expect(result.exitCode).toBe(ExitCode.Stopped);
   });
 
   test("non-interactive --execute needs --auto-approve", async () => {
@@ -125,5 +149,12 @@ describe("atomize undo", () => {
     expect((await undo({ json: true })).text).toBe("[]");
     const since = new Date(Date.now() - 60 * 86_400_000).toISOString().slice(0, 10);
     expect(JSON.parse((await undo({ json: true, since })).text)).toHaveLength(1);
+  });
+});
+
+describe("atomize undo --platform mock", () => {
+  test("connects to the Mock adapter, which supports Undo, without a saved profile", async () => {
+    const platform = await connectUndoPlatform({ json: false, execute: false, platform: "mock" }, {} as never);
+    expect(supportsUndo(platform)).toBe(true);
   });
 });

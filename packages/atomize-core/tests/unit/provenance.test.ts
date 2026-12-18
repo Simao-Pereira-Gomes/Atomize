@@ -65,4 +65,12 @@ describe("a Catalog Template run", () => {
     const comment = formatProvenanceMarker({ template: { kind: "catalog", ref: "template:backend-api" }, runId: "ab12cd34" });
     expect(comment).toBe("Atomize 1 · template:backend-api · run ab12cd34");
   });
+
+  test("a long run of whitespace in a name is cleaned in linear time", () => {
+    const name = `a${" ".repeat(100_000)}b`;
+    const started = performance.now();
+    const comment = formatProvenanceMarker({ template: { kind: "file", name }, runId: "ab12cd34" });
+    expect(performance.now() - started).toBeLessThan(50);
+    expect(comment).toBe("Atomize 1 · file-template:a b · run ab12cd34");
+  });
 });

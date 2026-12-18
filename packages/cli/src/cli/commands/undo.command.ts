@@ -10,7 +10,7 @@ import { createPromptDriver } from "@/cli/utilities/prompt-driver";
 import { isInteractiveTerminal, sanitizeTty } from "@/cli/utilities/prompt-utilities";
 import { type UndoCommandOptions, type UndoOutcome, runUndoApplication } from "./undo-application";
 
-async function connectUndoPlatform(options: UndoCommandOptions, config: Config): Promise<UndoPlatform> {
+export async function connectUndoPlatform(options: UndoCommandOptions, config: Config): Promise<UndoPlatform> {
   const profile = options.profile ?? config.profile;
   const { resolveAzureConfig, resolveConnectionPlatform } = await import("@config/profile-resolver");
   const platformType = options.platform ?? (await resolveConnectionPlatform(profile)) ?? "azure-devops";
@@ -46,6 +46,7 @@ async function undoAction(
       prompts: createPromptDriver(),
       isTTYSession: isInteractiveTerminal(),
       print: (line) => process.stdout.write(`${line}\n`),
+      printErr: (line) => process.stderr.write(`${line}\n`),
       signal: abort.signal,
     });
     report(outcome);

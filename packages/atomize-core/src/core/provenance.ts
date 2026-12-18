@@ -23,6 +23,8 @@ export interface ParsedProvenance extends Provenance {
   format: number;
 }
 
+const CATALOG_PREFIX = "template:";
+
 /** What a Generation Run is told about its Template's origin; a file is recorded by the Template's name. */
 export type TemplateSource = { kind: "catalog"; ref: string } | { kind: "file" };
 
@@ -31,7 +33,6 @@ export function templateSourceOf(source: string): TemplateSource {
   return source.startsWith(CATALOG_PREFIX) ? { kind: "catalog", ref: source.slice(CATALOG_PREFIX.length) } : { kind: "file" };
 }
 
-const CATALOG_PREFIX = "template:";
 const SEPARATOR = " · ";
 const PREFIX = "Atomize ";
 
@@ -41,15 +42,15 @@ export function newRunId(): string {
 }
 
 /** Keeps a free-text value from breaking the marker's separators or spanning lines. */
-function clean(value: string): string {
-  return value.replace(/\s*·\s*/g, " ").replace(/\s+/g, " ").trim();
+function sanitizeMarkerField(value: string): string {
+  return value.replace(/·/g, " ").replace(/\s+/g, " ").trim();
 }
 
 export function formatProvenanceMarker(provenance: Provenance): string {
   const { template, revision, runId } = provenance;
-  const templatePart = template.kind === "catalog" ? `${CATALOG_PREFIX}${clean(template.ref.replace(CATALOG_PREFIX, ""))}` : `file-template:${clean(template.name)}`;
+  const templatePart = template.kind === "catalog" ? `${CATALOG_PREFIX}${sanitizeMarkerField(template.ref.replace(CATALOG_PREFIX, ""))}` : `file-template:${sanitizeMarkerField(template.name)}`;
   const parts = [`${PREFIX}${PROVENANCE_FORMAT}`, templatePart];
-  if (revision !== undefined && clean(revision) !== "") parts.push(`rev ${clean(revision)}`);
+  if (revision !== undefined && sanitizeMarkerField(revision) !== "") parts.push(`rev ${sanitizeMarkerField(revision)}`);
   parts.push(`run ${runId}`);
   return parts.join(SEPARATOR);
 }

@@ -96,7 +96,8 @@ const undoSince = optionalOrNull(z.iso.datetime());
 const undoListParams = z.strictObject({ connection: groundingConnection, since: undoSince });
 const undoPlanParams = z.strictObject({ connection: groundingConnection, runId: nonBlank, since: undoSince });
 /** `undoId` names this request, for `undo.progress` and cancellation; `runId` is the Generation Run's own id. */
-const undoExecuteParams = z.strictObject({ connection: groundingConnection, undoId: nonBlank, runId: nonBlank, since: undoSince });
+/** `previewedTaskIds` are the Tasks the user saw in the preview: Undo never removes one that is not among them. */
+const undoExecuteParams = z.strictObject({ connection: groundingConnection, undoId: nonBlank, runId: nonBlank, previewedTaskIds: z.array(nonBlank), since: undoSince });
 const previewInspectParams = z.strictObject({ source: nonBlank });
 const previewMockStoryParams = z.strictObject({ source: nonBlank, mockStory: z.string() });
 
@@ -124,7 +125,7 @@ export const SIDECAR_PARAMS = {
   "generate.run": { schema: generateRunParams, message: "Generating requires a run id, Template source, resolved connection, scope, and dryRun flag." },
   "undo.list": { schema: undoListParams, message: "Listing Generation Runs requires a resolved connection." },
   "undo.plan": { schema: undoPlanParams, message: "Planning an Undo requires a Generation Run id and a resolved connection." },
-  "undo.execute": { schema: undoExecuteParams, message: "Undoing a Generation Run requires an undo id, the run id and a resolved connection." },
+  "undo.execute": { schema: undoExecuteParams, message: "Undoing a Generation Run requires an undo id, the run id, the previewed Task ids and a resolved connection." },
   "preview.inspect": { schema: previewInspectParams, message: "Inspecting a Template requires its source." },
   "preview.mockStory": { schema: previewMockStoryParams, message: "Previewing a Template requires its source and mock Story values." },
   "telemetry.report": { schema: telemetryReportParams, message: "Reporting telemetry requires one event made only of enums, booleans and counts." },
@@ -168,7 +169,7 @@ export type UndoRunSummaryWire = {
   taskCount: number;
 };
 export type UndoTaskWire = { id: string; title: string; storyId: string; createdAt: string; url?: string };
-export type KeptReasonWire = { kind: "changed"; by: string; at: string } | { kind: "not-yours"; createdBy: string };
+export type KeptReasonWire = { kind: "changed"; by: string; at: string } | { kind: "not-yours"; createdBy: string } | { kind: "not-previewed" };
 export type KeptTaskWire = UndoTaskWire & { reason: KeptReasonWire };
 export type FailedTaskWire = UndoTaskWire & { error: string };
 export type UndoPlanWire = { runId: string; template: ProvenanceTemplate; revision?: string; removable: UndoTaskWire[]; kept: KeptTaskWire[] };
