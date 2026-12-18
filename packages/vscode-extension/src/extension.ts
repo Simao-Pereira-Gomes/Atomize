@@ -26,6 +26,7 @@ type MockPreviewPanelModule = typeof import('./preview/mock-preview-panel.js');
 type DiagnosticsModule = typeof import('./validation/diagnostics.js');
 
 let generatePanelModule: GeneratePanelModule | undefined;
+let undoPanelModule: typeof import('./undo/undo-panel.js') | undefined;
 let livePreviewPanelModule: LivePreviewPanelModule | undefined;
 let mockPreviewPanelModule: MockPreviewPanelModule | undefined;
 let activeTelemetry: ExtensionTelemetry | undefined;
@@ -336,6 +337,12 @@ export function activate(ctx: vscode.ExtensionContext): void {
 			await generatePanelModule.GeneratePanel.open(doc.uri, store, await getCredentialResolver());
 		}),
 
+		vscode.commands.registerCommand('atomize.undoGenerationRun', async () => {
+			undoPanelModule ??= await import('./undo/undo-panel.js');
+			const { undoGenerationRun } = await import('./undo/undo-command.js');
+			await undoGenerationRun({ store, credentialResolver: await getCredentialResolver() });
+		}),
+
 		vscode.commands.registerCommand('atomize.manageProfiles', async () => {
 			const [{ manageProfiles }, credentialResolver] = await Promise.all([
 				import('./profiles/profile-management.js'),
@@ -434,4 +441,5 @@ export async function deactivate(): Promise<void> {
 	mockPreviewPanelModule?.PreviewPanel.dispose();
 	livePreviewPanelModule?.LivePreviewPanel.dispose();
 	generatePanelModule?.GeneratePanel.dispose();
+	undoPanelModule?.UndoPanel.dispose();
 }

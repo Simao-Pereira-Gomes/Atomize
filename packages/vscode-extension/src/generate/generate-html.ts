@@ -597,6 +597,9 @@ document.addEventListener('click', function(e) {
 }, true);
 ${script}
 document.addEventListener('click', function(e) {
+  if (e.target.closest('[data-undo]')) vscode.postMessage({ type: 'undoRun' });
+});
+document.addEventListener('click', function(e) {
   if (e.target.closest('[data-rerun]')) vscode.postMessage({ type: 'rerunDryRun' });
 });
 document.addEventListener('click', function(e) {
@@ -816,6 +819,18 @@ function runIdNote(report: GenerateReport): string {
 	return report.runId ? ` · Run id <code>${esc(report.runId)}</code>` : '';
 }
 
+/** What a live result may offer beyond the report. */
+export interface LiveResultOptions {
+	/** The connected adapter supports Undo, so the result offers "Undo this run". */
+	canUndo?: boolean;
+}
+
+/** "Undo this run", only when Tasks were created, the run has an id and the adapter supports Undo. */
+function undoButton(report: GenerateReport, options: LiveResultOptions): string {
+	if (!options.canUndo || !report.runId || report.tasksCreated === 0) return '';
+	return '<button class="btn-secondary" data-undo style="margin-left:auto">Undo this run</button>';
+}
+
 export function renderGenerateLiveSuccess(
 	dryReport: GenerateReport,
 	execReport: GenerateReport,
@@ -823,6 +838,7 @@ export function renderGenerateLiveSuccess(
 	fileName: string,
 	profile: string,
 	storyIds?: string[],
+	options: LiveResultOptions = {},
 ): string {
 	const shortFile = fileName.split(/[/\\]/).pop() ?? fileName;
 	const header = panelHeader(mode, true, shortFile, profile, execReport.templateName, storyIds);
@@ -836,6 +852,7 @@ export function renderGenerateLiveSuccess(
   <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
     <span class="live-badge">CREATED</span>
     <span style="font-size:.82em;color:var(--vscode-descriptionForeground)">${execReport.tasksCreated} task${execReport.tasksCreated === 1 ? '' : 's'} created across ${execReport.storiesSuccess} ${execReport.storiesSuccess === 1 ? 'story' : 'stories'} in ${esc(profile)}${runIdNote(execReport)}</span>
+    ${undoButton(execReport, options)}
   </div>
   ${templateWarningsBlock(execReport) + partlyCreatedBlock(execReport)}
   ${stories}
@@ -850,6 +867,7 @@ export function renderGenerateLivePartial(
 	fileName: string,
 	profile: string,
 	storyIds?: string[],
+	options: LiveResultOptions = {},
 ): string {
 	const shortFile = fileName.split(/[/\\]/).pop() ?? fileName;
 	const header = panelHeader(mode, true, shortFile, profile, execReport.templateName, storyIds);
@@ -863,6 +881,7 @@ export function renderGenerateLivePartial(
   <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
     <span class="partial-badge">PARTIAL</span>
     <span style="font-size:.82em;color:var(--vscode-descriptionForeground)">${execReport.tasksCreated} task${execReport.tasksCreated === 1 ? '' : 's'} created · ${execReport.storiesFailed} ${execReport.storiesFailed === 1 ? 'story' : 'stories'} failed${runIdNote(execReport)}</span>
+    ${undoButton(execReport, options)}
   </div>
   ${templateWarningsBlock(execReport) + partlyCreatedBlock(execReport)}
   ${stories}
@@ -877,6 +896,7 @@ export function renderGenerateLiveStopped(
 	fileName: string,
 	profile: string,
 	storyIds?: string[],
+	options: LiveResultOptions = {},
 ): string {
 	const shortFile = fileName.split(/[/\\]/).pop() ?? fileName;
 	const header = panelHeader(mode, true, shortFile, profile, execReport.templateName, storyIds);
@@ -890,6 +910,7 @@ export function renderGenerateLiveStopped(
   <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
     <span class="partial-badge">STOPPED</span>
     <span style="font-size:.82em;color:var(--vscode-descriptionForeground)">${plural(execReport.tasksCreated, 'task', 'tasks')} created in ${esc(profile)}${runIdNote(execReport)}</span>
+    ${undoButton(execReport, options)}
   </div>
   ${stoppedBlock(execReport)}
   ${templateWarningsBlock(execReport) + partlyCreatedBlock(execReport)}
