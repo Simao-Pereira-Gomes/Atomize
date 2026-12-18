@@ -966,7 +966,7 @@ atomize queries list --json | jq '.[] | select(.isPublic) | .path'
 
 ### undo
 
-Removes a Generation Run's Tasks to the platform's recycle bin. Undo only touches Tasks you created that nobody has changed since (no edited fields, logged work or state change); anything else is kept and reported (ADR-0076).
+Removes a Generation Run's Tasks to the platform's recycle bin (Azure DevOps Recycle Bin), where they can be restored. Undo only touches Tasks you created that nobody has changed since (no edited fields, logged work or state change); anything else is kept and reported with the reason. It always acts on a whole run. The run id is the `Run id` that `generate` prints; `atomize undo` without `--run` lists your runs. How Undo decides what to keep, what the marker on each Task means, and the permission that gates it are in [Undo A Generation Run](./Workflows.md#undo-a-generation-run).
 
 ```bash
 atomize undo                      # list your runs from the last 30 days
@@ -981,10 +981,11 @@ atomize undo --run <id> --execute # remove, after confirmation
 | `--since <date>` | List or find runs from this date instead of the last 30 days |
 | `--json` | Print the result as JSON to stdout |
 | `--output <file>` | Also write the JSON result to this file |
-| `--auto-approve` | Skip the confirmation; required when non-interactive |
+| `--auto-approve` | Skip the confirmation. `--execute` refuses to run without a terminal unless you pass it |
 | `--profile <name>` | Named connection profile to use |
+| `--platform <name>` | Platform to use (default: the connection's platform) |
 
-The exit code is non-zero when any delete failed (1), the run was not found (2), or it was cancelled part-way (4).
+Exit codes: `0` success, or you declined the confirmation (nothing was removed); `1` any delete failed, or `--execute` was refused for lack of `--auto-approve`; `2` the run was not found; `4` cancelled part-way with `Ctrl+C` (Tasks not reached are listed, and no new delete is started). Undo needs the **Delete and restore work items** permission; see the [Auth Guide](./Auth-Guide.md#required-permissions).
 
 <!-- /atomize:section -->
 
