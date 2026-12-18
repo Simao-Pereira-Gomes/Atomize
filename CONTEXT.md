@@ -137,6 +137,10 @@ _Avoid_: "rollback" or "revert", which suggest restoring changed fields; Undo on
 A named Azure DevOps connection record, with its non-secret fields and default stored in the shared Atomize connections file. The CLI and Atomize Studio both read and write that file and resolve the profile's token through compatible OS credential-manager entries, using their own native credential APIs rather than a shared keychain implementation. Studio supports only OS-keyring-backed tokens: a CLI profile using the optional insecure keyfile fallback must be rotated in Studio before Studio can use it, which converts its token marker to the shared keyring strategy. The first Azure DevOps profile becomes the default, and later default changes are explicit.
 _Avoid_: "auth profile" or "credentials" when referring to a saved named connection; do not use Connection Profile for Copilot sign-in.
 
+**Environment Connection**:
+A connection to Azure DevOps built for one CLI run from `ATOMIZE_*` environment variables and never saved, so a pipeline job needs no Connection Profile and leaves no token on disk. It applies only when no profile is chosen explicitly, and a partly set group of variables is an error, never a fallback to a saved profile. It is a CLI-only concept: Atomize Studio and the VS Code extension keep using Connection Profiles.
+_Avoid_: calling it a temporary or CI profile; it is not a Connection Profile.
+
 **Copilot Session**:
 An ephemeral, tool-free AI session on the user's own signed-in GitHub Copilot account, used to draft or improve a Template. The CLI and Atomize Studio host it through the GitHub Copilot SDK; the VS Code extension hosts it through the editor's own language-model access. Atomize stores neither a Copilot token nor a Copilot Connection Profile, and a Copilot Session is discarded after each draft or improvement.
 _Avoid_: calling this a Connection Profile.
