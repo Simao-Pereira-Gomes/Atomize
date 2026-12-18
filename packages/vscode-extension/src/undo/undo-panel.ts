@@ -118,6 +118,7 @@ export class UndoPanel {
 		const message = msg as { type?: string; url?: string };
 		if (message.type === 'confirmUndo') await this._execute();
 		else if (message.type === 'cancelUndo') this._run?.abort();
+		else if (message.type === 'closeUndo' && !this._busy) this._panel.dispose();
 		else if (message.type === 'openLink' && typeof message.url === 'string') await vscode.env.openExternal(vscode.Uri.parse(message.url));
 	}
 

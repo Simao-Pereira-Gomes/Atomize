@@ -1,5 +1,6 @@
 import { fmtEstimate, withUnit } from '../estimate-format.js';
 import css from '../webview/styles.generated.css';
+import { PANEL_CSS } from '../webview/panel-css.js';
 
 // Types matching CLI AtomizationReport JSON output
 
@@ -183,22 +184,11 @@ function fmtPct(pct: number): string {
 }
 
 const GEN_CSS = `${css}
+${PANEL_CSS}
 body{color:var(--vscode-editor-foreground);background:var(--vscode-editor-background);font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);margin:0;padding:0 18px 90px;line-height:1.625}
-.btn-primary{background:var(--vscode-button-background);color:var(--vscode-button-foreground);border:none;padding:6px 14px;border-radius:2px;font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
-.btn-primary:hover:not(:disabled){background:var(--vscode-button-hoverBackground)}
-.btn-primary:disabled{opacity:.5;cursor:default}
-.btn-secondary{display:inline-flex;align-items:center;gap:6px;background:transparent;color:var(--vscode-editor-foreground);border:1px solid color-mix(in srgb,var(--vscode-editor-foreground) 35%,transparent);padding:5px 13px;border-radius:2px;font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);cursor:pointer;transition:background .08s,border-color .08s}
-.btn-secondary:hover{background:color-mix(in srgb,var(--vscode-editor-foreground) 8%,transparent);border-color:color-mix(in srgb,var(--vscode-editor-foreground) 60%,transparent)}
-.btn-secondary:focus-visible{outline:1px solid var(--vscode-focusBorder);outline-offset:2px}
-.btn-secondary__icon{font-size:1.05em;line-height:1;opacity:.85}
 .stale-notice{font-size:.84em;color:var(--vscode-editorWarning-foreground,#cca700);margin-bottom:10px}
-.live-card{border:1px solid var(--vscode-panel-border,#3d3d3d);border-radius:4px;padding:10px 12px;background:rgba(255,255,255,.02)}
 .live-status{display:flex;align-items:center;gap:10px;margin-bottom:10px}
 .live-progress{padding-left:24px}
-.btn-stop{flex-shrink:0;background:transparent;color:var(--vscode-errorForeground,#f48771);border:1px solid var(--vscode-errorForeground,#f48771);padding:4px 12px;border-radius:2px;font-family:var(--vscode-font-family);font-size:.88em;font-weight:600;cursor:pointer}
-.btn-stop:hover:not(:disabled){background:rgba(241,76,76,.1)}
-.btn-stop:disabled{opacity:.55;cursor:default}
-.tag{display:inline-block;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:3px;padding:0 5px;font-size:.75em;color:var(--vscode-descriptionForeground);line-height:1.6}
 .chev{display:inline-block;width:14px;text-align:center;font-size:.9em;color:var(--vscode-descriptionForeground);transition:transform .15s ease}
 details[open]>summary .chev{transform:rotate(90deg)}
 summary{list-style:none;cursor:pointer;user-select:none}
@@ -209,12 +199,6 @@ details:not([open])>summary{border-bottom:none!important;margin-bottom:0!importa
 .view-toggle__option:hover{opacity:.86;color:var(--vscode-editor-foreground)}
 .view-toggle__option[aria-selected="true"]{opacity:1;color:var(--vscode-editor-foreground);font-weight:600}
 .view-toggle__option[aria-selected="true"]::after{content:"";position:absolute;left:50%;bottom:0;width:4px;height:4px;border-radius:50%;background:var(--vscode-testing-iconPassed);transform:translateX(-50%)}
-.generate-badge{font-size:.78em;font-weight:700;background:rgba(115,201,145,.12);border:1px solid rgba(115,201,145,.28);color:var(--vscode-testing-iconPassed);border-radius:10px;padding:1px 9px;letter-spacing:.04em}
-.dry-run-badge{font-size:.78em;font-weight:700;background:rgba(0,122,204,.12);border:1px solid rgba(0,122,204,.28);color:var(--vscode-focusBorder);border-radius:10px;padding:1px 9px;letter-spacing:.04em}
-.live-badge{font-size:.78em;font-weight:700;background:rgba(115,201,145,.12);border:1px solid rgba(115,201,145,.28);color:var(--vscode-testing-iconPassed);border-radius:10px;padding:1px 9px;letter-spacing:.04em}
-.partial-badge{font-size:.78em;font-weight:700;background:rgba(241,76,76,.1);border:1px solid rgba(241,76,76,.2);color:var(--vscode-testing-iconFailed);border-radius:10px;padding:1px 9px;letter-spacing:.04em}
-.spinner{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.15);border-top-color:var(--vscode-focusBorder);border-radius:50%;animation:spin .7s linear infinite;flex-shrink:0}
-@keyframes spin{to{transform:rotate(360deg)}}
 .action-zone{border-top:1px solid var(--vscode-panel-border,#3d3d3d);margin-top:18px;padding-top:14px}
 .split-btn{display:inline-flex;border-radius:2px}
 .split-btn__main{border-radius:2px 0 0 2px}
@@ -225,9 +209,7 @@ details:not([open])>summary{border-bottom:none!important;margin-bottom:0!importa
 .split-menu::before{content:'';position:absolute;top:-7px;right:7px;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:7px solid rgba(255,255,255,.12)}
 .split-menu::after{content:'';position:absolute;top:-6px;right:8px;width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:6px solid var(--vscode-menu-background,#252526)}
 .menu-row{display:flex;align-items:flex-start;gap:8px;cursor:pointer;padding:6px 12px;margin:0;width:100%;box-sizing:border-box;transition:background .08s}
-.menu-row:hover{background:rgba(255,255,255,.07)}
-.progress-track{height:3px;background:rgba(255,255,255,.09);border-radius:2px;overflow:hidden;flex:1}
-.progress-fill{height:100%;background:var(--vscode-focusBorder);border-radius:2px;transition:width .45s ease}`;
+.menu-row:hover{background:rgba(255,255,255,.07)}`;
 
 function panelHeader(
 	mode: 'default' | 'compact',

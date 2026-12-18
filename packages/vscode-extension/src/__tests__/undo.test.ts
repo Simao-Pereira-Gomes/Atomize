@@ -8,6 +8,7 @@ interface FakePanel {
 	webview: { html: string; postMessage: (m: unknown) => Promise<boolean>; onDidReceiveMessage: (cb: (m: unknown) => void) => { dispose(): void } };
 	messages: unknown[];
 	receive: ((m: unknown) => void) | undefined;
+	disposed?: boolean;
 }
 
 function createFakePanel(): FakePanel {
@@ -42,7 +43,7 @@ function setup(panel: FakePanel): void {
 		...baseVscodeMock(),
 		Uri: { parse: (u: string) => u },
 		window: {
-			createWebviewPanel: mock(() => ({ ...panel, onDidDispose: () => ({ dispose() {} }), reveal: () => {}, dispose: () => {} })),
+			createWebviewPanel: mock(() => ({ ...panel, onDidDispose: () => ({ dispose() {} }), reveal: () => {}, dispose: () => { panel.disposed = true; } })),
 			showWarningMessage: mock(async () => confirmAnswer),
 			showInformationMessage: mock(async (m: string) => { shown.info.push(m); return undefined; }),
 			showErrorMessage: mock(async () => undefined),
@@ -73,7 +74,16 @@ describe('UndoPanel', () => {
 		setup(panel);
 		const { UndoPanel } = await import(`../undo/undo-panel.js?t=${importCounter++}`);
 		await UndoPanel.open(target({ planUndo: async () => plan }), 'run-1');
-		expect(panel.webview.html).toContain('Will be removed (2)');
+		const html = panel.webview.html;
+		expect(html).toContain('2 Tasks to remove · 2 kept');
+		expect(html).toContain('Template my.atomize.yaml');
+		expect(html).toContain('Run <code>run-1</code>');
+		expect(html).toContain('aria-label="Will be removed"');
+		expect(html).toContain('aria-label="Will be kept"');
+		expect(html).toContain('Story #1');
+		expect(html).toContain('<span class="tag warn">changed by Ana on 2026-01-02</span>');
+		expect(html).toContain('class="action-bar"');
+		expect(html).toContain('id="btn-cancel"');
 		expect(panel.webview.html).toContain('changed by Ana on 2026-01-02');
 		expect(panel.webview.html).toContain('created by Bob, not you');
 		expect(panel.webview.html).toContain('Remove 2 Tasks');
@@ -93,10 +103,11 @@ describe('UndoPanel', () => {
 		};
 		await UndoPanel.open(target(ops), 'run-1');
 		panel.receive?.({ type: 'confirmUndo' });
-		await waitFor(() => panel.webview.html.includes('Failed (1)'));
+		await waitFor(() => panel.webview.html.includes('aria-label="Failed"'));
 		expect(panel.messages).toContainEqual({ type: 'undoProgress', done: 1, total: 2 });
 		expect(panel.webview.html).toContain('data-url="https://x/10"');
-		expect(panel.webview.html).toContain('denied');
+		expect(panel.webview.html).toContain('<span class="tag err">denied</span>');
+		expect(panel.webview.html).toContain('1 removed · 2 kept · 1 failed');
 		expect(finished.at(-1)).toMatchObject({ action: 'undo.execute', props: { removedCount: 1, keptCount: 2, failedCount: 1 }, ending: { outcome: 'failure' } });
 	});
 
@@ -130,6 +141,42 @@ describe('UndoPanel', () => {
 		panel.receive?.({ type: 'cancelUndo' });
 		await waitFor(() => panel.webview.html.includes('Cancelled'));
 		expect(finished.at(-1)).toMatchObject({ action: 'undo.execute', ending: { outcome: 'cancelled' } });
+	});
+
+	it('lists Tasks not reached as their own group when cancelled', async () => {
+		const panel = createFakePanel();
+		setup(panel);
+		const { UndoPanel } = await import(`../undo/undo-panel.js?t=${importCounter++}`);
+		const ops = {
+			planUndo: async () => plan,
+			executeUndo: async () => ({ runId: 'run-1', removed: [], kept: [], failed: [], notAttempted: [task('11')], cancelled: true }),
+		};
+		await UndoPanel.open(target(ops), 'run-1');
+		panel.receive?.({ type: 'confirmUndo' });
+		await waitFor(() => panel.webview.html.includes('Cancelled'));
+		expect(panel.webview.html).toContain('aria-label="Not reached"');
+		expect(panel.webview.html).toContain('1 not reached');
+	});
+
+	it('escapes dynamic strings in the preview and the failure chips', async () => {
+		const panel = createFakePanel();
+		setup(panel);
+		const { UndoPanel } = await import(`../undo/undo-panel.js?t=${importCounter++}`);
+		const evil = { ...plan, template: { kind: 'file' as const, name: '<b>t</b>' }, removable: [{ ...task('10'), title: '<img src=x onerror=1>' }] };
+		await UndoPanel.open(target({ planUndo: async () => evil }), 'run-1');
+		expect(panel.webview.html).not.toContain('<img src=x');
+		expect(panel.webview.html).toContain('&lt;img src=x onerror=1&gt;');
+		expect(panel.webview.html).toContain('&lt;b&gt;t&lt;/b&gt;');
+	});
+
+	it('closes the panel when the preview is cancelled', async () => {
+		const panel = createFakePanel();
+		setup(panel);
+		const { UndoPanel } = await import(`../undo/undo-panel.js?t=${importCounter++}`);
+		await UndoPanel.open(target({ planUndo: async () => plan }), 'run-1');
+		panel.receive?.({ type: 'closeUndo' });
+		await new Promise(r => setTimeout(r, 10));
+		expect(panel.disposed).toBe(true);
 	});
 
 	it('shows the error when the run is not found', async () => {
