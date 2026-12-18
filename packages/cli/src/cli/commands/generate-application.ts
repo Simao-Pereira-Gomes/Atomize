@@ -59,6 +59,10 @@ export interface GenerateCommandApplicationDeps {
     platform: GenerationPlatform,
     storyIds: string[],
   ): Promise<RecordedTemplate>;
+  /** Template files whose `name:` is the one given, found in the current and project folders. */
+  findTemplateFiles(name: string): Promise<string[]>;
+  /** The `atomize generate ... --resume` command for a Template and Stories, with a placeholder when no Template is given. */
+  resumeCommand(templateRef: string | undefined, storyIds: string[], placeholder?: string): string;
   getNonInteractiveLiveExecutionError(options: {
     dryRun: boolean;
     isTTYSession: boolean;
@@ -201,11 +205,24 @@ export async function runGenerateCommandApplication(input: {
     connected = true;
     const recorded = await deps.resolveRecordedTemplate(platformAdapter, options.story ?? []);
     if (!recorded.ok) {
-      output.cancel(sanitizeTty(recorded.message));
-      throw new ExitError(ExitCode.Failure);
+      if (recorded.fileTemplateName === undefined) {
+        output.cancel(sanitizeTty(recorded.message));
+        throw new ExitError(ExitCode.Failure);
+      }
+      // The Tasks record only a file Template's name. Atomize offers matching files but never picks one.
+      const matches = await deps.findTemplateFiles(recorded.fileTemplateName);
+      const canAsk = isTTYSession && !isQuiet && !options.autoApprove && matches.length === 1;
+      const only = matches[0];
+      if (canAsk && only !== undefined && (await prompts.confirm({ message: `Resume with ${sanitizeTty(only)}?`, initialValue: false }))) {
+        templatePath = only;
+      } else {
+        output.cancel(fileTemplateRefusal(recorded.fileTemplateName, matches, options, deps));
+        throw new ExitError(ExitCode.Failure);
+      }
+    } else {
+      templatePath = recorded.ref;
+      output.print(chalk.gray(`Resuming with the recorded Template: ${sanitizeTty(templatePath)}`));
     }
-    templatePath = recorded.ref;
-    output.print(chalk.gray(`Resuming with the recorded Template: ${sanitizeTty(templatePath)}`));
   }
 
   const template = await deps.loadTemplate(templatePath, output);
@@ -303,6 +320,27 @@ export async function runGenerateCommandApplication(input: {
   );
 
   return exitCode;
+}
+
+/** The refusal for Tasks made from a Template file: what they record, the command to run, and how to avoid naming it. */
+function fileTemplateRefusal(
+  name: string,
+  matches: string[],
+  options: Pick<GenerateCommandOptions, "story" | "execute">,
+  deps: Pick<GenerateCommandApplicationDeps, "resumeCommand">,
+): string {
+  const storyIds = options.story ?? [];
+  const command = (ref: string | undefined) =>
+    `${deps.resumeCommand(ref, storyIds, `<path to "${name}">`)}${options.execute ? " --execute" : ""}`;
+  const lines = [`The Tasks were made from a Template file ("${sanitizeTty(name)}"), and Atomize won't guess which file. Name the Template to resume.`];
+  if (matches.length > 0) {
+    lines.push(matches.length === 1 ? "A file with that name:" : "Files with that name:");
+    for (const match of matches) lines.push(`  ${command(match)}`);
+  } else {
+    lines.push(`Run: ${command(undefined)}`);
+  }
+  lines.push("To resume without naming it, install it into the Catalog first: atomize template install <file>");
+  return lines.join("\n");
 }
 
 /**

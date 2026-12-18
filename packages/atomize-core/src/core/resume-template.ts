@@ -3,7 +3,10 @@ import type { WorkItem } from "../platforms/interfaces/work-item.interface";
 import { type ParsedProvenance, parseProvenanceMarker, type ProvenanceTemplate, type TemplateSource } from "./provenance";
 
 /** The Template a Resume should use, read from the provenance markers on the named Stories' Tasks (ADR-0075). */
-export type RecordedTemplate = { ok: true; ref: string } | { ok: false; message: string };
+export type RecordedTemplate =
+  | { ok: true; ref: string }
+  /** `fileTemplateName` is set when the Tasks record a Template file by name: the caller may offer a file to resume with, but never picks one itself. */
+  | { ok: false; message: string; fileTemplateName?: string };
 
 const CATALOG_PREFIX = "template:";
 
@@ -40,7 +43,11 @@ export async function recordedTemplateOf(stories: WorkItem[], canResolve?: (ref:
     return { ok: false, message: `The named Stories record different Templates (${recorded.map(describeTemplate).join(", ")}). Name the Template to resume them.` };
   }
   if (first.kind === "file") {
-    return { ok: false, message: `The Tasks were made from a Template file ("${first.name}"), and Atomize won't guess which file. Name the Template to resume.` };
+    return {
+      ok: false,
+      message: `The Tasks were made from a Template file ("${first.name}"), and Atomize won't guess which file. Name the Template to resume.`,
+      fileTemplateName: first.name,
+    };
   }
   if (canResolve && !(await canResolve(first.ref))) {
     return { ok: false, message: `The recorded Template ${CATALOG_PREFIX}${first.ref} no longer resolves. Name the Template to resume.` };

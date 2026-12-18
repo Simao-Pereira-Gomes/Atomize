@@ -6,6 +6,7 @@ import {
 } from "@clack/prompts";
 import type { Config } from "@config/config";
 import { logger } from "@config/logger";
+import { findTemplateFilesNamed } from "./resume-template-files";
 import { resolveRecordedTemplate } from "@sppg2001/atomize-core/core/resume-template";
 import { type AtomizationReport, type Atomizer, DEFAULT_STORY_CONCURRENCY } from "@sppg2001/atomize-core/core/atomizer";
 import type {
@@ -591,8 +592,8 @@ export function shellArg(value: string, platform: NodeJS.Platform = process.plat
   return `'${value.replace(/'/g, "'\\''")}'`;
 }
 
-function resumeCommand(templateRef: string | undefined, storyIds: string[]): string {
-  const template = templateRef === undefined ? "<template>" : shellArg(sanitizeTty(templateRef));
+export function resumeCommand(templateRef: string | undefined, storyIds: string[], placeholder = "<template>"): string {
+  const template = templateRef === undefined ? sanitizeTty(placeholder) : shellArg(sanitizeTty(templateRef));
   return `atomize generate ${template} --story ${storyIds.map((id) => shellArg(sanitizeTty(id))).join(" ")} --resume`;
 }
 
@@ -842,6 +843,8 @@ export function makeGenerateCommand(makeOutput: OutputSinkFactory, prompts: Prom
             resolveRecordedTemplate(platform, storyIds, {
               canResolve: async (ref) => (await new TemplateLibrary().findCatalogItem("template", ref)) !== undefined,
             }),
+          findTemplateFiles: findTemplateFilesNamed,
+          resumeCommand,
           loadTemplate: loadAndValidateTemplate,
           parseConcurrency,
           initPlatform,

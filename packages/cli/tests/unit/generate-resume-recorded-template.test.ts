@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { getNonInteractiveLiveExecutionError } from "@/cli/commands/generate.command";
+import { getNonInteractiveLiveExecutionError, resumeCommand } from "@/cli/commands/generate.command";
 import {
   type GenerateCommandApplicationDeps,
   type GenerateCommandOptions,
@@ -40,13 +40,16 @@ function authRequiringPlatform() {
 
 async function run(
   templateArg: string | undefined,
-  recorded: { ok: true; ref: string } | { ok: false; message: string },
+  recorded: { ok: true; ref: string } | { ok: false; message: string; fileTemplateName?: string },
   platformFake: ReturnType<typeof authRequiringPlatform> = authRequiringPlatform(),
+  session: { tty?: boolean; quiet?: boolean; autoApprove?: boolean; answer?: boolean; files?: string[]; execute?: boolean } = {},
 ) {
+  const asked: string[] = [];
+  const searched: string[] = [];
   const loaded: string[] = [];
   const cancelled: string[] = [];
   const workflowOptions: Array<{ templateSource?: unknown; connected?: boolean }> = [];
-  const output = { print: () => {}, info: () => {}, warn: () => {}, cancel: (m: string) => { cancelled.push(m); }, outro: () => {} };
+  const output = { startSpinner: () => ({ stop: () => {}, fail: () => {} }), print: () => {}, info: () => {}, warn: () => {}, cancel: (m: string) => { cancelled.push(m); }, outro: () => {} };
   const deps = {
     promptMissingArgs: async (arg: string | undefined) => ({ templatePath: arg, platform: "mock", dryRun: true }),
     getNonInteractiveLiveExecutionError,
@@ -54,6 +57,11 @@ async function run(
       await p.queryWorkItems({});
       return recorded;
     },
+    findTemplateFiles: async (name: string) => {
+      searched.push(name);
+      return session.files ?? [];
+    },
+    resumeCommand,
     loadTemplate: async (path: string) => {
       loaded.push(path);
       return { name: "T" };
@@ -73,11 +81,11 @@ async function run(
   try {
     await runGenerateCommandApplication({
       templateArg,
-      options: baseOptions,
+      options: { ...baseOptions, autoApprove: session.autoApprove, execute: session.execute ?? false },
       config: {} as never,
-      prompts: {} as never,
-      isTTYSession: false,
-      isQuiet: false,
+      prompts: { confirm: async (o: { message: string; initialValue?: boolean }) => { asked.push(`${o.message}|${o.initialValue}`); return session.answer ?? false; } } as never,
+      isTTYSession: session.tty ?? false,
+      isQuiet: session.quiet ?? false,
       outputPolicy: { showStandardOutput: true, showClackStatus: true } as never,
       output: output as never,
       deps,
@@ -85,7 +93,7 @@ async function run(
   } catch (e) {
     error = e;
   }
-  return { loaded, cancelled, workflowOptions, error, platformFake };
+  return { loaded, cancelled, workflowOptions, error, platformFake, asked, searched };
 }
 
 describe("generate --resume --story without a Template", () => {
@@ -113,5 +121,75 @@ describe("generate --resume --story without a Template", () => {
     const result = await run("template:other", { ok: false, message: "unused" });
     expect(result.loaded).toEqual(["template:other"]);
     expect(result.error).toBeUndefined();
+  });
+
+  describe("when the Tasks record a Template file", () => {
+    const file = (name = "Checkout") => ({ ok: false as const, message: "file", fileTemplateName: name });
+
+    test("one match, interactive, confirmed: resumes with that file", async () => {
+      const result = await run(undefined, file(), undefined, { tty: true, files: ["./checkout.atomize.yaml"], answer: true });
+      expect(result.asked).toEqual(["Resume with ./checkout.atomize.yaml?|false"]);
+      expect(result.loaded).toEqual(["./checkout.atomize.yaml"]);
+      expect(result.workflowOptions[0]?.templateSource).toEqual({ kind: "file" });
+      expect(result.error).toBeUndefined();
+    });
+
+    test("one match, interactive, declined: refuses with the command", async () => {
+      const result = await run(undefined, file(), undefined, { tty: true, files: ["./checkout.atomize.yaml"], answer: false });
+      expect(result.loaded).toEqual([]);
+      expect(result.error).toBeInstanceOf(ExitError);
+      expect(result.cancelled[0]).toContain("atomize generate ./checkout.atomize.yaml --story 1 2 --resume");
+    });
+
+    test("several matches: lists each command and never asks", async () => {
+      const result = await run(undefined, file(), undefined, { tty: true, files: ["./a.yaml", "sub/b.yaml"] });
+      expect(result.asked).toEqual([]);
+      expect(result.loaded).toEqual([]);
+      expect(result.error).toBeInstanceOf(ExitError);
+      expect(result.cancelled[0]).toContain("atomize generate ./a.yaml --story 1 2 --resume");
+      expect(result.cancelled[0]).toContain("atomize generate sub/b.yaml --story 1 2 --resume");
+    });
+
+    test("no match: names the Template, the command to run and the Catalog route", async () => {
+      const result = await run(undefined, file(), undefined, { tty: true });
+      expect(result.asked).toEqual([]);
+      expect(result.error).toBeInstanceOf(ExitError);
+      const message = result.cancelled[0] ?? "";
+      expect(message).toContain('("Checkout")');
+      expect(message).toContain('atomize generate <path to "Checkout"> --story 1 2 --resume');
+      expect(message).toContain("atomize template install <file>");
+    });
+
+    test.each([
+      ["no TTY", { tty: false }],
+      ["--quiet / --json", { tty: true, quiet: true }],
+      ["--auto-approve", { tty: true, autoApprove: true }],
+    ])("non-interactive (%s): prints the suggestion and refuses without asking", async (_label, session) => {
+      const result = await run(undefined, file(), undefined, { ...session, files: ["./checkout.atomize.yaml"], answer: true });
+      expect(result.asked).toEqual([]);
+      expect(result.loaded).toEqual([]);
+      expect(result.error).toBeInstanceOf(ExitError);
+      expect((result.error as ExitError).code).toBe(1);
+      expect(result.cancelled[0]).toContain("atomize generate ./checkout.atomize.yaml --story 1 2 --resume");
+    });
+
+    test("--execute carries into the suggested command", async () => {
+      const result = await run(undefined, file(), undefined, { files: ["./c.yaml"], execute: true });
+      expect(result.cancelled[0]).toContain("atomize generate ./c.yaml --story 1 2 --resume --execute");
+    });
+
+    test("quotes and sanitizes everything derived from the Template's name or path", async () => {
+      const result = await run(undefined, file("Evil\u001b[31m name"), undefined, { files: ["./my file's.yaml\u001b[2J"] });
+      const message = result.cancelled[0] ?? "";
+      expect(message).not.toContain("\u001b");
+      expect(message).toContain("'./my file'\\''s.yaml");
+    });
+  });
+
+  test("mixed recorded Templates still refuse with their own message and no file search", async () => {
+    const result = await run(undefined, { ok: false, message: "The named Stories record different Templates (a, b)." }, undefined, { tty: true, files: ["./x.yaml"] });
+    expect(result.cancelled).toEqual(["The named Stories record different Templates (a, b)."]);
+    expect(result.searched).toEqual([]);
+    expect(result.asked).toEqual([]);
   });
 });
