@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { AzureDevOpsWorkItemRetrieval } from "@sppg2001/atomize-core/platforms/adapters/azure-devops/work-item-retrieval";
 import type { WorkItem } from "@sppg2001/atomize-core/platforms/interfaces/work-item.interface";
-import { WorkItemExpand } from "azure-devops-node-api/interfaces/WorkItemTrackingInterfaces";
+import { WorkItemErrorPolicy, WorkItemExpand } from "azure-devops-node-api/interfaces/WorkItemTrackingInterfaces";
 
 const item = (id: number, children = 0) => ({
   id,
@@ -224,5 +224,51 @@ describe("AzureDevOpsWorkItemRetrieval.query counting child Tasks by type", () =
 
     expect(stories).toHaveLength(50);
     expect(storyFetches.map((b) => b.length)).toEqual([200]);
+  });
+});
+
+/** Like Azure DevOps: a missing ID fails the batch unless the Omit error policy is asked for, which returns null for it. */
+function apiWithExisting(existing: number[]) {
+  return {
+    getWorkItems: async (requested: number[], _fields: unknown, _asOf: unknown, _expand: unknown, errorPolicy: unknown) => {
+      const missing = requested.filter((id) => !existing.includes(id));
+      if (missing.length > 0 && errorPolicy !== WorkItemErrorPolicy.Omit) {
+        throw new Error(`TF401232: Work item ${missing[0]} does not exist, or you do not have permissions to read it.`);
+      }
+      return requested.map((id) => (existing.includes(id) ? item(id) : null));
+    },
+  };
+}
+
+describe("AzureDevOpsWorkItemRetrieval fetch by ID with missing IDs", () => {
+  const ids = ["1", "2", "3", "4", "5"];
+
+  test("processes the IDs that exist and reports the missing one", async () => {
+    const missing: number[] = [];
+    const stories = await retrieval(apiWithExisting([1, 2, 4, 5])).query(
+      { workItemIds: ids },
+      { onMissing: (found) => missing.push(...found) },
+    );
+
+    expect(stories.map((story) => story.id)).toEqual(["1", "2", "4", "5"]);
+    expect(missing).toEqual([3]);
+  });
+
+  test("fails naming every ID when none exist", async () => {
+    const missing: number[] = [];
+    const run = retrieval(apiWithExisting([])).query({ workItemIds: ids }, { onMissing: (found) => missing.push(...found) });
+
+    await expect(run).rejects.toThrow(/1, 2, 3, 4, 5/);
+  });
+
+  test("reports nothing when every ID exists", async () => {
+    const missing: number[] = [];
+    const stories = await retrieval(apiWithExisting([1, 2, 3, 4, 5])).query(
+      { workItemIds: ids },
+      { onMissing: (found) => missing.push(...found) },
+    );
+
+    expect(stories).toHaveLength(5);
+    expect(missing).toEqual([]);
   });
 });
