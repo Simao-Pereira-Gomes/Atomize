@@ -15,6 +15,7 @@ import type {
 } from "../../interfaces/platform.interface";
 import type { CreateTasksOptions, QueryWorkItemsOptions } from "../../interfaces/platform-capabilities";
 import type { StorySearch } from "../../interfaces/story-search.interface";
+import type { TaskRevision, UndoPlatform } from "../../interfaces/undo-platform";
 import type {
   TaskDefinition,
   WorkItem,
@@ -26,6 +27,8 @@ export { MOCK_ESTIMATION_DEFAULTS };
 
 /** The mock team's current and next sprint, standing in for `@CurrentIteration` and `@CurrentIteration + 1`. */
 export const MOCK_CURRENT_AND_NEXT_SPRINT = ["Sprint 23", "Sprint 24"];
+/** The identity the Mock adapter acts as until a test calls `asIdentity`. */
+export const MOCK_IDENTITY = "me@example.com";
 const MOCK_CLOSED_STATES = ["Closed", "Done", "Removed"];
 
 /** The mock project's wiki, keyed by page path. */
@@ -42,7 +45,7 @@ export const MOCK_WIKI_PAGES: Record<string, Record<string, string>> = {
  * Mock platform adapter for testing
  * Simulates platform behavior without making real API calls
  */
-export class MockPlatformAdapter implements IPlatformAdapter {
+export class MockPlatformAdapter implements IPlatformAdapter, UndoPlatform {
   async getConnectUserEmail(): Promise<string> {
     await this.delay(50);
     return "";
@@ -57,6 +60,74 @@ export class MockPlatformAdapter implements IPlatformAdapter {
   private authenticated = false;
   private createdTasks: WorkItem[] = [];
   private taskIdCounter = 1000;
+  private identity = MOCK_IDENTITY;
+  private revisions = new Map<string, TaskRevision[]>();
+  private recycleBin: WorkItem[] = [];
+
+  /**
+   * Acts as `identity` from now on: Tasks created and changes made are recorded under it (for tests).
+   */
+  asIdentity(identity: string): void {
+    this.identity = identity;
+  }
+
+  /** Makes `id` look like it was created at `date`, for tests of the Undo window. */
+  backdateTask(id: string, date: Date): void {
+    const task = this.createdTasks.find((t) => t.id === id);
+    if (task) task.createdDate = date;
+    const first = this.revisions.get(id)?.[0];
+    if (first) first.changedDate = date;
+  }
+
+  /** Changes a Task as `identity`, adding a revision (a person editing it, for tests). */
+  async editTaskAs(identity: string, id: string, updates: Partial<WorkItem>): Promise<void> {
+    const previous = this.identity;
+    this.identity = identity;
+    try {
+      await this.updateWorkItem(id, updates);
+    } finally {
+      this.identity = previous;
+    }
+  }
+
+  /**
+   * Changes the comment on a Task's parent link, adding a revision. Azure DevOps adds none (ADR-0076),
+   * so the Mock is stricter there: tests can show a touched link keeping a Task.
+   */
+  async editParentLinkComment(id: string, comment: string, identity: string = this.identity): Promise<void> {
+    await this.editTaskAs(identity, id, { parentLinkComment: comment });
+  }
+
+  /** Work Items Undo sent to the recycle bin, oldest first. */
+  getRecycleBin(): WorkItem[] {
+    return [...this.recycleBin];
+  }
+
+  async getCurrentIdentity(): Promise<string> {
+    return this.identity;
+  }
+
+  async listTasksCreatedSince(since: Date): Promise<WorkItem[]> {
+    this.ensureAuthenticated();
+    return this.createdTasks.filter(
+      (task) => this.revisions.get(task.id)?.[0]?.changedBy === this.identity && (task.createdDate?.getTime() ?? 0) >= since.getTime(),
+    ).map((task) => ({ ...task }));
+  }
+
+  async getTaskRevisions(id: string): Promise<TaskRevision[]> {
+    this.ensureAuthenticated();
+    const revisions = this.revisions.get(id);
+    if (!this.createdTasks.some((t) => t.id === id) || !revisions) throw Object.assign(new Error(`Work item ${id} not found`), { statusCode: 404 });
+    return revisions.map((revision) => ({ ...revision }));
+  }
+
+  async deleteTaskToRecycleBin(id: string): Promise<void> {
+    this.ensureAuthenticated();
+    const index = this.createdTasks.findIndex((t) => t.id === id);
+    if (index === -1) throw Object.assign(new Error(`Work item ${id} not found`), { statusCode: 404 });
+    const [task] = this.createdTasks.splice(index, 1);
+    if (task) this.recycleBin.push(task);
+  }
 
   /**
    * Simulate authentication
@@ -84,7 +155,7 @@ export class MockPlatformAdapter implements IPlatformAdapter {
       let results = mockUserStories.filter((item) =>
         filter.workItemIds?.includes(item.id)
       );
-      results = applyTaskChildren(results, filter, options);
+      results = applyTaskChildren(this.withCreatedTasks(results), filter, options);
       logger.info(`MockPlatform: Found ${results.length} work item(s) by ID`);
       return results;
     }
@@ -118,7 +189,7 @@ export class MockPlatformAdapter implements IPlatformAdapter {
     }
 
     // Exclude if has tasks
-    results = applyTaskChildren(results, filter, options);
+    results = applyTaskChildren(this.withCreatedTasks(results), filter, options);
 
     // Filter by assigned to
     if (filter.assignedTo && filter.assignedTo.length > 0) {
@@ -156,6 +227,16 @@ export class MockPlatformAdapter implements IPlatformAdapter {
     logger.info(`MockPlatform: Found ${results.length} work items`);
 
     return results;
+  }
+
+  /** Shows the Tasks created through this adapter as children of their Stories, as a real platform does. */
+  private withCreatedTasks(stories: WorkItem[]): WorkItem[] {
+    return stories.map((story) => {
+      const created = this.createdTasks.filter((task) => task.parentId === story.id);
+      if (created.length === 0) return story;
+      const children = [...(story.children ?? []), ...created];
+      return { ...story, children, childCount: children.length };
+    });
   }
 
   /**
@@ -207,6 +288,7 @@ export class MockPlatformAdapter implements IPlatformAdapter {
     };
 
     this.createdTasks.push(createdTask);
+    this.revisions.set(createdTask.id, [{ rev: 1, changedBy: this.identity, changedDate: createdTask.createdDate as Date }]);
 
     logger.info(
       `MockPlatform: Created task ${createdTask.id}: ${createdTask.title}`
@@ -275,6 +357,9 @@ export class MockPlatformAdapter implements IPlatformAdapter {
 
     Object.assign(existingTask, updates);
     existingTask.updatedDate = new Date();
+    const history = this.revisions.get(id) ?? [];
+    history.push({ rev: history.length + 1, changedBy: this.identity, changedDate: existingTask.updatedDate });
+    this.revisions.set(id, history);
 
     logger.info(`MockPlatform: Updated work item ${id}`);
 
@@ -299,7 +384,8 @@ export class MockPlatformAdapter implements IPlatformAdapter {
       return false;
     }
 
-    this.createdTasks.splice(index, 1);
+    const [removed] = this.createdTasks.splice(index, 1);
+    if (removed) this.recycleBin.push(removed);
 
     logger.info(`MockPlatform: Deleted work item ${id}`);
 
@@ -423,6 +509,9 @@ export class MockPlatformAdapter implements IPlatformAdapter {
   reset(): void {
     this.authenticated = false;
     this.createdTasks = [];
+    this.revisions = new Map();
+    this.recycleBin = [];
+    this.identity = MOCK_IDENTITY;
     this.taskIdCounter = 1000;
     logger.debug("MockPlatform: Reset");
   }

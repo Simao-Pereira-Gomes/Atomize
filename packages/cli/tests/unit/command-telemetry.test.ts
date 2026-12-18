@@ -162,6 +162,7 @@ describe("coverage guards", () => {
 			"preview", "validate", "template.create", "template.improve", "catalog.list", "catalog.install",
 			"catalog.remove", "template.resolve", "template.migrate", "template.metadata", "auth.add", "auth.remove",
 			"auth.rotate", "auth.test", "auth.use", "auth.list", "fields.list", "queries.list", "telemetry.status",
+			"undo.list", "undo.plan", "undo.execute",
 		];
 		for (const action of cliActions) expect(source).toContain(`tracked("${action}"`);
 		expect(source).toContain('action: "generate"');
