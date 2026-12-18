@@ -68,7 +68,7 @@ atomize generate template:backend-api --profile work-ado
 atomize generate template:backend-api --profile work-ado --execute
 ```
 
-Use `--story 123 456` to select specific Stories. See the [Auth Guide](https://atomize-docs.pages.dev/connections/profiles/) for PAT permissions, credential storage, and profile setup.
+Use `--story 123 456` (or `--story 123,456`) to select specific Stories. See the [Auth Guide](https://atomize-docs.pages.dev/connections/profiles/) for PAT permissions, credential storage, and profile setup.
 
 ## Safety Model
 

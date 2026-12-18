@@ -16,6 +16,7 @@ import { ExitCode, ExitError } from "../utilities/exit-codes";
 import type { OutputSink } from "../utilities/output-sink";
 import type { PromptDriver } from "../utilities/prompt-driver";
 import { sanitizeTty } from "../utilities/prompt-utilities";
+import { parseStoryIds } from "../utilities/story-ids";
 
 export interface GenerateCommandOptions {
   platform?: string;
@@ -144,6 +145,13 @@ export async function runGenerateCommandApplication(input: {
     { platform: options.platform, execute: options.execute, profile: options.profile ?? config.profile },
   );
 
+  // The mock platform's Story IDs are free-form (STORY-003); Azure DevOps IDs are whole numbers.
+  const parsedStories = options.story?.length ? parseStoryIds(options.story, { numeric: platform !== "mock" }) : undefined;
+  if (parsedStories && "error" in parsedStories) {
+    output.cancel(parsedStories.error);
+    throw new ExitError(ExitCode.Failure);
+  }
+
   if (options.resume && !options.story?.length) {
     output.cancel("--resume needs --story <ids...>: it finishes only the Stories you name.");
     throw new ExitError(ExitCode.Failure);
@@ -183,9 +191,7 @@ export async function runGenerateCommandApplication(input: {
     prompts,
   );
 
-  const storyIds: string[] | undefined = options.story?.length
-    ? options.story
-    : undefined;
+  const storyIds: string[] | undefined = parsedStories && "ids" in parsedStories && parsedStories.ids.length > 0 ? parsedStories.ids : undefined;
 
   deps.renderFilterCriteria({
     template,
