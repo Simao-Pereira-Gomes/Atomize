@@ -797,7 +797,7 @@ export class AzureDevOpsAdapter implements IPlatformAdapter, UndoPlatform {
         numericId,
         undefined,
         undefined,
-        WorkItemExpand.All,
+        WorkItemExpand.Relations,
         this.config.project,
       );
 

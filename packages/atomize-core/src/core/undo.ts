@@ -65,6 +65,8 @@ export async function listRuns(platform: UndoPlatform, options: ListRunsOptions 
   return summaries.sort((a, b) => b.lastCreatedAt.getTime() - a.lastCreatedAt.getTime());
 }
 
+const DEFAULT_UNDO_CONCURRENCY = 5;
+
 /** A Task of a run, as Undo names it. */
 export interface UndoTask {
   id: string;
@@ -80,6 +82,11 @@ export type KeptReason = { kind: "changed"; by: string; at: Date } | { kind: "no
 
 export interface KeptTask extends UndoTask {
   reason: KeptReason;
+}
+
+export interface PlanUndoOptions extends ListRunsOptions {
+  /** Reads (Story children, Task histories) in flight at once (default 5). */
+  concurrency?: number;
 }
 
 export interface UndoPlan {
@@ -120,26 +127,39 @@ async function classify(platform: UndoPlatform, identity: string, id: string): P
  * current identity's Tasks in the window; Tasks others made under the same marker are found under
  * the same Stories and kept (a marker proves nothing). Tasks without the run's marker are ignored.
  */
-export async function planUndo(platform: UndoPlatform, runId: string, options: ListRunsOptions = {}): Promise<UndoPlan> {
+export async function planUndo(platform: UndoPlatform, runId: string, options: PlanUndoOptions = {}): Promise<UndoPlan> {
   const own = (await platform.listTasksCreatedSince(undoWindowStart(options))).filter((task) => parseProvenanceMarker(task.parentLinkComment)?.runId === runId);
   const marker = parseProvenanceMarker(own[0]?.parentLinkComment);
   if (!marker) throw new UndoRunNotFoundError(runId);
 
+  const concurrency = options.concurrency ?? DEFAULT_UNDO_CONCURRENCY;
+  const stories = [...new Set(own.flatMap((task) => (task.parentId ? [task.parentId] : [])))];
+  const childrenByStory: WorkItem[][] = [];
+  await runWithConcurrency(stories, concurrency, async (storyId, index) => {
+    childrenByStory[index] = await platform.getChildren(storyId);
+  });
+
+  // Own Tasks first, then the Tasks found under each Story in Story order, whatever order the reads finished in.
   const candidates = new Map(own.map((task) => [task.id, task]));
-  for (const storyId of new Set(own.flatMap((task) => (task.parentId ? [task.parentId] : [])))) {
-    for (const child of await platform.getChildren(storyId)) {
+  for (const children of childrenByStory) {
+    for (const child of children) {
       if (parseProvenanceMarker(child.parentLinkComment)?.runId === runId && !candidates.has(child.id)) candidates.set(child.id, child);
     }
   }
 
   const identity = await platform.getCurrentIdentity();
+  const tasks = [...candidates.values()];
+  const reasons: (KeptReason | undefined)[] = [];
+  await runWithConcurrency(tasks, concurrency, async (task, index) => {
+    reasons[index] = await classify(platform, identity, task.id);
+  });
   const removable: UndoTask[] = [];
   const kept: KeptTask[] = [];
-  for (const task of candidates.values()) {
-    const reason = await classify(platform, identity, task.id);
+  tasks.forEach((task, index) => {
+    const reason = reasons[index];
     if (reason) kept.push({ ...toUndoTask(task), reason });
     else removable.push(toUndoTask(task));
-  }
+  });
   return { runId, template: marker.template, ...(marker.revision !== undefined ? { revision: marker.revision } : {}), removable, kept };
 }
 
@@ -167,8 +187,6 @@ export interface UndoResult {
   /** True when the signal was aborted by the time the run ended, even if every delete had already started and so finished. */
   cancelled: boolean;
 }
-
-const DEFAULT_UNDO_CONCURRENCY = 5;
 
 /**
  * Removes a plan's removable Tasks to the recycle bin. Each Task is classified again just before its
