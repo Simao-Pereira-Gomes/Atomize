@@ -26,6 +26,16 @@ describe("createJsonStreamProgressHandler — progress events", () => {
     expect(parsed.data.story.id).toBe("US-1");
   });
 
+  test("a live run's events carry its run id", () => {
+    const lines: string[] = [];
+    const handler = createJsonStreamProgressHandler((line) => lines.push(line));
+
+    handler({ type: "story_start", storyIndex: 0, totalStories: 1, story: makeStory("US-1"), runId: "7f3a9c1e" });
+
+    const parsed = parseFirst(lines) as { data: { runId: string } };
+    expect(parsed.data.runId).toBe("7f3a9c1e");
+  });
+
   test("story_complete emits a progress envelope", () => {
     const lines: string[] = [];
     const handler = createJsonStreamProgressHandler((line) => lines.push(line));

@@ -25,6 +25,12 @@ function webUrl(azureItem: AzureWorkItem, organizationUrl: string | undefined): 
   return `${organizationUrl.replace(/\/+$/, "")}/${encodeURIComponent(project)}/_workitems/edit/${azureItem.id}`;
 }
 
+/** The comment on the Work Item's own link to its parent (`Hierarchy-Reverse`), when relations were fetched. */
+function parentLinkComment(azureItem: AzureWorkItem): string | undefined {
+  const comment = (azureItem.relations ?? []).find((rel) => rel.rel === "System.LinkTypes.Hierarchy-Reverse")?.attributes?.comment;
+  return typeof comment === "string" ? comment : undefined;
+}
+
 export function convertWorkItem(azureItem: AzureWorkItem, organizationUrl?: string): WorkItem {
   const fields = azureItem.fields || {};
 
@@ -64,6 +70,7 @@ export function convertWorkItem(azureItem: AzureWorkItem, organizationUrl?: stri
     iteration: fields["System.IterationPath"],
     priority: fields["Microsoft.VSTS.Common.Priority"],
     childCount: countChildRelations(azureItem),
+    parentLinkComment: parentLinkComment(azureItem),
     predecessorIds: predecessorIds.length > 0 ? predecessorIds : undefined,
     successorIds: successorIds.length > 0 ? successorIds : undefined,
     customFields: fields,

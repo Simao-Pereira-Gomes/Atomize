@@ -1,3 +1,4 @@
+import type { TemplateSource } from "@sppg2001/atomize-core/core/provenance";
 import type { AtomizationReport } from "@sppg2001/atomize-core/core/atomizer";
 import type {
   GenerationPlatform,
@@ -22,6 +23,7 @@ export interface GenerateWorkflowOptions {
   isTTYSession: boolean;
   profileLabel?: string;
   jsonStream?: boolean;
+  templateSource?: TemplateSource;
   timings?: RunTimings;
 }
 
@@ -49,6 +51,7 @@ export async function runGenerateWorkflow(
     forceNormalize: options.forceNormalize,
     isTTYSession: options.isTTYSession,
     jsonStream: options.jsonStream,
+    templateSource: options.templateSource,
     timings,
   }, output);
 }

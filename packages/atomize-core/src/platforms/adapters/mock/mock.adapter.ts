@@ -201,6 +201,7 @@ export class MockPlatformAdapter implements IPlatformAdapter {
       description: task.description,
       priority: task.priority,
       parentId: parentId,
+      ...(task.parentLinkComment !== undefined ? { parentLinkComment: task.parentLinkComment } : {}),
       createdDate: new Date(),
       updatedDate: new Date(),
     };
