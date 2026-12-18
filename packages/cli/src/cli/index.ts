@@ -13,6 +13,7 @@ import { previewCommand } from "./commands/preview.command";
 import { queriesCommand } from "./commands/queries/queries.command";
 import { telemetryCommand } from "./commands/telemetry.command";
 import { templateCommand } from "./commands/template/template.command";
+import { makeUndoCommand } from "./commands/undo.command";
 import { validateCommand } from "./commands/validate.command";
 import { loadEnvFile } from "./env-loader";
 import { exitWith } from "./telemetry/telemetry";
@@ -81,6 +82,7 @@ program.addCommand(queriesCommand);
 program.addCommand(validateCommand);
 program.addCommand(previewCommand);
 program.addCommand(makeGenerateCommand(createOutputSink, createPromptDriver(), config));
+program.addCommand(makeUndoCommand(config));
 program.addCommand(templateCommand);
 program.addCommand(telemetryCommand);
 if (process.argv.length === 2) {

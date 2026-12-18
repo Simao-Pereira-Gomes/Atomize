@@ -66,6 +66,9 @@ These are the actions Atomize reports. A Template that fails validation is a suc
 | `queries.list` | Browsing saved Azure DevOps queries. | None |
 | `schemaReference.open` | Opening the Schema Reference. | None |
 | `telemetry.status` | Looking at your telemetry settings. | None |
+| `undo.list` | Listing your recent Generation Runs. | `runCount` (count) |
+| `undo.plan` | Previewing what Undo would remove from a Generation Run. | `removableCount` (count); `keptCount` (count) |
+| `undo.execute` | Removing a Generation Run's Tasks. | `removedCount` (count); `keptCount` (count); `failedCount` (count) |
 
 The `auth` actions record only that you added, removed, rotated, tested, or switched a profile. They never include its name, URL, or token. Turning telemetry off sends nothing.
 

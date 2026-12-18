@@ -87,6 +87,7 @@ These options work with any command:
 | `template migrate` | - | Move catalog items from the legacy storage folder to the current catalog |
 | `queries` | - | Browse Azure DevOps saved queries |
 | `queries list` | `queries ls` | List saved queries with paths and IDs |
+| `undo` | - | List your Generation Runs, preview what undoing one removes, or remove its untouched Tasks |
 
 <!-- /atomize:section -->
 
@@ -961,6 +962,28 @@ atomize queries list
 atomize queries list --folder "Shared Queries/Teams/Backend"
 atomize queries list --json | jq '.[] | select(.isPublic) | .path'
 ```
+
+### undo
+
+Removes a Generation Run's Tasks to the platform's recycle bin. Undo only touches Tasks you created that nobody has changed since (no edited fields, logged work or state change); anything else is kept and reported (ADR-0076).
+
+```bash
+atomize undo                      # list your runs from the last 30 days
+atomize undo --run <id>           # dry run: what would be removed and kept
+atomize undo --run <id> --execute # remove, after confirmation
+```
+
+| Option | Description |
+|--------|-------------|
+| `--run <id>` | The Generation Run to preview or remove (the run id `generate` prints) |
+| `--execute` | Remove the run's Tasks; needs `--run` |
+| `--since <date>` | List or find runs from this date instead of the last 30 days |
+| `--json` | Print the result as JSON to stdout |
+| `--output <file>` | Also write the JSON result to this file |
+| `--auto-approve` | Skip the confirmation; required when non-interactive |
+| `--profile <name>` | Named connection profile to use |
+
+The exit code is non-zero when any delete failed (1), the run was not found (2), or it was cancelled part-way (4).
 
 <!-- /atomize:section -->
 
