@@ -15,6 +15,16 @@ h3{font-size:.95em;margin:0;display:flex;align-items:center;gap:8px;padding:7px 
 .summary{font-weight:600}
 .meta{font-size:.8em;color:var(--vscode-descriptionForeground)}
 .undo-badge{font-size:.78em;font-weight:700;background:rgba(241,76,76,.1);border:1px solid rgba(241,76,76,.2);color:var(--vscode-testing-iconFailed);border-radius:10px;padding:1px 9px;letter-spacing:.04em}
+.skeleton-region{margin-top:4px}
+.skeleton-caption{margin:0 0 14px}
+.skeleton{display:block;border-radius:3px;background:color-mix(in srgb,var(--vscode-descriptionForeground) 22%,transparent);animation:skeleton-pulse 1.4s ease-in-out infinite}
+.skeleton-summary{height:14px;width:45%;margin-bottom:8px}
+.skeleton-meta{height:10px;width:30%;margin-bottom:16px}
+.skeleton-card{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--vscode-panel-border,#3d3d3d);border-radius:3px;margin-bottom:3px}
+.skeleton-chip{height:14px;flex-shrink:0}
+.skeleton-title{height:12px}
+@keyframes skeleton-pulse{0%,100%{opacity:.5}50%{opacity:1}}
+@media (prefers-reduced-motion: reduce){.skeleton{animation:none}}
 .group{margin-bottom:14px}
 .count{font-weight:400;color:var(--vscode-descriptionForeground)}
 .card{padding:6px 10px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:3px;margin-bottom:3px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -100,8 +110,11 @@ function header(summary: string, meta: string): string {
 	return `<header class="head"><div class="head-line"><span class="undo-badge">UNDO</span><h2>Undo a Generation Run</h2></div>${summary ? `<div class="summary">${summary}</div>` : ''}<div class="meta">${meta}</div></header>`;
 }
 
+const SKELETON_ROWS: ReadonlyArray<readonly [number, number]> = [[44, 62], [52, 48], [40, 70], [48, 55], [44, 38]];
+
 export function renderUndoLoading(profile: string, message: string): string {
-	return page('Atomize: Undo', `${header('', esc(profile))}<div class="live-card"><div class="live-status"><span class="spinner"></span><span class="muted" role="status">${esc(message)}</span></div></div>`);
+	const rows = SKELETON_ROWS.map(([chipWidth, titleWidth]) => `<div class="skeleton-card" aria-hidden="true"><span class="skeleton skeleton-chip" style="width:${chipWidth}px"></span><span class="skeleton skeleton-title" style="width:${titleWidth}%"></span></div>`).join('');
+	return page('Atomize: Undo', `${header('', esc(profile))}<div class="skeleton-region" role="status" aria-busy="true"><p class="muted skeleton-caption">${esc(message)}</p><div class="skeleton skeleton-summary" aria-hidden="true"></div><div class="skeleton skeleton-meta" aria-hidden="true"></div>${rows}</div>`);
 }
 
 export function renderUndoError(profile: string, message: string): string {
