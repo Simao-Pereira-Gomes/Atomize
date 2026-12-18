@@ -12,6 +12,7 @@ Atomize is designed around platform adapters. Today, connected generation suppor
 - [Preview Generated Tasks](#preview-generated-tasks)
 - [Connect Azure DevOps](#connect-azure-devops)
 - [Generate Tasks](#generate-tasks)
+- [Undo A Generation Run](#undo-a-generation-run)
 - [Create Or Customize Templates](#create-or-customize-templates)
 - [Manage Profiles](#manage-profiles)
 - [Automate With The CLI](#automate-with-the-cli)
@@ -235,11 +236,48 @@ Without an interactive terminal (a script or CI job), `--execute` refuses to run
 └  Refusing live execution without confirmation in non-interactive mode. Re-run with --auto-approve to acknowledge task creation.
 ```
 
-**When Tasks are created:** only with `--execute`, and only after you confirm, or when you pass `--auto-approve` to skip the confirmation. Press Ctrl+C at any prompt to cancel. Once creation has started, Ctrl+C stops the run: no further Story or Task is started, the requests already sent finish, and `generate` prints its report and exits `4`. Press Ctrl+C again to quit at once. Tasks already created stay in Azure DevOps. A run that makes no progress for six minutes (for example because Azure DevOps stopped responding) stops the same way and reports the timeout. A long run that keeps creating Tasks is never cut off. A stopped run lists the Stories it left partly created with the command that finishes them; see [A Run Stopped Part-Way](#a-run-stopped-part-way).
+**When Tasks are created:** only with `--execute`, and only after you confirm, or when you pass `--auto-approve` to skip the confirmation. Press Ctrl+C at any prompt to cancel. Once creation has started, Ctrl+C stops the run: no further Story or Task is started, the requests already sent finish, and `generate` prints its report and exits `4`. Press Ctrl+C again to quit at once. Tasks already created stay in Azure DevOps until you finish the run or [undo it](#undo-a-generation-run). A run that makes no progress for six minutes (for example because Azure DevOps stopped responding) stops the same way and reports the timeout. A long run that keeps creating Tasks is never cut off. A stopped run lists the Stories it left partly created with the command that finishes them; see [A Run Stopped Part-Way](#a-run-stopped-part-way).
 
 **Results and exit codes:** `generate` exits `0` when every Story succeeded (including a dry run), `1` when one or more Stories failed or the run was refused, `2` when no Stories matched, `3` when authentication failed, and `4` when the run was cancelled or timed out. By default the run stops after the first failing Story: no further Story starts, but Stories already under way (up to 10 at once) still finish, so a run of 10 Stories or fewer processes all of them. Pass `--continue-on-error` to keep processing the rest. To retry only the Stories that failed, re-run with `--story`; with `excludeIfHasTasks: true` in the Template, Stories that already have Tasks are skipped. A Story a stopped run left partly created is skipped too, so finish it with `--story <id> --resume` instead.
 
 See [Automate With The CLI](#automate-with-the-cli) for scripts and CI, and the [`generate` reference](./Cli-Reference.md#generate) for every option.
+
+### Undo A Generation Run
+
+Every `generate --execute` is a **Generation Run** with its own run id: the CLI prints it as `Run id` in the report, and every Task the run creates records it. **Undo** removes a Generation Run's Tasks again, so a wrong Template or the wrong Stories no longer means deleting Tasks by hand.
+
+- **CLI**: `atomize undo` lists your runs, `atomize undo --run <id>` previews, and adding `--execute` removes. See the [`undo` reference](./Cli-Reference.md#undo).
+- **VS Code**: run **Atomize: Undo a Generation Run**, pick a profile, then pick the run. A finished Generate result also offers **Undo this run** when it created Tasks.
+<!-- atomize:feature studio -->
+- **Atomize Studio**: the Generate Area lists **Recent Generation Runs**, each with an Undo button. **Look further back** widens the list.
+<!-- /atomize:feature -->
+
+**The run list.** Runs are found by the Tasks you created within the last 30 days, grouped by run id, newest first, each with its Template, Task count and Stories. Older runs appear only when you ask: `--since <date>` in the CLI, **Look further back** in VS Code<!-- atomize:feature studio --> and Studio<!-- /atomize:feature -->. Undo always acts on one whole run, never on hand-picked Tasks.
+
+**The dry run.** Choosing a run, or running `atomize undo --run <id>` without `--execute`, removes nothing. It lists the Tasks that would be removed and the ones that would be kept, each with the reason.
+
+**What is kept, and why.** Undo removes only Tasks that you created and that nobody has changed since. Atomize checks this against the platform's own record (who created the Task, and whether it has any revision after creation), never against the run marker alone. A Task is kept when:
+
+- someone else created it, or
+- it has changed since it was created: an edited field, logged work or a state change.
+
+Kept Tasks are listed with who changed them and when, and are never removed. The rule is deliberately strict, so Undo can't delete work a teammate has started. Tasks you want gone anyway can be deleted in Azure DevOps.
+
+**The Recycle Bin.** Removed Tasks are deleted to the Azure DevOps Recycle Bin, not destroyed, so they can be restored there. A removed Task no longer counts toward `excludeIfHasTasks`, so you can fix the Template and run the same Stories again.
+
+**Confirming and cancelling.** The CLI asks before removing; VS Code<!-- atomize:feature studio --> and Studio<!-- /atomize:feature --> show the preview and ask you to confirm with an explicit **Remove *N* Tasks** step. Cancelling mid-removal (Ctrl+C in the CLI, **Cancel** in VS Code<!-- atomize:feature studio --> and Studio<!-- /atomize:feature -->) stops starting new deletes; deletes already sent finish. The Tasks it never reached remain, and the CLI exits `4`. Run Undo again to remove them. A Task whose delete fails is reported with the error and the CLI exits `1`.
+
+**In CI.** Without a terminal there is nobody to confirm, so `atomize undo --run <id> --execute` refuses to run unless you also pass `--auto-approve`. Add `--json` to read the result, which lists what was removed, kept and failed. Exit codes: `0` success, or you declined the confirmation; `1` a delete failed (or the request was refused); `2` the run was not found; `4` cancelled part-way.
+
+```bash
+atomize undo --run 7f3a9c21 --execute --auto-approve --json
+```
+
+**The marker on a Task.** To group Tasks by run, Atomize writes a marker in the comment of each Task's link to its Story, for example `Atomize 1 · template:backend-api · rev 1.2 · run 7f3a9c21`. In Azure DevOps, open the Task, then its **Links** tab: the marker is the link's comment. It records the Catalog Template, its Revision and the Generation Run (its 8 hex digits are the run id), and **Finish partly created Stories** uses it to find the Template again. It is a hint, not proof. Anyone who can edit the Task can edit the comment, and on Azure DevOps editing a link comment adds no revision, so the change can't be seen afterwards. That is why Undo never trusts it alone: a wrong marker can at worst mislabel which run one of your own untouched Tasks belongs to. Tasks created before Atomize wrote the marker have none, so Undo and Resume don't recognize them.
+
+**Who can undo.** Atomize acts with your own token, so Azure DevOps stays the real permission boundary. Removing needs the **Delete and restore work items** permission in the project; an organisation that denies it makes Undo fail with a clear refusal, which is how to lock Undo down. See [Authentication](./Auth-Guide.md#required-permissions).
+
+**Runs from a pipeline.** A pipeline creates Tasks as its build identity, not as the person who started it, so a person's Undo doesn't see those runs and a lead has to clean them up from the Recycle Bin. Whether the pipeline can undo its own runs has not yet been checked against a real organisation, so don't rely on it (tracked in issue #379).
 
 <!-- /atomize:section -->
 
@@ -382,7 +420,7 @@ Finishing it is a **Resume**: Atomize plans the Story's Tasks again from the Sto
 
 A stopped run lists, in one place, the Stories it left part-way through and those it never started, all ticked to finish together. A dry run that skipped partly created Stories lets you tick them to include them in the same run.
 
-- **CLI**: `atomize generate <template> --story <ids...> --resume`, then add `--execute`. The Template is optional when every named Story's Tasks record the same Catalog Template; Atomize refuses, asking you to name one, when they record different Templates, a Template file, a Template that no longer resolves, or nothing (hand-made Tasks, or Tasks made before Atomize recorded it). Naming a Template that differs from the recorded one still resumes, with a warning for each such Story (in the CLI, the VS Code Generate panel and Studio's Generate area). A stopped run prints this command with the Story IDs filled in, both kinds included. A dry run that skipped partly created Stories prints it twice: one for those Stories alone, and one (**To include them in this run**) for them together with the Stories it previewed.
+- **CLI**: `atomize generate <template> --story <ids...> --resume`, then add `--execute`. The Template is optional when every named Story's Tasks record the same Catalog Template; Atomize refuses, asking you to name one, when they record different Templates, a Template file, a Template that no longer resolves, or nothing (hand-made Tasks, or Tasks made before Atomize recorded it). Naming a Template that differs from the recorded one still resumes, with a warning for each such Story (in the CLI and the VS Code Generate panel<!-- atomize:feature studio -->, and in Studio's Generate area<!-- /atomize:feature -->). A stopped run prints this command with the Story IDs filled in, both kinds included. A dry run that skipped partly created Stories prints it twice: one for those Stories alone, and one (**To include them in this run**) for them together with the Stories it previewed.
 - **VS Code**: **Finish selected Stories** in the Generate Panel's result, **Include in this run** in its dry run, or switch on **Finish partly created Stories** in **Atomize: Generate**'s Story Browser to pick Stories yourself.
 <!-- atomize:feature studio -->
 - **Atomize Studio**: **Finish selected Stories** in the Generate result, **Include in this run** in its Preview, or tick **Finish partly created Stories** in the Story browser.

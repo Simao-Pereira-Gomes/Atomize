@@ -205,7 +205,7 @@ Runs the Generate Panel for the active Template. The panel first shows a dry-run
   <img alt="VS Code's confirmation dialog over the Generate Panel asking to create 6 tasks for 2 stories using the selected profile, with Cancel and Create Tasks buttons." src="../packages/website/public/vscode/generate-confirmation-light.png">
 </picture>
 
-Tasks are created only after step 6. While they're created, the panel shows how many Stories are done and how many Tasks were created, with **Cancel run** beside the spinner: it stops starting new work, and the result follows once the requests already sent come back. A long run is never cut off while it keeps creating Tasks; one that makes no progress for six minutes (for example because Azure DevOps stopped responding) stops the same way. A stopped run's result shows **STOPPED** and lists, ticked, each Story left partly created (with how many of its Tasks were created) and each Story it never started. **Finish selected Stories** resumes the ticked ones in one run. Otherwise the result shows **CREATED**, or **PARTIAL** when some Stories failed, with links to the Stories and Tasks in Azure DevOps. Tasks that were created stay in Azure DevOps even when the run fails.
+Tasks are created only after step 6. While they're created, the panel shows how many Stories are done and how many Tasks were created, with **Cancel run** beside the spinner: it stops starting new work, and the result follows once the requests already sent come back. A long run is never cut off while it keeps creating Tasks; one that makes no progress for six minutes (for example because Azure DevOps stopped responding) stops the same way. A stopped run's result shows **STOPPED** and lists, ticked, each Story left partly created (with how many of its Tasks were created) and each Story it never started. **Finish selected Stories** resumes the ticked ones in one run. Otherwise the result shows **CREATED**, or **PARTIAL** when some Stories failed, with links to the Stories and Tasks in Azure DevOps. Tasks that were created stay in Azure DevOps even when the run fails; to remove them, choose **Undo this run** in the result or see [Atomize: Undo a Generation Run](#atomize-undo-a-generation-run).
 
 When `excludeIfHasTasks` skips a Story that looks partly created, the dry run lists it unticked: tick it and choose **Include in this run** to preview it together with the other Stories, creating only its missing Tasks. When the dry run has nothing else, **Finish selected Stories** finishes the ticked ones. See [A Run Stopped Part-Way](./Workflows.md#a-run-stopped-part-way).
 
@@ -217,6 +217,14 @@ The panel won't offer creation when the dry run can't support it:
 - A Story that fails in the dry run blocks creation until you fix the error and run Generate again.
 
 Use Generate only when the previewed task plan is ready to create in the connected planning system.
+
+### Atomize: Undo a Generation Run
+
+Removes the Tasks one Generation Run created. Run **Atomize: Undo a Generation Run**, select a profile, and pick the run from the list of runs you made in the last 30 days (**Look further back** offers 90 days, a year or three years). A finished Generate result with created Tasks also offers **Undo this run**, which opens the same preview.
+
+The preview lists the Tasks that **will be removed** and those that **will be kept**, each kept Task with the reason: someone else created it, or it was changed after creation. Nothing is removed until you choose **Remove *N* Tasks**. **Cancel** while removing stops starting new deletes; the result says how many Tasks were not attempted and remain. Removed Tasks go to the Azure DevOps Recycle Bin. Removing needs the **Delete and restore work items** permission. How Undo decides, the marker on each Task and Pipeline runs are in [Undo A Generation Run](./Workflows.md#undo-a-generation-run).
+
+Finishing a stopped run records the Template to use. A VS Code Generate panel run records a Template that is a file, not a Catalog Template, so **Finish selected Stories** warns that the Template differs from the one recorded when you later name another; see [A Run Stopped Part-Way](./Workflows.md#a-run-stopped-part-way).
 
 <!-- /atomize:section -->
 
