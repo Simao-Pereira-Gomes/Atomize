@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { GenerateReport } from '../generate/generate-html.js';
-import { renderGenerateDrySuccess, renderGenerateLivePartial, renderGenerateLiveStopped, renderGenerateLiveSuccess, renderGenerateLiveRunning } from '../generate/generate-html.js';
+import { renderGenerateLoading, renderGenerateDrySuccess, renderGenerateLivePartial, renderGenerateLiveStopped, renderGenerateLiveSuccess, renderGenerateLiveRunning } from '../generate/generate-html.js';
 
 function makeDryReport(overrides?: Partial<GenerateReport>): GenerateReport {
 	return {
@@ -76,5 +76,30 @@ describe('Resume Template warnings (#375)', () => {
 
 	it('shows nothing when no Template differs', () => {
 		expect(renderGenerateDrySuccess(makeDryReport(), 'default', 'a.atomize.yaml', 'work')).not.toContain('Resuming with a different Template');
+	});
+});
+
+describe('renderGenerateLoading', () => {
+	const html = renderGenerateLoading('a.atomize.yaml', 'work', ['1', '2']);
+	it('keeps the by-ID caption, announced as a busy status', () => {
+		expect(html).toMatch(/<div class="skeleton-region" role="status" aria-busy="true">/);
+		expect(html).toContain('class="muted skeleton-caption"');
+		expect(html).toContain('Fetching 2 specific stories by ID');
+		expect(html).toContain('Running dry run against');
+		expect(html).toContain('GENERATE');
+	});
+	it('uses the filter caption without story IDs', () => {
+		expect(renderGenerateLoading('a.yaml', 'work')).toContain('Fetching matching stories from template filter');
+	});
+	it('shapes skeletons like the preview: summary bar, story cards with title bar and task rows, all aria-hidden', () => {
+		expect(html).toContain('class="skeleton skeleton-summary" aria-hidden="true"');
+		expect(html.match(/class="skeleton-story" aria-hidden="true"/g)).toHaveLength(3);
+		expect(html).toContain('skeleton-story-title');
+		expect(html).toContain('skeleton-task');
+	});
+	it('drops the spinner and honours reduced motion', () => {
+		expect(html).not.toContain('class="spinner"');
+		expect(html).toContain('prefers-reduced-motion: reduce');
+		expect(html).toContain('@keyframes skeleton-pulse');
 	});
 });

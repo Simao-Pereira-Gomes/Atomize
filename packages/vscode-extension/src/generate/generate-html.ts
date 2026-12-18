@@ -1,6 +1,6 @@
 import { fmtEstimate, withUnit } from '../estimate-format.js';
 import css from '../webview/styles.generated.css';
-import { PANEL_CSS } from '../webview/panel-css.js';
+import { PANEL_CSS, skeletonRegion, skeletonStoryCards } from '../webview/panel-css.js';
 
 // Types matching CLI AtomizationReport JSON output
 
@@ -662,12 +662,8 @@ export function renderGenerateLoading(fileName: string, profile: string, storyId
 	const fetchingNote = storyIds && storyIds.length > 0
 		? `Fetching ${storyIds.length} specific ${storyIds.length === 1 ? 'story' : 'stories'} by ID`
 		: 'Fetching matching stories from template filter';
-	const body = `${header}
-<div style="display:flex;align-items:center;gap:10px;padding:16px 0;color:var(--vscode-descriptionForeground)">
-  <div class="spinner"></div>
-  <span style="font-size:.9em">Running dry run against <strong style="color:var(--vscode-editor-foreground)">${esc(profile)}</strong>…</span>
-</div>
-<div style="font-size:.8em;color:var(--vscode-descriptionForeground);padding-left:24px;margin-top:2px">${fetchingNote}</div>`;
+	const caption = `Running dry run against <strong>${esc(profile)}</strong>…<br>${fetchingNote}`;
+	const body = `${header}${skeletonRegion(caption, `<div class="skeleton skeleton-summary" aria-hidden="true"></div><div class="skeleton skeleton-meta" aria-hidden="true"></div>${skeletonStoryCards()}`)}`;
 	return page('Atomize: Generate · Dry Run', body, '');
 }
 

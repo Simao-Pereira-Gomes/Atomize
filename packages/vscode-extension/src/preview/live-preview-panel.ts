@@ -11,7 +11,7 @@ import type { CredentialResolver } from '../profiles/credential-resolver.js';
 import { pickProfile } from '../profiles/profile-picker.js';
 import type { ProfileStore } from '../profiles/profile-store.js';
 import { browseStories, prepareTemplateStoryBrowser } from '../stories/story-browser.js';
-import { renderLivePreviewError, renderLivePreviewResults } from './live-preview-html.js';
+import { renderLivePreviewError, renderLivePreviewLoading, renderLivePreviewResults } from './live-preview-html.js';
 
 interface SwitchModeMessage { type: 'switchMode'; mode: 'default' | 'compact'; }
 interface RerunMessage { type: 'rerun'; }
@@ -125,7 +125,7 @@ export class LivePreviewPanel {
 
 	private async _run(storyId: string, profile: string): Promise<void> {
 		const fileName = basename(this._fileUri.fsPath);
-		this._panel.webview.html = `<!DOCTYPE html><html><body style="color:var(--vscode-editor-foreground);padding:16px">Running…</body></html>`;
+		this._panel.webview.html = renderLivePreviewLoading(fileName);
 
 		const outcome = await runLivePreview(this._credentialResolver, profile, this._fileUri, storyId);
 
