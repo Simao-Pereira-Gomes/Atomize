@@ -20,25 +20,50 @@ const baseOptions: GenerateCommandOptions = {
   story: ["1", "2"],
 };
 
-async function run(templateArg: string | undefined, recorded: { ok: true; ref: string } | { ok: false; message: string }) {
+function authRequiringPlatform() {
+  const calls: string[] = [];
+  let authenticated = false;
+  return {
+    calls,
+    authenticate: async () => {
+      calls.push("authenticate");
+      authenticated = true;
+    },
+    getPlatformMetadata: () => ({ name: "Fake", version: "1" }),
+    queryWorkItems: async () => {
+      if (!authenticated) throw new Error("Not authenticated. Call authenticate() first.");
+      calls.push("query");
+      return [];
+    },
+  };
+}
+
+async function run(
+  templateArg: string | undefined,
+  recorded: { ok: true; ref: string } | { ok: false; message: string },
+  platformFake: ReturnType<typeof authRequiringPlatform> = authRequiringPlatform(),
+) {
   const loaded: string[] = [];
   const cancelled: string[] = [];
-  const workflowOptions: Array<{ templateSource?: unknown }> = [];
+  const workflowOptions: Array<{ templateSource?: unknown; connected?: boolean }> = [];
   const output = { print: () => {}, info: () => {}, warn: () => {}, cancel: (m: string) => { cancelled.push(m); }, outro: () => {} };
   const deps = {
     promptMissingArgs: async (arg: string | undefined) => ({ templatePath: arg, platform: "mock", dryRun: true }),
     getNonInteractiveLiveExecutionError,
-    resolveRecordedTemplate: async () => recorded,
+    resolveRecordedTemplate: async (p: { queryWorkItems(f: unknown): Promise<unknown> }) => {
+      await p.queryWorkItems({});
+      return recorded;
+    },
     loadTemplate: async (path: string) => {
       loaded.push(path);
       return { name: "T" };
     },
     parseConcurrency: () => ({ storyConcurrency: 1, taskConcurrency: 1, dependencyConcurrency: 1 }),
-    initPlatform: async () => ({}),
+    initPlatform: async () => platformFake,
     resolveNormalization: async () => false,
     renderFilterCriteria: () => {},
     confirmLiveExecution: async () => {},
-    runWorkflow: async (_t: unknown, _p: unknown, options: { templateSource?: unknown }) => {
+    runWorkflow: async (_t: unknown, _p: unknown, options: { templateSource?: unknown; connected?: boolean }) => {
       workflowOptions.push(options);
       return {};
     },
@@ -60,7 +85,7 @@ async function run(templateArg: string | undefined, recorded: { ok: true; ref: s
   } catch (e) {
     error = e;
   }
-  return { loaded, cancelled, workflowOptions, error };
+  return { loaded, cancelled, workflowOptions, error, platformFake };
 }
 
 describe("generate --resume --story without a Template", () => {
@@ -68,6 +93,13 @@ describe("generate --resume --story without a Template", () => {
     const result = await run(undefined, { ok: true, ref: "template:backend-api" });
     expect(result.loaded).toEqual(["template:backend-api"]);
     expect(result.workflowOptions[0]?.templateSource).toEqual({ kind: "catalog", ref: "backend-api" });
+  });
+
+  test("authenticates before reading the recorded Template, and only once", async () => {
+    const result = await run(undefined, { ok: true, ref: "template:backend-api" });
+    expect(result.error).toBeUndefined();
+    expect(result.platformFake.calls).toEqual(["authenticate", "query"]);
+    expect(result.workflowOptions[0]?.connected).toBe(true);
   });
 
   test("refuses with the reason when the Stories don't record one usable Template", async () => {

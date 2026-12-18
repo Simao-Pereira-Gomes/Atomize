@@ -14,6 +14,7 @@ import { RunTimings } from "@sppg2001/atomize-core/utils/run-timings";
 import chalk from "chalk";
 import type { Config } from "@/config/config";
 import type { CommandOutputPolicy } from "../utilities/command-output";
+import { connectPlatform } from "../orchestrator/atomize-orchestrator";
 import { ExitCode, ExitError } from "../utilities/exit-codes";
 import type { OutputSink } from "../utilities/output-sink";
 import type { PromptDriver } from "../utilities/prompt-driver";
@@ -113,6 +114,8 @@ export interface GenerateCommandApplicationDeps {
       jsonStream?: boolean;
       templateSource?: TemplateSource;
       timings?: RunTimings;
+      /** The platform is already authenticated; the workflow must not connect again. */
+      connected?: boolean;
     },
     output: OutputSink,
   ): Promise<AtomizationReport>;
@@ -190,8 +193,12 @@ export async function runGenerateCommandApplication(input: {
   // A Resume that names no Template needs the platform first, to read what the Stories' Tasks record.
   let platformAdapter: Awaited<ReturnType<typeof connect>> | undefined;
   let templatePath = namedTemplatePath;
+  let connected = false;
   if (templatePath === undefined) {
     platformAdapter = await connect();
+    // Reading Stories needs an authenticated platform; the workflow then skips its own connect.
+    await connectPlatform(platformAdapter, { isTTYSession, profileLabel: options.profile }, output);
+    connected = true;
     const recorded = await deps.resolveRecordedTemplate(platformAdapter, options.story ?? []);
     if (!recorded.ok) {
       output.cancel(sanitizeTty(recorded.message));
@@ -253,6 +260,7 @@ export async function runGenerateCommandApplication(input: {
         jsonStream: options.jsonStream,
         templateSource: templateSourceOf(templatePath),
         timings,
+        connected,
       },
       output,
     );

@@ -25,6 +25,8 @@ export interface GenerateWorkflowOptions {
   jsonStream?: boolean;
   templateSource?: TemplateSource;
   timings?: RunTimings;
+  /** The caller already authenticated the platform. */
+  connected?: boolean;
 }
 
 export async function runGenerateWorkflow(
@@ -34,9 +36,11 @@ export async function runGenerateWorkflow(
   output: OutputSink,
 ): Promise<AtomizationReport> {
   const { timings } = options;
-  await timePhase(timings, "connect", () =>
-    connectPlatform(platform, { isTTYSession: options.isTTYSession, profileLabel: options.profileLabel }, output),
-  );
+  if (!options.connected) {
+    await timePhase(timings, "connect", () =>
+      connectPlatform(platform, { isTTYSession: options.isTTYSession, profileLabel: options.profileLabel }, output),
+    );
+  }
 
   await timePhase(timings, "fieldSchema", () => validateCustomFieldsPreFlight(template, platform));
 
