@@ -1,5 +1,5 @@
-import type { TemplateSource } from "@sppg2001/atomize-core/core/provenance";
 import type { AtomizationReport } from "@sppg2001/atomize-core/core/atomizer";
+import type { TemplateSource } from "@sppg2001/atomize-core/core/provenance";
 import type {
   GenerationPlatform,
   PlatformAuthenticator,

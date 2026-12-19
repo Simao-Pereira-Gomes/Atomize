@@ -1,14 +1,14 @@
 import type { Config } from "@config/config";
-import { PlatformFactory } from "@sppg2001/atomize-core/platforms/platform-factory";
-import { supportsUndo, type UndoPlatform } from "@sppg2001/atomize-core/platforms/interfaces/undo-platform";
 import type { PlatformType } from "@sppg2001/atomize-core/platforms/interfaces/platform.interface";
+import { supportsUndo, type UndoPlatform } from "@sppg2001/atomize-core/platforms/interfaces/undo-platform";
+import { PlatformFactory } from "@sppg2001/atomize-core/platforms/platform-factory";
 import { getErrorMessage } from "@sppg2001/atomize-core/utils/errors";
 import { Command } from "commander";
 import { tracked } from "@/cli/telemetry/tracked";
 import { ExitCode, ExitError } from "@/cli/utilities/exit-codes";
 import { createPromptDriver } from "@/cli/utilities/prompt-driver";
 import { isInteractiveTerminal, sanitizeTty } from "@/cli/utilities/prompt-utilities";
-import { type UndoCommandOptions, type UndoOutcome, runUndoApplication } from "./undo-application";
+import { runUndoApplication, type UndoCommandOptions, type UndoOutcome } from "./undo-application";
 
 export async function connectUndoPlatform(options: UndoCommandOptions, config: Config): Promise<UndoPlatform> {
   const profile = options.profile ?? config.profile;

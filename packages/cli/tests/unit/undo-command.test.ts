@@ -4,10 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Atomizer } from "@sppg2001/atomize-core/core/atomizer";
 import { MockPlatformAdapter } from "@sppg2001/atomize-core/platforms/adapters/mock/mock.adapter";
+import { supportsUndo } from "@sppg2001/atomize-core/platforms/interfaces/undo-platform";
 import type { TaskTemplate } from "@sppg2001/atomize-core/templates/schema";
 import { connectUndoPlatform } from "@/cli/commands/undo.command";
-import { supportsUndo } from "@sppg2001/atomize-core/platforms/interfaces/undo-platform";
-import { type UndoCommandOptions, runUndoApplication } from "@/cli/commands/undo-application";
+import { runUndoApplication, type UndoCommandOptions } from "@/cli/commands/undo-application";
 import { ExitCode } from "@/cli/utilities/exit-codes";
 
 const template: TaskTemplate = {

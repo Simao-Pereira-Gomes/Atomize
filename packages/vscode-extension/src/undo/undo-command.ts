@@ -1,14 +1,14 @@
+import type { UndoRunSummary } from '@sppg2001/atomize-core/core/undo';
 import { supportsUndo } from '@sppg2001/atomize-core/platforms/interfaces/undo-platform';
 import { workItemEditUrl } from '@sppg2001/atomize-core/utils/url';
-import type { UndoRunSummary } from '@sppg2001/atomize-core/core/undo';
 import * as vscode from 'vscode';
 import { getDefaultProfile } from '../config/atomize-configuration.js';
 import type { CredentialResolver } from '../profiles/credential-resolver.js';
 import { pickProfile } from '../profiles/profile-picker.js';
 import type { ProfileStore } from '../profiles/profile-store.js';
 import { telemetry } from '../telemetry/extension-telemetry.js';
-import { coreUndoOperations, UndoPanel, type UndoOperations } from './undo-panel.js';
-import { templateLabel, type TaskLink } from './undo-html.js';
+import { type TaskLink, templateLabel } from './undo-html.js';
+import { coreUndoOperations, type UndoOperations, UndoPanel } from './undo-panel.js';
 
 export const UNDO_UNSUPPORTED_MESSAGE = 'Undo is not available for this connection: its platform does not support it yet.';
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test';
-import { baseVscodeMock } from './vscode-test-helpers.js';
 import { renderGenerateLiveSuccess } from '../generate/generate-html.js';
+import { baseVscodeMock } from './vscode-test-helpers.js';
 
 let importCounter = 0;
 

@@ -1,6 +1,7 @@
 import { basename } from 'node:path';
 import { Atomizer } from '@sppg2001/atomize-core';
 import { type AtomizationReport, DEFAULT_GENERATION_STALL_TIMEOUT_MS, type ProgressEvent } from '@sppg2001/atomize-core/core/atomizer';
+import { supportsUndo } from '@sppg2001/atomize-core/platforms/interfaces/undo-platform';
 import { AuthError } from '@sppg2001/atomize-core/utils/errors';
 import * as vscode from 'vscode';
 import { isAtomizeDocument } from '../authoring/language-detection.js';
@@ -12,7 +13,6 @@ import type { CredentialResolver } from '../profiles/credential-resolver.js';
 import { pickProfile } from '../profiles/profile-picker.js';
 import type { ProfileStore } from '../profiles/profile-store.js';
 import { browseStories, prepareTemplateStoryBrowser, type StoryPick } from '../stories/story-browser.js';
-import { supportsUndo } from '@sppg2001/atomize-core/platforms/interfaces/undo-platform';
 import { parseStoryIds } from '../stories/story-browser-model.js';
 import { type Ending, telemetry } from '../telemetry/extension-telemetry.js';
 import type { GenerateReport } from './generate-html.js';

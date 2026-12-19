@@ -6,9 +6,8 @@ import {
 } from "@clack/prompts";
 import type { Config } from "@config/config";
 import { logger } from "@config/logger";
-import { findTemplateFilesNamed } from "./resume-template-files";
-import { resolveRecordedTemplate } from "@sppg2001/atomize-core/core/resume-template";
 import { type AtomizationReport, type Atomizer, DEFAULT_STORY_CONCURRENCY } from "@sppg2001/atomize-core/core/atomizer";
+import { resolveRecordedTemplate } from "@sppg2001/atomize-core/core/resume-template";
 import type {
   GenerationPlatform,
   PlatformAuthenticator,
@@ -44,6 +43,7 @@ import {
   sanitizeTty,
   selectOrAutocomplete,
 } from "@/cli/utilities/prompt-utilities";
+import { findTemplateFilesNamed } from "./resume-template-files";
 
 
 export function getNonInteractiveLiveExecutionError(options: {

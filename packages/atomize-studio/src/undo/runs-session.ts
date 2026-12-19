@@ -1,8 +1,8 @@
 // The Studio-wide session of Recent Generation Runs: owned by the shell so the Generate Area's result
 // screen (can this run be undone?) and the Runs Area (the list) agree. Not part of Navigation History.
 import { type Accessor, createSignal } from "solid-js";
-import { listUndoRuns } from "../sidecar/sidecar-client";
 import type { RecentRunsState } from "../components/RecentRunsPanel";
+import { listUndoRuns } from "../sidecar/sidecar-client";
 import { lookbackSince, runsNeedLoad } from "./undo";
 
 export type RunsSession = ReturnType<typeof createRunsSession>;

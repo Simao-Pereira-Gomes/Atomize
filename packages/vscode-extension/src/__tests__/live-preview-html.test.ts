@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { AtomizationReport } from '../preview/live-preview-html.js';
-import { renderLivePreviewLoading, renderLivePreviewError, renderLivePreviewResults } from '../preview/live-preview-html.js';
+import { renderLivePreviewError, renderLivePreviewLoading, renderLivePreviewResults } from '../preview/live-preview-html.js';
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 

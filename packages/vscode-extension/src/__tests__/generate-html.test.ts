@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { GenerateReport } from '../generate/generate-html.js';
-import { renderGenerateLoading, renderGenerateDrySuccess, renderGenerateLivePartial, renderGenerateLiveStopped, renderGenerateLiveSuccess, renderGenerateLiveRunning } from '../generate/generate-html.js';
+import { renderGenerateDrySuccess, renderGenerateLivePartial, renderGenerateLiveRunning, renderGenerateLiveStopped, renderGenerateLiveSuccess, renderGenerateLoading } from '../generate/generate-html.js';
 
 function makeDryReport(overrides?: Partial<GenerateReport>): GenerateReport {
 	return {

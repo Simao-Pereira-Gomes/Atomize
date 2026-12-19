@@ -1,4 +1,3 @@
-import type { TemplateSource } from "@sppg2001/atomize-core/core/provenance";
 import { log, progress } from "@clack/prompts";
 import { logger } from "@config/logger";
 import { logger as coreLogger, silently } from "@sppg2001/atomize-core";
@@ -8,6 +7,7 @@ import {
   DEFAULT_GENERATION_STALL_TIMEOUT_MS,
   type ProgressEvent,
 } from "@sppg2001/atomize-core/core/atomizer";
+import type { TemplateSource } from "@sppg2001/atomize-core/core/provenance";
 import type {
   GenerationPlatform,
   PlatformAuthenticator,

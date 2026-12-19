@@ -1,5 +1,5 @@
-import * as undoCore from '@sppg2001/atomize-core/core/undo';
 import type { ExecuteUndoOptions, ListRunsOptions, UndoPlan, UndoResult, UndoRunSummary } from '@sppg2001/atomize-core/core/undo';
+import * as undoCore from '@sppg2001/atomize-core/core/undo';
 import type { UndoPlatform } from '@sppg2001/atomize-core/platforms/interfaces/undo-platform';
 import * as vscode from 'vscode';
 import { telemetry } from '../telemetry/extension-telemetry.js';

@@ -1,6 +1,6 @@
 import type { ProvenanceTemplate } from '@sppg2001/atomize-core/core/provenance';
-import { PANEL_CSS, skeletonRegion } from '../webview/panel-css.js';
 import type { KeptReason, UndoPlan, UndoResult, UndoTask } from '@sppg2001/atomize-core/core/undo';
+import { PANEL_CSS, skeletonRegion } from '../webview/panel-css.js';
 
 /** Links a Task to its page on the platform; undefined when the profile gives none. */
 export type TaskLink = (taskId: string) => string | undefined;

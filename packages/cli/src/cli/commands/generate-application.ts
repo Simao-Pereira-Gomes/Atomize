@@ -1,9 +1,9 @@
-import type { RecordedTemplate } from "@sppg2001/atomize-core/core/resume-template";
-import { type TemplateSource, templateSourceOf } from "@sppg2001/atomize-core/core/provenance";
 import { writeFile } from "node:fs/promises";
 import { logger } from "@config/logger";
 import type { AtomizationReport } from "@sppg2001/atomize-core/core/atomizer";
+import { type TemplateSource, templateSourceOf } from "@sppg2001/atomize-core/core/provenance";
 import { writeReportFile } from "@sppg2001/atomize-core/core/report-formatter";
+import type { RecordedTemplate } from "@sppg2001/atomize-core/core/resume-template";
 import type {
   GenerationPlatform,
   PlatformAuthenticator,
@@ -13,8 +13,8 @@ import type { TaskTemplate } from "@sppg2001/atomize-core/templates/schema";
 import { RunTimings } from "@sppg2001/atomize-core/utils/run-timings";
 import chalk from "chalk";
 import type { Config } from "@/config/config";
-import type { CommandOutputPolicy } from "../utilities/command-output";
 import { connectPlatform } from "../orchestrator/atomize-orchestrator";
+import type { CommandOutputPolicy } from "../utilities/command-output";
 import { ExitCode, ExitError } from "../utilities/exit-codes";
 import type { OutputSink } from "../utilities/output-sink";
 import type { PromptDriver } from "../utilities/prompt-driver";

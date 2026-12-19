@@ -1,6 +1,6 @@
 import { fmtEstimate, withUnit } from '../estimate-format.js';
-import css from '../webview/styles.generated.css';
 import { PANEL_CSS, skeletonRegion, skeletonStoryCards } from '../webview/panel-css.js';
+import css from '../webview/styles.generated.css';
 
 // Types matching CLI AtomizationReport JSON output
 

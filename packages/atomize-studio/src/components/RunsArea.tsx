@@ -1,9 +1,9 @@
 import { type Accessor, createSignal, Match, onMount, Show, Switch } from "solid-js";
+import type { RunsSession } from "../undo/runs-session";
+import { lookbackSince, runsAreaView } from "../undo/undo";
 import type { GroundingSession } from "./GroundingSettings";
 import { RecentRunsPanel } from "./RecentRunsPanel";
 import { UndoRunPanel } from "./UndoRunPanel";
-import type { RunsSession } from "../undo/runs-session";
-import { lookbackSince, runsAreaView } from "../undo/undo";
 
 /** The Runs Area: Recent Generation Runs and Undo. Always reachable; explains why when there is nothing to show. */
 export function RunsArea(props: { sidecarAvailable: Accessor<boolean>; grounding: GroundingSession; runs: RunsSession; onManageProjects: () => void }) {
