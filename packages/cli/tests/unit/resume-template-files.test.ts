@@ -23,6 +23,6 @@ describe("findTemplateFilesNamed", () => {
     await writeFile(join(dir, "nested", "deep.yaml"), "name: Checkout\n");
     await writeFile(join(project, "again.yml"), "name: Checkout\n");
     const found = await findTemplateFilesNamed("Checkout", [dir, project], dir);
-    expect(found).toEqual(["./checkout.atomize.yaml", "project/again.yml"]);
+    expect(found).toEqual(["./checkout.atomize.yaml", join("project", "again.yml")]);
   });
 });

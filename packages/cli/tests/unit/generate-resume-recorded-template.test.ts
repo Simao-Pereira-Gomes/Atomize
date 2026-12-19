@@ -191,7 +191,8 @@ describe("generate --resume --story without a Template", () => {
       const result = await run(undefined, file("Evil\u001b[31m name"), undefined, { files: ["./my file's.yaml\u001b[2J"] });
       const message = result.cancelled[0] ?? "";
       expect(message).not.toContain("\u001b");
-      expect(message).toContain("'./my file'\\''s.yaml");
+      // shellArg quotes per platform: double quotes on Windows, single quotes elsewhere
+      expect(message).toContain(process.platform === "win32" ? '"./my file\'s.yaml"' : "'./my file'\\''s.yaml");
     });
   });
 
