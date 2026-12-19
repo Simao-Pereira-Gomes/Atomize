@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { AtomizationReport } from '../preview/live-preview-html.js';
-import { renderLivePreviewError, renderLivePreviewResults } from '../preview/live-preview-html.js';
+import { renderLivePreviewError, renderLivePreviewLoading, renderLivePreviewResults } from '../preview/live-preview-html.js';
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
@@ -158,5 +158,19 @@ describe('estimate unit labels', () => {
 	it('shows the raw Story Estimate without a unit', () => {
 		const html = renderLivePreviewResults(makeReport(), 'default', 'templates/auth.atomize.yaml');
 		expect(html).toContain('Story Estimate: 8');
+	});
+});
+
+describe('renderLivePreviewLoading', () => {
+	const html = renderLivePreviewLoading('a.atomize.yaml');
+	it('shows the Running… caption as a busy status over aria-hidden skeletons, with no spinner', () => {
+		expect(html).toContain('Live Preview');
+		expect(html).toContain('a.atomize.yaml');
+		expect(html).toMatch(/<div class="skeleton-region" role="status" aria-busy="true">/);
+		expect(html).toContain('<p class="muted skeleton-caption">Running…</p>');
+		expect(html).toContain('class="skeleton skeleton-summary" aria-hidden="true"');
+		expect(html).toContain('class="skeleton-story" aria-hidden="true"');
+		expect(html).toContain('prefers-reduced-motion: reduce');
+		expect(html).not.toContain('class="spinner"');
 	});
 });

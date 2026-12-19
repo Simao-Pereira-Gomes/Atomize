@@ -2,6 +2,7 @@ import * as azdev from "azure-devops-node-api";
 import {
   QueryExpand,
   type QueryHierarchyItem,
+  type WorkItem as AzureWorkItem,
   TreeStructureGroup,
   WorkItemErrorPolicy,
   WorkItemExpand,
@@ -24,6 +25,7 @@ import type {
 } from "../../interfaces/platform.interface";
 import type { CreateTasksOptions, QueryWorkItemsOptions } from "../../interfaces/platform-capabilities";
 import type { StorySearch } from "../../interfaces/story-search.interface";
+import { trimTrailingSlashes } from "../../../utils/url";
 import type {
   BatchTaskDefinition,
   TaskDefinition,
@@ -33,6 +35,7 @@ import { FieldSchemaService } from "./azure-devops-field-schema.service.js";
 import { AZURE_DEVOPS_ESTIMATION_DEFAULTS } from "./estimation-defaults";
 import { RequestThrottle, withRequestThrottle } from "./request-throttle";
 import { buildCreateTaskPatch, buildDependencyLinkPatch, type TaskPatch } from "./task-patch-builder";
+import type { TaskRevision, UndoPlatform } from "../../interfaces/undo-platform";
 import { convertWorkItem } from "./work-item-mapper";
 import { buildWorkItemWiqlQuery, pickCurrentAndNextSprint } from "./work-item-query";
 import { AzureDevOpsWorkItemRetrieval } from "./work-item-retrieval";
@@ -58,6 +61,8 @@ interface WorkItemBatchResponse {
 }
 
 /** The Wiki Pages Batch REST resource's location ID, as azure-devops-node-api's WikiApi uses it. */
+/** Work Items fetched per request when Undo reads the Tasks it listed (Azure DevOps allows 200). */
+const UNDO_FETCH_BATCH = 200;
 const WIKI_PAGES_BATCH_LOCATION = "71323c46-2592-4398-8771-ced73dd87207";
 
 /**
@@ -97,7 +102,7 @@ export interface AzureDevOpsConfig extends PlatformConfig {
  * Azure DevOps Platform Adapter
  * Connects to Azure DevOps Services using the REST API
  */
-export class AzureDevOpsAdapter implements IPlatformAdapter {
+export class AzureDevOpsAdapter implements IPlatformAdapter, UndoPlatform {
   /** Each created Task's predecessors go in its create request (see buildCreateTaskPatch). */
   readonly createsDependencyLinksWithTasks = true;
 
@@ -160,7 +165,7 @@ export class AzureDevOpsAdapter implements IPlatformAdapter {
       );
 
       this.connection = new azdev.WebApi(
-        this.config.organizationUrl.replace(/\/+$/, ""),
+        trimTrailingSlashes(this.config.organizationUrl),
         authHandler,
       );
 
@@ -188,6 +193,106 @@ export class AzureDevOpsAdapter implements IPlatformAdapter {
       throw new UnknownError("Not connected to Azure DevOps");
     }
     return this.connectUserEmail;
+  }
+
+  /**
+   * The identity Atomize acts as, in the form `getTaskRevisions` reports `changedBy` (the account's
+   * sign-in name, lower-cased), so the two compare equal.
+   */
+  async getCurrentIdentity(): Promise<string> {
+    const account = (await this.getConnectUserEmail()).trim();
+    if (!account) {
+      throw new PlatformError("Azure DevOps did not say which account this connection acts as, so Undo cannot tell which Tasks are yours.", "azure-devops");
+    }
+    return account.toLowerCase();
+  }
+
+  /**
+   * The Tasks the connected account created on or after `since`. WIQL can't filter on link comments
+   * (TF51005), so this selects by creator and date, then reads each Task's relations for its parent
+   * and the comment on the parent link. Only Tasks with a parent-link comment come back.
+   */
+  async listTasksCreatedSince(since: Date): Promise<WorkItem[]> {
+    this.ensureAuthenticated();
+    const witApi = this.requireWitApi();
+    try {
+      // WIQL compares dates at day precision and rejects a time component, so send the UTC day one
+      // day early (timezone safety); the precise `since` cut happens client-side below.
+      const wiqlDay = new Date(Date.UTC(since.getUTCFullYear(), since.getUTCMonth(), since.getUTCDate() - 1)).toISOString().slice(0, 10);
+      const query =
+        "SELECT [System.Id] FROM WorkItems " +
+        `WHERE [System.TeamProject] = '${this.config.project.replace(/'/g, "''")}' ` +
+        `AND [System.WorkItemType] = '${this.getEstimationDefaults().taskWorkItemType.replace(/'/g, "''")}' ` +
+        "AND [System.CreatedBy] = @Me " +
+        `AND [System.CreatedDate] >= '${wiqlDay}' ` +
+        "ORDER BY [System.CreatedDate] DESC";
+      const result = await witApi.queryByWiql({ query }, { project: this.config.project, team: this.config.team });
+      const ids = (result.workItems ?? []).map((ref) => ref.id).filter((id): id is number => id !== undefined);
+      const batches: number[][] = [];
+      for (let i = 0; i < ids.length; i += UNDO_FETCH_BATCH) batches.push(ids.slice(i, i + UNDO_FETCH_BATCH));
+      const fetched: AzureWorkItem[] = [];
+      await runWithConcurrency(batches, 3, async (batch) => {
+        // Omit: a Task deleted since the query comes back as null instead of failing the whole list.
+        const items = await witApi.getWorkItems(batch, undefined, undefined, WorkItemExpand.Relations, WorkItemErrorPolicy.Omit, this.config.project);
+        fetched.push(...(items ?? []).filter((item): item is AzureWorkItem => item !== null && item !== undefined));
+      });
+      return fetched
+        .map((item) => convertWorkItem(item, this.config.organizationUrl))
+        .filter((task) => task.parentLinkComment !== undefined && (task.createdDate?.getTime() ?? 0) >= since.getTime());
+    } catch (error) {
+      throw new PlatformError(`Failed to list the Tasks you created from Azure DevOps: ${sanitizeAzureErrorMessage(error)}`, "azure-devops");
+    }
+  }
+
+  /**
+   * The Work Item's revisions, oldest first. `rev` is `System.Rev`: Atomize writes a Task and its
+   * links in its creation request, so Rev 1 means untouched. Editing a link comment adds no
+   * revision, so it can't be seen here (spike #361).
+   */
+  async getTaskRevisions(id: string): Promise<TaskRevision[]> {
+    this.ensureAuthenticated();
+    const numericId = parseInt(id, 10);
+    if (Number.isNaN(numericId)) throw new PlatformError(`Invalid Work Item ID: ${id}`, "azure-devops");
+    try {
+      const revisions = await this.requireWitApi().getRevisions(numericId, undefined, undefined, undefined, this.config.project);
+      return revisions
+        .map((revision): TaskRevision => {
+          const fields = revision.fields ?? {};
+          const by = fields["System.ChangedBy"];
+          const changedBy = typeof by === "string" ? by : (by?.uniqueName ?? by?.displayName ?? "");
+          return {
+            rev: Number(fields["System.Rev"] ?? revision.rev ?? 0),
+            changedBy: changedBy.toLowerCase(),
+            changedDate: new Date(fields["System.ChangedDate"] ?? 0),
+          };
+        })
+        .sort((a, b) => a.rev - b.rev);
+    } catch (error) {
+      throw new PlatformError(`Failed to read the history of work item ${id}: ${sanitizeAzureErrorMessage(error)}`, "azure-devops");
+    }
+  }
+
+  /** Deletes to the Recycle Bin (not destroyed); a restricted account gets a message naming the permission. */
+  async deleteTaskToRecycleBin(id: string): Promise<void> {
+    this.ensureAuthenticated();
+    const numericId = parseInt(id, 10);
+    if (Number.isNaN(numericId)) throw new PlatformError(`Invalid Work Item ID: ${id}`, "azure-devops");
+    try {
+      await this.requireWitApi().deleteWorkItem(numericId, this.config.project, false);
+    } catch (error) {
+      if ((error as { statusCode?: unknown })?.statusCode === 403) {
+        throw new PlatformError(
+          `Azure DevOps refused to delete work item ${id}. Undo needs the "Delete and restore work items" permission in this project; ask a project administrator to grant it.`,
+          "azure-devops",
+        );
+      }
+      throw new PlatformError(`Failed to delete work item ${id}: ${sanitizeAzureErrorMessage(error)}`, "azure-devops");
+    }
+  }
+
+  private requireWitApi(): IWorkItemTrackingApi {
+    if (!this.witApi) throw new UnknownError("Work Item Tracking API not initialized");
+    return this.witApi;
   }
 
   /**
@@ -562,7 +667,7 @@ export class AzureDevOpsAdapter implements IPlatformAdapter {
   ): Promise<WorkItemBatchResponse[] | "failed" | "unavailable"> {
     const rest = this.connection?.rest;
     if (!rest) throw new UnknownError("Not connected to Azure DevOps");
-    const url = `${this.config.organizationUrl.replace(/\/+$/, "")}/_apis/wit/$batch?api-version=7.1`;
+    const url = `${trimTrailingSlashes(this.config.organizationUrl)}/_apis/wit/$batch?api-version=7.1`;
     try {
       const response = await this.throttle.run(
         async () => {
@@ -693,7 +798,7 @@ export class AzureDevOpsAdapter implements IPlatformAdapter {
         numericId,
         undefined,
         undefined,
-        WorkItemExpand.All,
+        WorkItemExpand.Relations,
         this.config.project,
       );
 

@@ -112,6 +112,7 @@ impl SidecarRelay {
             // straight to the frontend as a Tauri event instead of matching a pending call.
             Some("ai.progress") => { let _ = self.app.emit("ai-draft-progress", value.get("params")); return; }
             Some("generate.progress") => { let _ = self.app.emit("generate-run-progress", value.get("params")); return; }
+            Some("undo.progress") => { let _ = self.app.emit("undo-progress", value.get("params")); return; }
             _ => {}
         }
         let Some(id) = value.get("id").and_then(Value::as_u64) else { return };
@@ -165,6 +166,26 @@ impl SidecarRelay {
 
     pub fn cancel_generate(&self, run_id: &str) -> Result<(), SidecarError> {
         let Some(id) = self.requests.id_for_cancel(run_id) else { return Ok(()); };
+        self.send_cancel(id)
+    }
+
+    /// `undo.plan` is cancelled like Online Validation: the response is abandoned (ADR-0054).
+    pub async fn plan_undo(&self, plan_id: String, params: Value) -> Result<Value, SidecarError> {
+        self.request_with_cancel_key("undo.plan", params, Some(&plan_id)).await
+    }
+
+    pub fn cancel_undo_plan(&self, plan_id: &str) -> Result<(), SidecarError> {
+        self.cancel_by_key(plan_id)
+    }
+
+    /// `undo.execute` is cancelled like `generate.run`: it stops starting deletes and still answers
+    /// with what it did, so its waiter stays.
+    pub async fn execute_undo(&self, undo_id: String, params: Value) -> Result<Value, SidecarError> {
+        self.request_with_cancel_key("undo.execute", params, Some(&undo_id)).await
+    }
+
+    pub fn cancel_undo_execute(&self, undo_id: &str) -> Result<(), SidecarError> {
+        let Some(id) = self.requests.id_for_cancel(undo_id) else { return Ok(()); };
         self.send_cancel(id)
     }
 

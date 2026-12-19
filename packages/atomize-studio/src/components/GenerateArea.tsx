@@ -3,11 +3,14 @@ import { type CatalogItem, parseCatalogItems } from "../catalog/catalog-item";
 import { pickLocalFile } from "../files/pick-local-file";
 import { buildMockStoryJson, type InspectResult, type PreviewResult, type PreviewSource, parseInspectResult, parsePreviewResult, previewSourceLabel, previewSourceValue } from "../generate/preview";
 import { inspectPreview, listCatalogItems, runMockPreview, SidecarRequestError } from "../sidecar/sidecar-client";
+import type { RunsSession } from "../undo/runs-session";
+import { lookbackSince } from "../undo/undo";
 import { GenerateLiveArea } from "./GenerateLiveArea";
 import { type GenerateMode, GenerateModeToggle } from "./GenerateModeToggle";
 import { GenerateMockPreview } from "./GeneratePreviewVariants";
 import { GenerateSourcePicker } from "./GenerateSourcePicker";
 import type { GroundingSession } from "./GroundingSettings";
+import { UndoRunPanel } from "./UndoRunPanel";
 
 type CatalogTemplateItem = Extract<CatalogItem, { kind: "template" }>;
 
@@ -28,7 +31,7 @@ type RunState =
   | { kind: "ready"; result: PreviewResult }
   | { kind: "error"; message: string };
 
-export function GenerateArea(props: { sidecarAvailable: Accessor<boolean>; grounding: GroundingSession }) {
+export function GenerateArea(props: { sidecarAvailable: Accessor<boolean>; grounding: GroundingSession; runs: RunsSession }) {
   const [source, setSource] = createSignal<PreviewSource>();
   const [pickerMode, setPickerMode] = createSignal<"catalog" | "file">("catalog");
   const [catalog, setCatalog] = createSignal<CatalogPickerState>({ kind: "loading" });
@@ -39,6 +42,11 @@ export function GenerateArea(props: { sidecarAvailable: Accessor<boolean>; groun
   const [formValues, setFormValues] = createSignal<Record<string, string>>({});
   const [run, setRun] = createSignal<RunState>({ kind: "idle" });
   const [generateMode, setGenerateMode] = createSignal<GenerateMode>("mock");
+
+  // Undo from the result screen: the Runs Area owns the list; this only needs to know Undo is supported.
+  const runsSupported = props.runs.supported;
+  const [undoRunId, setUndoRunId] = createSignal<string>();
+  const undoProfile = () => props.grounding.selectedProfile();
 
   const loadCatalog = async () => {
     if (!props.sidecarAvailable()) return;
@@ -144,7 +152,7 @@ export function GenerateArea(props: { sidecarAvailable: Accessor<boolean>; groun
                         when={props.grounding.selectedProfile()}
                         fallback={<p class="mt-6 text-sm text-slate-600 dark:text-slate-300">Choose a Work Project in the header before running Live Preview or Execute.</p>}
                       >
-                        {(profile) => <GenerateLiveArea source={selectedSource} profile={profile} />}
+                        {(profile) => <GenerateLiveArea source={selectedSource} profile={profile} canUndo={runsSupported} onUndoRun={setUndoRunId} onRunFinished={props.runs.invalidate} />}
                       </Show>
                     </Show>
                   </div>
@@ -223,6 +231,13 @@ export function GenerateArea(props: { sidecarAvailable: Accessor<boolean>; groun
               </Switch>
             </Show>
           </div>
+        </Show>
+        <Show when={undoRunId()}>
+          {(runId) => (
+            <Show when={undoProfile()}>
+              {(profile) => <UndoRunPanel runId={runId()} profile={profile()} since={lookbackSince(props.runs.lookback())} onClose={(changed) => { setUndoRunId(undefined); if (changed) props.runs.invalidate(); }} />}
+            </Show>
+          )}
         </Show>
       </section>
     </div>

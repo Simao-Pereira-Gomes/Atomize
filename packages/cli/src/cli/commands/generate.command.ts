@@ -7,6 +7,7 @@ import {
 import type { Config } from "@config/config";
 import { logger } from "@config/logger";
 import { type AtomizationReport, type Atomizer, DEFAULT_STORY_CONCURRENCY } from "@sppg2001/atomize-core/core/atomizer";
+import { resolveRecordedTemplate } from "@sppg2001/atomize-core/core/resume-template";
 import type {
   GenerationPlatform,
   PlatformAuthenticator,
@@ -42,6 +43,7 @@ import {
   sanitizeTty,
   selectOrAutocomplete,
 } from "@/cli/utilities/prompt-utilities";
+import { findTemplateFilesNamed } from "./resume-template-files";
 
 
 export function getNonInteractiveLiveExecutionError(options: {
@@ -124,13 +126,15 @@ interface ConcurrencySettings {
 
 export async function promptMissingArgs(
   templateArg: string | undefined,
-  options: { platform: string | undefined; execute: boolean; profile?: string },
-): Promise<{ templatePath: string; platform: string; dryRun: boolean }> {
+  options: { platform: string | undefined; execute: boolean; profile?: string; templateOptional?: boolean },
+): Promise<{ templatePath: string | undefined; platform: string; dryRun: boolean }> {
   const interactive = isInteractiveTerminal();
 
-  let templatePath: string;
+  let templatePath: string | undefined;
   if (templateArg !== undefined) {
     templatePath = templateArg;
+  } else if (options.templateOptional) {
+    templatePath = undefined; // a Resume reads the Template from the Stories' Tasks
   } else {
     const source = assertNotCancelled(
       await select({
@@ -470,6 +474,7 @@ export function printReport(
           `Created ${report.tasksCreated} tasks for ${report.storiesSuccess} ${report.storiesSuccess === 1 ? "story" : "stories"}.`,
         ),
       );
+      if (report.runId) output.printAlways(`Run id: ${report.runId}`);
     } else {
       output.printAlways(chalk.red("No tasks were created."));
     }
@@ -487,6 +492,7 @@ export function printReport(
   output.print(`  Tasks calculated:  ${chalk.bold(report.tasksCalculated)}`);
   output.print(`  Tasks created:     ${chalk.bold(report.tasksCreated)}`);
   output.print(`  Execution time:    ${chalk.gray(`${report.executionTime}ms`)}`);
+  if (report.runId) output.print(`  Run id:            ${chalk.bold(report.runId)}`);
   output.blankLine();
 
   if (options.verbose || report.storiesProcessed <= 5) {
@@ -586,8 +592,8 @@ export function shellArg(value: string, platform: NodeJS.Platform = process.plat
   return `'${value.replace(/'/g, "'\\''")}'`;
 }
 
-function resumeCommand(templateRef: string | undefined, storyIds: string[]): string {
-  const template = templateRef === undefined ? "<template>" : shellArg(sanitizeTty(templateRef));
+export function resumeCommand(templateRef: string | undefined, storyIds: string[], placeholder = "<template>"): string {
+  const template = templateRef === undefined ? sanitizeTty(placeholder) : shellArg(sanitizeTty(templateRef));
   return `atomize generate ${template} --story ${storyIds.map((id) => shellArg(sanitizeTty(id))).join(" ")} --resume`;
 }
 
@@ -723,7 +729,7 @@ export function makeGenerateCommand(makeOutput: OutputSinkFactory, prompts: Prom
   return new Command("generate")
   .alias("gen")
   .description("Generate tasks from user stories using a template")
-  .argument("[template]", "Path to a YAML template file or catalog ref (e.g. template:backend-api)")
+  .argument("[template]", "Path to a YAML template file or catalog ref (e.g. template:backend-api). With --resume, may be omitted when the named Stories record one Catalog Template.")
   .option("-p, --platform <platform>", "Platform to use")
   .option("--execute", "Execute task creation (default is dry-run preview)", false)
   .option("--continue-on-error", "Continue processing remaining stories if one fails", false)
@@ -833,6 +839,12 @@ export function makeGenerateCommand(makeOutput: OutputSinkFactory, prompts: Prom
             return answers;
           },
           getNonInteractiveLiveExecutionError,
+          resolveRecordedTemplate: (platform, storyIds) =>
+            resolveRecordedTemplate(platform, storyIds, {
+              canResolve: async (ref) => (await new TemplateLibrary().findCatalogItem("template", ref)) !== undefined,
+            }),
+          findTemplateFiles: findTemplateFilesNamed,
+          resumeCommand,
           loadTemplate: loadAndValidateTemplate,
           parseConcurrency,
           initPlatform,

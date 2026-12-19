@@ -5,11 +5,11 @@ Atomize Studio is a standalone desktop application covering visual Template auth
 ## Glossary
 
 **Atomize Studio**:
-A standalone desktop application organised as independent Studio Areas (Templates, Generate, Catalog). The Templates Area supports four Starting Paths (scratch, Catalog Clone, Open, and AI draft) all converging on the same visual authoring surface, though Open is the exception: saving back to its original file continues that file's identity rather than detaching into a new Template. Formerly named Template Builder.
+A standalone desktop application organised as independent Studio Areas (Templates, Generate, Runs, Catalog). The Templates Area supports four Starting Paths (scratch, Catalog Clone, Open, and AI draft) all converging on the same visual authoring surface, though Open is the exception: saving back to its original file continues that file's identity rather than detaching into a new Template. Formerly named Template Builder.
 _Avoid_: Template Builder, its former name, now inaccurate since scope extends well beyond authoring; conflating with the CLI template wizard, which is a sequential terminal-driven flow for template authoring only.
 
 **Studio Area**:
-One of Atomize Studio's independent top-level areas (Templates, Generate, or Catalog) each reachable directly from the sidebar rather than as a step in a linear flow.
+One of Atomize Studio's independent top-level areas (Templates, Generate, Runs, or Catalog) each reachable directly from the sidebar rather than as a step in a linear flow.
 _Avoid_: "panel", the VS Code extension's term for its webview surfaces (Generate Panel, Mock Preview Panel, Live Preview Panel), which are commands rather than persistent sidebar destinations; "Section", the app's separate term for Templates' internal authoring steps (Basic Info, Filter, Tasks, Estimation, Validation, Metadata, Review); conflating with Global Settings, which is reachable from every Studio Area rather than being one itself.
 
 **Navigation History**:
@@ -18,7 +18,7 @@ _Avoid_: treating Back as capable of undoing a Discard, Scratch, Catalog Clone, 
 
 **Global Settings**:
 Atomize Studio's app-wide settings surface, reachable from any Studio Area rather than scoped to one. Hosts appearance (Theme) and Connection Profile management (add, rotate, set default, remove): capability the Templates Area's own header previously owned before the sidebar shell introduced independent Studio Areas.
-_Avoid_: treating Global Settings as a fourth Studio Area: it has no sidebar entry and is not itself a navigation destination among Templates/Generate/Catalog.
+_Avoid_: treating Global Settings as a fourth Studio Area: it has no sidebar entry and is not itself a navigation destination among Templates/Generate/Runs/Catalog.
 
 The shared **Schema Reference** is reachable through the compact Help (?) menu beside
 Global Settings, alongside a browser link to the Template Reference. Opening
@@ -104,6 +104,10 @@ _Avoid_: assuming Generate Scope is always a single Story: it is a user choice b
 **Live Execution Confirmation**:
 The confirmation step shown in the Generate Area before every task-creating execution, after the Live Preview dry run. It shows the Generate Scope, platform and Work Project, and the number of Tasks to create, and requires an explicit acknowledgement. It defaults to not proceeding and is shown on every execution with no session-level bypass, mirroring the CLI's per-invocation LIVE MODE confirmation.
 _Avoid_: assuming a "don't ask again this session" affordance exists (it was deliberately rejected to keep this safeguard identical to the CLI's).
+
+**Recent Generation Runs**:
+The Runs Area's list of the Generation Runs the Work Project's identity made in the last 30 days, newest first, each with its Template, Stories, Tasks and an Undo button, plus Refresh and a way to look further back. The same Undo opens from the result of an Execute ("Undo this run") without leaving the Generate Area. Undo shows a preview of the Tasks it would remove and keep (with reasons), needs an explicit confirmation, shows progress that can be cancelled, and ends with a result of removed, kept and failed Tasks that link to Azure DevOps. The Runs sidebar item always shows; when no Work Project is connected or the adapter does not support Undo, the area explains why instead of listing runs, and "Undo this run" is hidden. The list reloads when the area opens after a run or an Undo. Opening the Runs Area is a Navigation History transition; its modal and look-further-back are not.
+_Avoid_: calling it history or an audit log: it lists only runs whose Tasks carry a readable provenance marker and were created by the current identity.
 
 **Work Project Setting**:
 Atomize Studio's **Work project** selector in Global Settings, for choosing the Connection Profile used by the current Grounding Session, an AI draft, Online Validation, and Generate Area runs. It uses non-technical language and applies choices across the app without becoming part of the Template; its explicit ungrounded state produces an AI draft without Azure DevOps context and requires an explicit profile choice before Online Validation or a Generate Area run can proceed. Since Atomize Studio supports only the Azure DevOps platform today, the platform named in Live Execution Confirmation is always the one implied by the chosen Connection Profile, not a separate selection.

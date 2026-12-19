@@ -26,7 +26,15 @@ const plural = (count: number, one: string, many: string) => `${count} ${count =
 type StoriesState = { kind: "idle" } | { kind: "loading" } | { kind: "ready"; stories: GenerateWorkItem[] } | { kind: "error"; message: string };
 type DryRunState = { kind: "idle" } | { kind: "loading" } | { kind: "ready"; report: GenerateReport } | { kind: "error"; message: string };
 
-export function GenerateLiveArea(props: { source: PreviewSource; profile: () => string }) {
+export function GenerateLiveArea(props: {
+  source: PreviewSource;
+  profile: () => string;
+  /** Whether the connected adapter supports Undo; "Undo this run" is hidden otherwise. */
+  canUndo: () => boolean;
+  onUndoRun: (runId: string) => void;
+  /** An Execute finished, so Recent Generation Runs can refresh. */
+  onRunFinished: () => void;
+}) {
   const [step, setStep] = createSignal<Step>(1);
   const [browsing, setBrowsing] = createSignal(false);
   const [search, setSearch] = createSignal("");
@@ -147,6 +155,7 @@ export function GenerateLiveArea(props: { source: PreviewSource; profile: () => 
       setExecReport(report);
       setCollapsedIds(new Set<string>());
       dispatch({ type: "succeed" });
+      props.onRunFinished();
     } catch (error) {
       const message = error instanceof SidecarRequestError ? error.message : "We could not complete this Generate run.";
       const code = error instanceof SidecarRequestError ? error.code : "";
@@ -200,6 +209,18 @@ export function GenerateLiveArea(props: { source: PreviewSource; profile: () => 
    * (`previewed`), they can be ticked to join it: the run becomes one Resume of both, since a Resume
    * of a Story with no Tasks creates all of them. Otherwise they are finished on their own.
    */
+  /** Resume only: the Stories whose Tasks record a different Template than the one this run used. */
+  const templateWarningsBlock = (report: GenerateReport) => (
+    <Show when={(report.templateWarnings ?? []).length > 0}>
+      <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
+        <p class="font-semibold">Resuming with a different Template than the one recorded:</p>
+        <ul class="mt-1 space-y-0.5">
+          <For each={report.templateWarnings}>{(note) => <li>{note}</li>}</For>
+        </ul>
+      </div>
+    </Show>
+  );
+
   const partlyCreatedBlock = (report: GenerateReport, previewed: string[] = []) => (
     <Show when={report.partlyCreated.length > 0}>
       <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
@@ -444,6 +465,7 @@ export function GenerateLiveArea(props: { source: PreviewSource; profile: () => 
                     </For>
                   </div>
                   <p class="mt-3 text-sm text-slate-500 dark:text-slate-400">{plural(report.storiesProcessed, "Story", "Stories")} · {plural(report.tasksPlanned, "Task", "Tasks")} {(() => { const s = scope(); return s?.kind === "stories" && s.resume ? "to create" : "total"; })()}</p>
+                  {templateWarningsBlock(report)}
                   {partlyCreatedBlock(report, report.results.filter((row) => row.success).map((row) => row.story.id))}
                   <div class="mt-4 flex gap-3">
                     <button type="button" class="text-sm font-semibold text-slate-600 hover:underline dark:text-slate-300" onClick={() => setStep(1)}>← Back</button>
@@ -537,6 +559,15 @@ export function GenerateLiveArea(props: { source: PreviewSource; profile: () => 
                   >
                     {stoppedBlock(report)}
                   </Show>
+                  <Show when={report.runId}>
+                    <div class="mt-2 flex items-center justify-between gap-3">
+                      <p class="text-xs text-slate-500 dark:text-slate-400">Run id <code class="font-mono">{report.runId}</code></p>
+                      <Show when={props.canUndo() && report.tasksCreated > 0}>
+                        <button type="button" class="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-700 !shadow-none hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/30" onClick={() => props.onUndoRun(report.runId as string)}>Undo this run</button>
+                      </Show>
+                    </div>
+                  </Show>
+                  {templateWarningsBlock(report)}
                   {partlyCreatedBlock(report)}
                   {rowsList(report.results)}
                 </div>

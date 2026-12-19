@@ -1,6 +1,6 @@
 # Atomize Studio
 
-Atomize Studio is a standalone desktop application for visually authoring Templates, generating Tasks, and managing the Catalog and Connection Profiles: the desktop counterpart to the CLI and the VS Code extension. It is organised as independent Studio Areas (Templates, Generate, Catalog) rather than a single linear flow.
+Atomize Studio is a standalone desktop application for visually authoring Templates, generating Tasks, and managing the Catalog and Connection Profiles: the desktop counterpart to the CLI and the VS Code extension. It is organised as independent Studio Areas (Templates, Generate, Runs, Catalog) rather than a single linear flow.
 
 > Formerly named Template Builder. If you have old links, issues, or bookmarks referencing that name, they refer to the same application.
 
@@ -314,7 +314,13 @@ While Tasks are created, Studio shows which Stories are in progress and how many
 
 The result lists each Story with the Tasks created for it; Story and Task numbers link to the Work Items in Azure DevOps. A failed Story shows its error.
 
-Studio stops at the first failing Story: Stories already being processed (up to 10 at once) still finish, but no further Story is started, and the result reads **Partially completed**. A run that fails or is cancelled shows what was created before it stopped. When `excludeIfHasTasks` skips a Story that looks partly created, the Preview lists it unticked: tick it and choose **Include in this run** to preview it with the other Stories, creating only its missing Tasks. To finish Stories yourself, tick **Finish partly created Stories** in the Story browser, which then lists Stories with or without Tasks: the Preview shows each Story's Tasks that already exist and creates only the missing ones. **Try again** returns to the Preview step, and **← New run** goes back to the Scope step to start another run. Story and Task numbers open in your browser. Check the result first: Tasks that were already created stay in Azure DevOps.
+Studio stops at the first failing Story: Stories already being processed (up to 10 at once) still finish, but no further Story is started, and the result reads **Partially completed**. A run that fails or is cancelled shows what was created before it stopped. When `excludeIfHasTasks` skips a Story that looks partly created, the Preview lists it unticked: tick it and choose **Include in this run** to preview it with the other Stories, creating only its missing Tasks. To finish Stories yourself, tick **Finish partly created Stories** in the Story browser, which then lists Stories with or without Tasks: the Preview shows each Story's Tasks that already exist and creates only the missing ones. **Try again** returns to the Preview step, and **← New run** goes back to the Scope step to start another run. Story and Task numbers open in your browser. Check the result first. To remove a run's Tasks, see [Undo a Generation Run](#undo-a-generation-run).
+
+### Undo a Generation Run
+
+The **Runs** area in the sidebar (beside Generate and Catalog) shows **Recent Generation Runs**: it lists the runs the Work project's account made in the last 30 days, newest first, each with its Template, Stories, Task count and an Undo button. **Refresh** reloads it and **Look further back** widens it to 3 months, then a year. The result of a Live run offers the same Undo without leaving Generate. Runs is always in the sidebar; if no Work project is connected, or its platform doesn't support Undo, the area says so and offers a button to connect or switch Work project.
+
+Undo opens a preview of the Tasks that will be removed and the Tasks that will be kept, each kept Task with the reason (someone else created it, or it changed after creation). Nothing is removed until you choose **Remove *N* Tasks**. **Cancel** while removing stops starting new deletes, and the Tasks it didn't reach are listed as **Not reached**. Removed Tasks go to the Azure DevOps Recycle Bin, and Undo needs the **Delete and restore work items** permission. See [Undo A Generation Run](./Workflows.md#undo-a-generation-run) for the rules and the marker on each Task.
 
 <!-- /atomize:section -->
 

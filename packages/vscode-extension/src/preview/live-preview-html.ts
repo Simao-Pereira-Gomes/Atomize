@@ -1,4 +1,5 @@
 import { fmtEstimate, withUnit } from '../estimate-format.js';
+import { SKELETON_CSS, skeletonRegion, skeletonStoryCards } from '../webview/panel-css.js';
 import css from '../webview/styles.generated.css';
 
 // ─── Types matching CLI AtomizationReport JSON output ─────────────────────────
@@ -56,6 +57,7 @@ function fmtPct(pct: number): string {
 }
 
 const SHARED_CSS = `${css}
+${SKELETON_CSS}
 body{color:var(--vscode-editor-foreground);background:var(--vscode-editor-background);font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);margin:0;padding:0 18px 24px;line-height:1.625}
 .btn-primary{background:var(--vscode-button-background);color:var(--vscode-button-foreground);border:none;padding:6px 14px;border-radius:2px;font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 .btn-primary:hover:not(:disabled){background:var(--vscode-button-hoverBackground)}
@@ -364,6 +366,12 @@ export function renderLivePreviewResults(
 ${extraScript}`;
 
 	return page('Atomize: Live Preview · Dry Run', body, script);
+}
+
+export function renderLivePreviewLoading(fileName: string, caption = 'Running…'): string {
+	const shortFile = fileName.split(/[/\\]/).pop() ?? fileName;
+	const blocks = `<div class="skeleton skeleton-summary" aria-hidden="true"></div><div class="skeleton skeleton-meta" aria-hidden="true"></div>${skeletonStoryCards(1, [78, 64, 70, 56])}`;
+	return page('Atomize: Live Preview · Dry Run', errorPageHeader(shortFile, fileName) + skeletonRegion(esc(caption), blocks), '');
 }
 
 export function renderLivePreviewError(

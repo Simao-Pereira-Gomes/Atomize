@@ -12,6 +12,7 @@
  */
 
 import type { AtomizationReport, ProgressEvent } from "@sppg2001/atomize-core/core/atomizer";
+import type { ProvenanceTemplate } from "@sppg2001/atomize-core/core/provenance";
 import type { WorkItem } from "@sppg2001/atomize-core/platforms/interfaces/work-item.interface";
 import type { ProjectGrounding } from "@sppg2001/atomize-core/services/template/project-grounding";
 import type { DocumentGrounding } from "@sppg2001/atomize-core/services/template/reference-documents";
@@ -90,6 +91,13 @@ const generateRunParams = z.strictObject({
 /** An event without its envelope: the sidecar fills in the surface, versions, Anonymous ID and time. */
 const telemetryReportParams = z.strictObject({ event: z.custom<TelemetryEventInput>(isTelemetryEventInput) });
 const telemetryConsentParams = z.strictObject({ decision: z.enum(["enable", "disable", "dismissNudge"]) });
+/** `since` (an ISO date-time) looks further back than the default 30 days. */
+const undoSince = optionalOrNull(z.iso.datetime());
+const undoListParams = z.strictObject({ connection: groundingConnection, since: undoSince });
+const undoPlanParams = z.strictObject({ connection: groundingConnection, runId: nonBlank, since: undoSince });
+/** `undoId` names this request, for `undo.progress` and cancellation; `runId` is the Generation Run's own id. */
+/** `previewedTaskIds` are the Tasks the user saw in the preview: Undo never removes one that is not among them. */
+const undoExecuteParams = z.strictObject({ connection: groundingConnection, undoId: nonBlank, runId: nonBlank, previewedTaskIds: z.array(nonBlank), since: undoSince });
 const previewInspectParams = z.strictObject({ source: nonBlank });
 const previewMockStoryParams = z.strictObject({ source: nonBlank, mockStory: z.string() });
 
@@ -115,6 +123,9 @@ export const SIDECAR_PARAMS = {
   "template.resolveLocal": { schema: resolveLocalParams, message: "Resolving a local template requires a file path." },
   "generate.queryStories": { schema: generateQueryStoriesParams, message: "Browsing Stories requires a Template source and a resolved connection." },
   "generate.run": { schema: generateRunParams, message: "Generating requires a run id, Template source, resolved connection, scope, and dryRun flag." },
+  "undo.list": { schema: undoListParams, message: "Listing Generation Runs requires a resolved connection." },
+  "undo.plan": { schema: undoPlanParams, message: "Planning an Undo requires a Generation Run id and a resolved connection." },
+  "undo.execute": { schema: undoExecuteParams, message: "Undoing a Generation Run requires an undo id, the run id, the previewed Task ids and a resolved connection." },
   "preview.inspect": { schema: previewInspectParams, message: "Inspecting a Template requires its source." },
   "preview.mockStory": { schema: previewMockStoryParams, message: "Previewing a Template requires its source and mock Story values." },
   "telemetry.report": { schema: telemetryReportParams, message: "Reporting telemetry requires one event made only of enums, booleans and counts." },
@@ -140,6 +151,36 @@ export type ReferencesLoadResult = { grounding: DocumentGrounding | null; notice
 export type WikiPagesParams = SidecarParams<"wiki.pages">;
 export type GenerateQueryStoriesParams = SidecarParams<"generate.queryStories">;
 export type GenerateRunParams = SidecarParams<"generate.run">;
+export type UndoListParams = SidecarParams<"undo.list">;
+export type UndoPlanParams = SidecarParams<"undo.plan">;
+export type UndoExecuteParams = SidecarParams<"undo.execute">;
+
+/**
+ * Undo's results as they cross the wire: atomize-core's shapes with dates as ISO strings and a
+ * `url` on each Task so Studio can open it in the browser.
+ */
+export type UndoRunSummaryWire = {
+  runId: string;
+  firstCreatedAt: string;
+  lastCreatedAt: string;
+  template: ProvenanceTemplate;
+  revision?: string;
+  storyIds: string[];
+  taskCount: number;
+};
+export type UndoTaskWire = { id: string; title: string; storyId: string; createdAt: string; url?: string };
+export type KeptReasonWire = { kind: "changed"; by: string; at: string } | { kind: "not-yours"; createdBy: string } | { kind: "not-previewed" };
+export type KeptTaskWire = UndoTaskWire & { reason: KeptReasonWire };
+export type FailedTaskWire = UndoTaskWire & { error: string };
+export type UndoPlanWire = { runId: string; template: ProvenanceTemplate; revision?: string; removable: UndoTaskWire[]; kept: KeptTaskWire[] };
+export type UndoResultWire = {
+  runId: string;
+  removed: UndoTaskWire[];
+  kept: KeptTaskWire[];
+  failed: FailedTaskWire[];
+  notAttempted: UndoTaskWire[];
+  cancelled: boolean;
+};
 
 /** Every method the sidecar answers, by its dotted name, with its result; its params are in `SIDECAR_PARAMS`. */
 export interface SidecarResults {
@@ -161,6 +202,11 @@ export interface SidecarResults {
   "template.resolveLocal": TaskTemplate;
   "generate.queryStories": { stories: WorkItem[] };
   "generate.run": { report: AtomizationReport };
+  /** `supported` is false when the connected adapter can't take part in Undo; then `runs` is empty and plan and execute answer `UNDO_UNSUPPORTED`. */
+  "undo.list": { supported: boolean; runs: UndoRunSummaryWire[] };
+  "undo.plan": { plan: UndoPlanWire };
+  /** A cancelled Undo is still answered, with the Tasks it never reached in `notAttempted`. */
+  "undo.execute": { result: UndoResultWire };
   "preview.inspect": InspectResult;
   "preview.mockStory": PreviewResult;
   /** Fire and forget: `reported` says the event was handed over, not that anything was sent. */
@@ -180,6 +226,7 @@ export interface SidecarNotifications {
   "sidecar.ready": undefined;
   "ai.progress": { draftId: string; length: number };
   "generate.progress": { runId: string; event: ProgressEvent };
+  "undo.progress": { undoId: string; outcome: "removed" | "kept" | "failed"; task: UndoTaskWire; done: number; total: number };
 }
 
 /**

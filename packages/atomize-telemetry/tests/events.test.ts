@@ -115,3 +115,22 @@ describe("isTelemetryEventInput", () => {
 		expect(isTelemetryEventInput(value)).toBe(false);
 	});
 });
+
+describe("undo events", () => {
+	const base = { event: "command_finished", outcome: "success", durationMs: 5 };
+	const counts = {
+		"undo.list": { runCount: 2 },
+		"undo.plan": { removableCount: 3, keptCount: 1 },
+		"undo.execute": { removedCount: 3, keptCount: 1, failedCount: 0 },
+	};
+
+	test.each(Object.entries(counts))("%s accepts counts only", (action, props) => {
+		expect(isTelemetryEventInput({ ...base, action, ...props })).toBe(true);
+	});
+
+	test.each(Object.entries(counts))("%s rejects a run id, a Task id, a title or a template name", (action, props) => {
+		for (const extra of [{ runId: "7f3a9c1e" }, { taskIds: ["1", "2"] }, { taskTitle: "Design" }, { templateName: "Payroll" }, { runCount: "2" }]) {
+			expect(isTelemetryEventInput({ ...base, action, ...props, ...extra })).toBe(false);
+		}
+	});
+});

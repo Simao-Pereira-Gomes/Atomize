@@ -2,9 +2,10 @@ import { describe, expect, it } from "bun:test";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { formatProvenanceMarker } from "@sppg2001/atomize-core/core/provenance";
 import type { ProjectGrounding } from "@sppg2001/atomize-core/services/template/project-grounding";
 import { AuthError, PlatformError } from "@sppg2001/atomize-core/utils/errors";
-import { classifyAdapterError, handleLine, type RpcResponse, type SidecarServices } from "./protocol";
+import { classifyAdapterError, executeUndoRun, handleLine, listUndoRuns, planUndoRun, type RpcResponse, type SidecarServices } from "./protocol";
 
 const services: SidecarServices = {
   library: {
@@ -27,6 +28,15 @@ const services: SidecarServices = {
   queryGenerateStories: async () => ({ stories: [] }),
   runGenerate: async () => {
     throw new Error("runGenerate not stubbed for this test");
+  },
+  listUndoRuns: async () => {
+    throw new Error("listUndoRuns not stubbed for this test");
+  },
+  planUndo: async () => {
+    throw new Error("planUndo not stubbed for this test");
+  },
+  executeUndo: async () => {
+    throw new Error("executeUndo not stubbed for this test");
   },
   createDraftSession: async () => ({ generate: async () => "", abort: async () => {}, dispose: async () => {} }),
   checkCopilotAuth: async () => {
@@ -783,5 +793,132 @@ describe("token rejection in error responses", () => {
     const rejecting: SidecarServices = { ...services, fetchGrounding: async () => { throw Object.assign(new Error("expired"), { code: "GROUNDING_TOKEN_EXPIRED", tokenRejected: true }); } };
     const response = await handleLine('{"jsonrpc":"2.0","id":4,"method":"grounding.fetch","params":{"organizationUrl":"https://dev.azure.com/org","project":"P","team":"T","token":"t"}}', rejecting);
     expect(response?.error).toEqual({ code: "GROUNDING_TOKEN_EXPIRED", message: "expired", tokenRejected: true });
+  });
+});
+
+describe("undo requests", () => {
+  const connection = { organizationUrl: "https://dev.azure.com/org", project: "P", team: "T", token: "secret" };
+  const request = (id: number, method: string, params: unknown, svc: SidecarServices) => handleLine(JSON.stringify({ jsonrpc: "2.0", id, method, params }), svc);
+
+  it("passes undo.list its connection and window to the service and answers its result", async () => {
+    let received: unknown;
+    const undoing: SidecarServices = { ...services, listUndoRuns: async (params) => { received = params; return { supported: true, runs: [] }; } };
+    await expect(request(120, "undo.list", { connection, since: "2026-01-01T00:00:00.000Z" }, undoing)).resolves.toEqual({ jsonrpc: "2.0", id: 120, result: { supported: true, runs: [] } });
+    expect(received).toEqual({ connection, since: "2026-01-01T00:00:00.000Z" });
+  });
+  it("accepts a null window, which the Rust relay sends for an unset value", async () => {
+    let received: { since?: string } | undefined;
+    const undoing: SidecarServices = { ...services, listUndoRuns: async (params) => { received = params; return { supported: true, runs: [] }; } };
+    await request(121, "undo.list", { connection, since: null }, undoing);
+    expect(received?.since).toBeUndefined();
+  });
+  it("rejects undo params that don't match, without reaching the service", async () => {
+    await expect(request(122, "undo.list", { connection, since: "yesterday" }, services)).resolves.toMatchObject({ error: { code: "INVALID_PARAMS" } });
+    await expect(request(123, "undo.plan", { connection }, services)).resolves.toMatchObject({ error: { code: "INVALID_PARAMS" } });
+    await expect(request(124, "undo.execute", { connection, runId: "r1", previewedTaskIds: [] }, services)).resolves.toMatchObject({ error: { code: "INVALID_PARAMS" } });
+    await expect(request(125, "undo.execute", { connection, runId: " ", undoId: "u1", previewedTaskIds: [] }, services)).resolves.toMatchObject({ error: { code: "INVALID_PARAMS" } });
+  });
+  it("refuses an execute that names no previewed Tasks", async () => {
+    await expect(request(130, "undo.execute", { connection, undoId: "u", runId: "r1" }, services)).resolves.toMatchObject({ error: { code: "INVALID_PARAMS" } });
+  });
+  it("hands undo.plan and undo.execute their params, and undo.execute the request's cancel signal", async () => {
+    const seen: unknown[] = [];
+    let signal: AbortSignal | undefined;
+    const undoing: SidecarServices = {
+      ...services,
+      planUndo: async (params) => { seen.push(params); return { plan: { runId: "r1", template: { kind: "catalog", ref: "a/b" }, removable: [], kept: [] } }; },
+      executeUndo: async (params, received) => { seen.push(params); signal = received; return { result: { runId: "r1", removed: [], kept: [], failed: [], notAttempted: [], cancelled: false } }; },
+    };
+    await request(126, "undo.plan", { connection, runId: "r1" }, undoing);
+    await request(127, "undo.execute", { connection, undoId: "u1", runId: "r1", previewedTaskIds: ["1"] }, undoing);
+    expect(seen).toEqual([{ connection, runId: "r1" }, { connection, undoId: "u1", runId: "r1", previewedTaskIds: ["1"] }]);
+    expect(signal).toBeInstanceOf(AbortSignal);
+  });
+  it("still answers a cancelled undo.execute, with what it did", async () => {
+    const undoing: SidecarServices = {
+      ...services,
+      executeUndo: (_params, signal) => new Promise((resolve) => {
+        signal.addEventListener("abort", () => resolve({ result: { runId: "r1", removed: [], kept: [], failed: [], notAttempted: [], cancelled: true } }));
+      }),
+    };
+    const pending = request(128, "undo.execute", { connection, undoId: "u1", runId: "r1", previewedTaskIds: ["1"] }, undoing);
+    await handleLine(JSON.stringify({ jsonrpc: "2.0", method: "$/cancelRequest", params: { id: 128 } }), undoing);
+    await expect(pending).resolves.toMatchObject({ id: 128, result: { result: { cancelled: true } } });
+  });
+  it("suppresses a cancelled undo.plan like any other request", async () => {
+    const undoing: SidecarServices = { ...services, planUndo: (_params, signal) => new Promise((_, reject) => signal.addEventListener("abort", () => reject(new Error("cancelled")))) };
+    const pending = request(129, "undo.plan", { connection, runId: "r1" }, undoing);
+    await handleLine(JSON.stringify({ jsonrpc: "2.0", method: "$/cancelRequest", params: { id: 129 } }), undoing);
+    await expect(pending).resolves.toBeUndefined();
+  });
+});
+
+describe("Undo against a platform", () => {
+  const connection = { organizationUrl: "https://dev.azure.com/org/", project: "My P", team: "T", token: "secret" };
+  const marker = (runId: string) => formatProvenanceMarker({ template: { kind: "catalog", ref: "team/delivery" }, runId });
+  const created = (id: string, runId: string) => ({ id, title: `Task ${id}`, type: "Task", state: "To Do", parentId: "S1", parentLinkComment: marker(runId), createdDate: new Date("2026-05-01T10:00:00Z") });
+  const revisions = new Map<string, { rev: number; changedBy: string; changedDate: Date }[]>([
+    ["1", [{ rev: 1, changedBy: "me", changedDate: new Date("2026-05-01T10:00:00Z") }]],
+    ["2", [{ rev: 1, changedBy: "me", changedDate: new Date("2026-05-01T10:00:00Z") }, { rev: 2, changedBy: "alex", changedDate: new Date("2026-05-02T09:00:00Z") }]],
+  ]);
+  const deleted: string[] = [];
+  const undoable = {
+    getCurrentIdentity: async () => "me",
+    listTasksCreatedSince: async () => [created("1", "r1"), created("2", "r1")],
+    getTaskRevisions: async (id: string) => revisions.get(id) ?? [],
+    deleteTaskToRecycleBin: async (id: string) => { deleted.push(id); },
+    getChildren: async () => [],
+  };
+  const connectTo = (platform: object) => (async () => platform) as never;
+  const signal = new AbortController().signal;
+
+  it("lists runs with dates as ISO strings", async () => {
+    const { supported, runs } = await listUndoRuns({ connection }, signal, connectTo(undoable));
+    expect(supported).toBe(true);
+    expect(runs).toEqual([{ runId: "r1", firstCreatedAt: "2026-05-01T10:00:00.000Z", lastCreatedAt: "2026-05-01T10:00:00.000Z", template: { kind: "catalog", ref: "team/delivery" }, storyIds: ["S1"], taskCount: 2 }]);
+  });
+  it("answers an adapter that cannot Undo as unsupported for the list, and refuses to plan or execute", async () => {
+    expect(await listUndoRuns({ connection }, signal, connectTo({}))).toEqual({ supported: false, runs: [] });
+    await expect(planUndoRun({ connection, runId: "r1" }, signal, connectTo({}))).rejects.toMatchObject({ code: "UNDO_UNSUPPORTED" });
+    await expect(executeUndoRun({ connection, undoId: "u", runId: "r1", previewedTaskIds: [] }, () => {}, signal, connectTo({}))).rejects.toMatchObject({ code: "UNDO_UNSUPPORTED" });
+  });
+  it("plans removable and kept Tasks with their reasons and browser links", async () => {
+    const { plan } = await planUndoRun({ connection, runId: "r1" }, signal, connectTo(undoable));
+    expect(plan.removable.map((task) => task.id)).toEqual(["1"]);
+    expect(plan.removable[0]?.url).toBe("https://dev.azure.com/org/My%20P/_workitems/edit/1");
+    expect(plan.kept).toMatchObject([{ id: "2", reason: { kind: "changed", by: "alex", at: "2026-05-02T09:00:00.000Z" } }]);
+  });
+  it("names an unknown run", async () => {
+    await expect(planUndoRun({ connection, runId: "nope" }, signal, connectTo(undoable))).rejects.toMatchObject({ code: "UNDO_RUN_NOT_FOUND" });
+  });
+  it("executes, reporting progress per Task, and removes only the untouched Task", async () => {
+    deleted.length = 0;
+    const progress: unknown[] = [];
+    const { result } = await executeUndoRun({ connection, undoId: "u1", runId: "r1", previewedTaskIds: ["1"] }, (n) => progress.push(n), signal, connectTo(undoable));
+    expect(deleted).toEqual(["1"]);
+    expect(result.removed.map((task) => task.id)).toEqual(["1"]);
+    expect(result.kept.map((task) => task.id)).toEqual(["2"]);
+    expect(result.cancelled).toBe(false);
+    expect(progress).toMatchObject([{ method: "undo.progress", params: { undoId: "u1", outcome: "removed", done: 1, total: 1, task: { id: "1" } } }]);
+  });
+  it("removes only Tasks that were in the preview and reports a Task it never previewed as kept", async () => {
+    deleted.length = 0;
+    const both = { ...undoable, getTaskRevisions: async () => [{ rev: 1, changedBy: "me", changedDate: new Date("2026-05-01T10:00:00Z") }], listTasksCreatedSince: async () => [created("1", "r1"), created("3", "r1")] };
+    const { result } = await executeUndoRun({ connection, undoId: "u3", runId: "r1", previewedTaskIds: ["1"] }, () => {}, signal, connectTo(both));
+    expect(deleted).toEqual(["1"]);
+    expect(result.removed.map((task) => task.id)).toEqual(["1"]);
+    expect(result.kept).toMatchObject([{ id: "3", reason: { kind: "not-previewed" } }]);
+  });
+  it("settles a cancelled execute with the Tasks it never reached", async () => {
+    deleted.length = 0;
+    const controller = new AbortController();
+    controller.abort();
+    const { result } = await executeUndoRun({ connection, undoId: "u2", runId: "r1", previewedTaskIds: ["1"] }, () => {}, controller.signal, connectTo(undoable));
+    expect(deleted).toEqual([]);
+    expect(result).toMatchObject({ cancelled: true, notAttempted: [{ id: "1" }] });
+  });
+  it("marks a refused token as rejected", async () => {
+    const refusing = async () => { throw new AuthError("Authentication failed"); };
+    await expect(listUndoRuns({ connection }, signal, refusing as never)).rejects.toMatchObject({ code: "UNDO_AUTH_FAILED", tokenRejected: true });
   });
 });

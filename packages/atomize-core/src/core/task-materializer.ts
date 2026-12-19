@@ -16,6 +16,8 @@ export interface TaskMaterializationOptions {
    * stands for each one. Those are not created again; links are made only where one side is new.
    */
   existing?: ReadonlyArray<WorkItem | undefined>;
+  /** Written as the comment of every new Task's parent link: the provenance marker of this Generation Run. */
+  parentLinkComment?: string;
   /** Indices of existing Tasks that no link is made to or from (their title is shared by several children). */
   unlinkable?: ReadonlySet<number>;
 }
@@ -117,6 +119,10 @@ export class TaskMaterializer {
     options: TaskMaterializationOptions = {},
   ): Promise<WorkItem[]> {
     const existing = options.existing ?? [];
+    if (options.parentLinkComment !== undefined) {
+      const parentLinkComment = options.parentLinkComment;
+      calculatedTasks = calculatedTasks.map((task) => ({ ...task, parentLinkComment }));
+    }
     const isNew = (index: number) => existing[index] === undefined;
     const predecessors = predecessorIndices(calculatedTasks, templateTasks);
     // Links touching an unlinkable existing Task are dropped; those between two existing Tasks are left alone.

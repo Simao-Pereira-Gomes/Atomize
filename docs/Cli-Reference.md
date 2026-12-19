@@ -87,6 +87,7 @@ These options work with any command:
 | `template migrate` | - | Move catalog items from the legacy storage folder to the current catalog |
 | `queries` | - | Browse Azure DevOps saved queries |
 | `queries list` | `queries ls` | List saved queries with paths and IDs |
+| `undo` | - | List your Generation Runs, preview what undoing one removes, or remove its untouched Tasks |
 
 <!-- /atomize:section -->
 
@@ -259,7 +260,7 @@ atomize gen [template] [options]  # alias
 | `--auto-approve` | flag | - | Skip the live-execution confirmation. Required with `--execute` when there is no terminal (CI) |
 | `--continue-on-error` | flag | - | Keep processing other stories if one fails. Without it, no further Story starts after the first failure, but Stories already under way (up to `--story-concurrency`, 10 by default) still finish, so a run of 10 Stories or fewer processes all of them |
 | `--story <ids...>` | string[] | - | Target specific work items by ID, bypassing the template filter. Separate IDs with commas or spaces (`--story 39,67,68` and `--story 39 67 68` are the same); on Azure DevOps each must be a whole positive number, and repeats are ignored. An ID that doesn't exist (or isn't visible to the account) is skipped with a warning naming it; if none exist, the run fails. `excludeIfHasTasks` still applies. |
-| `--resume` | flag | - | With `--story`: finish Stories a stopped run left partly created, creating only the Tasks whose title isn't already among each Story's child Tasks. `excludeIfHasTasks` is ignored for them. Refused without `--story` |
+| `--resume` | flag | - | With `--story`: finish Stories a stopped run left partly created, creating only the Tasks whose title isn't already among each Story's child Tasks. `excludeIfHasTasks` is ignored for them. Refused without `--story`. The Template may be omitted when every named Story's Tasks record the same Catalog Template; a named Template that differs from the recorded one still runs, with a warning per Story. When the Tasks were made from a Template *file*, Atomize records only its name (never a path), so it can't tell which file; it refuses, prints the command to run with the file named, and in an interactive session asks `Resume with <path>?` (default no) when exactly one file in the current or project folder has that `name:`. Install the Template into the Catalog (`atomize template install <file>`) to resume without naming it |
 | `--story-concurrency <n>` | number | `10` | Max stories processed in parallel (max: 20) |
 | `--task-concurrency <n>` | number | `5` | Max tasks created in parallel per story (max: 20) |
 | `--dependency-concurrency <n>` | number | `5` | Max dependency links created in parallel (max: 10) |
@@ -301,6 +302,7 @@ Use `--story` (IDs separated by commas or spaces) to skip the template's `filter
 ```bash
 atomize generate template:backend-api --story STORY-123 --resume            # preview: exists / will create / not in plan
 atomize generate template:backend-api --story STORY-123 --resume --execute  # create only the missing tasks
+atomize generate --story STORY-123 --resume                               # no Template: uses the one recorded on STORY-123's Tasks
 ```
 
 A resume plans each story's tasks again and creates only those whose title isn't already among the story's child tasks. It never changes or deletes an existing child, and links new tasks to existing ones where the template's `dependsOn` asks for it. A story with nothing missing is reported as already complete.
@@ -961,6 +963,29 @@ atomize queries list
 atomize queries list --folder "Shared Queries/Teams/Backend"
 atomize queries list --json | jq '.[] | select(.isPublic) | .path'
 ```
+
+### undo
+
+Removes a Generation Run's Tasks to the platform's recycle bin (Azure DevOps Recycle Bin), where they can be restored. Undo only touches Tasks you created that nobody has changed since (no edited fields, logged work or state change); anything else is kept and reported with the reason. It always acts on a whole run. The run id is the `Run id` that `generate` prints; `atomize undo` without `--run` lists your runs. How Undo decides what to keep, what the marker on each Task means, and the permission that gates it are in [Undo A Generation Run](./Workflows.md#undo-a-generation-run).
+
+```bash
+atomize undo                      # list your runs from the last 30 days
+atomize undo --run <id>           # dry run: what would be removed and kept
+atomize undo --run <id> --execute # remove, after confirmation
+```
+
+| Option | Description |
+|--------|-------------|
+| `--run <id>` | The Generation Run to preview or remove (the run id `generate` prints) |
+| `--execute` | Remove the run's Tasks; needs `--run` |
+| `--since <date>` | List or find runs from this date instead of the last 30 days |
+| `--json` | Print the result as JSON to stdout |
+| `--output <file>` | Also write the JSON result to this file |
+| `--auto-approve` | Skip the confirmation. `--execute` refuses to run without a terminal unless you pass it |
+| `--profile <name>` | Named connection profile to use |
+| `--platform <name>` | Platform to use (default: the connection's platform) |
+
+Exit codes: `0` success, or you declined the confirmation (nothing was removed); `1` any delete failed, or `--execute` was refused for lack of `--auto-approve`; `2` the run was not found; `4` cancelled part-way with `Ctrl+C` (Tasks not reached are listed, and no new delete is started). Undo needs the **Delete and restore work items** permission; see the [Auth Guide](./Auth-Guide.md#required-permissions).
 
 <!-- /atomize:section -->
 

@@ -76,6 +76,8 @@ export class StoryProcessor {
     template: TaskTemplate,
     connectUserEmail: string,
     options: Pick<AtomizationOptions, "dryRun" | "forceNormalize" | "dependencyConcurrency" | "signal" | "resume"> & {
+      /** The provenance marker written on every Task this Story creates. */
+      parentLinkComment?: string;
       onTaskCreated?: (task: WorkItem) => void;
       /** Receives the Tasks this Story will create, just before creating them. */
       onPlanned?: (tasks: CalculatedTask[]) => void;
@@ -152,6 +154,7 @@ export class StoryProcessor {
           dependencyConcurrency: options.dependencyConcurrency,
           signal: options.signal,
           onTaskCreated: options.onTaskCreated,
+          ...(options.parentLinkComment !== undefined ? { parentLinkComment: options.parentLinkComment } : {}),
           ...(match ? { existing: match.existing, unlinkable: match.ambiguous } : {}),
         },
       );

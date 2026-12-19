@@ -7,6 +7,7 @@ import {
   DEFAULT_GENERATION_STALL_TIMEOUT_MS,
   type ProgressEvent,
 } from "@sppg2001/atomize-core/core/atomizer";
+import type { TemplateSource } from "@sppg2001/atomize-core/core/provenance";
 import type {
   GenerationPlatform,
   PlatformAuthenticator,
@@ -35,6 +36,7 @@ export interface AtomizeOptions {
   forceNormalize: boolean;
   isTTYSession: boolean;
   jsonStream?: boolean;
+  templateSource?: TemplateSource;
   timings?: RunTimings;
 }
 
@@ -182,6 +184,7 @@ export async function runAtomization(
         storyConcurrency: opts.storyConcurrency,
         dependencyConcurrency: opts.dependencyConcurrency,
         forceNormalize: opts.forceNormalize,
+        templateSource: opts.templateSource,
         onProgress,
         timings: opts.timings,
       })),

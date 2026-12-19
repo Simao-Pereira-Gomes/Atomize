@@ -28,6 +28,13 @@ export async function listenGenerateProgress(onProgress: (progress: GenerateRunP
   return listen<GenerateRunProgress>("generate-run-progress", (event) => onProgress(event.payload));
 }
 
+export type UndoProgress = SidecarNotifications["undo.progress"];
+
+/** Live progress for a running Undo, forwarded from the sidecar's per-Task `undo.progress` notifications. */
+export async function listenUndoProgress(onProgress: (progress: UndoProgress) => void): Promise<UnlistenFn> {
+  return listen<UndoProgress>("undo-progress", (event) => onProgress(event.payload));
+}
+
 export class SidecarRequestError extends Error {
   constructor(readonly code: string, message: string) { super(message); this.name = "SidecarRequestError"; }
 }
@@ -216,5 +223,56 @@ export async function runGenerate(
 
 export async function cancelGenerate(runId: string, call: SidecarInvoker = tauriInvoke): Promise<void> {
   try { await call("generate_cancel", { runId }); }
+  catch (error) { throw sidecarError(error); }
+}
+
+/** The Generation Runs the Work Project's identity made recently; `since` (an ISO date-time) looks further back than 30 days. */
+export async function listUndoRuns(profile: string, since?: string, call: SidecarInvoker = tauriInvoke): Promise<SidecarResult<"undo.list">> {
+  try {
+    return await observed(
+      "undo.list",
+      (result: SidecarResult<"undo.list"> | undefined) => ({ runCount: count(result?.runs.length) }),
+      () => call<SidecarResult<"undo.list">>("undo_list", { profile, since: since ?? null }),
+    );
+  }
+  catch (error) { throw sidecarError(error); }
+}
+
+/** What Undo would remove and keep for one run; nothing is deleted. `planId` names the request so it can be cancelled. */
+export async function planUndo(planId: string, runId: string, profile: string, since?: string, call: SidecarInvoker = tauriInvoke): Promise<SidecarResult<"undo.plan">> {
+  try {
+    return await observed(
+      "undo.plan",
+      (result: SidecarResult<"undo.plan"> | undefined) => ({ removableCount: count(result?.plan.removable.length), keptCount: count(result?.plan.kept.length) }),
+      () => call<SidecarResult<"undo.plan">>("undo_plan", { planId, runId, profile, since: since ?? null }),
+    );
+  }
+  catch (error) { throw sidecarError(error); }
+}
+
+export async function cancelUndoPlan(planId: string, call: SidecarInvoker = tauriInvoke): Promise<void> {
+  try { await call("undo_cancel_plan", { planId }); }
+  catch (error) { throw sidecarError(error); }
+}
+
+/** Removes the run's untouched Tasks. A cancelled Undo still answers, with the Tasks it never reached. */
+export async function executeUndo(undoId: string, runId: string, profile: string, previewedTaskIds: string[], since?: string, call: SidecarInvoker = tauriInvoke): Promise<SidecarResult<"undo.execute">> {
+  try {
+    return await observed(
+      "undo.execute",
+      (result: SidecarResult<"undo.execute"> | undefined) => ({
+        removedCount: count(result?.result.removed.length),
+        keptCount: count(result?.result.kept.length),
+        failedCount: count(result?.result.failed.length),
+      }),
+      () => call<SidecarResult<"undo.execute">>("undo_execute", { undoId, runId, profile, previewedTaskIds, since: since ?? null }),
+      (result): Ending => result?.result.cancelled ? { outcome: "cancelled" } : (result?.result.failed.length ?? 0) > 0 ? { outcome: "failure" } : { outcome: "success" },
+    );
+  }
+  catch (error) { throw sidecarError(error); }
+}
+
+export async function cancelUndoExecute(undoId: string, call: SidecarInvoker = tauriInvoke): Promise<void> {
+  try { await call("undo_cancel_execute", { undoId }); }
   catch (error) { throw sidecarError(error); }
 }

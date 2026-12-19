@@ -1,4 +1,5 @@
 import { fmtEstimate, withUnit } from '../estimate-format.js';
+import { PANEL_CSS, skeletonRegion, skeletonStoryCards } from '../webview/panel-css.js';
 import css from '../webview/styles.generated.css';
 
 // Types matching CLI AtomizationReport JSON output
@@ -69,6 +70,10 @@ export interface GenerateReport {
 	executionTime: number;
 	/** Present when the run was cancelled or timed out before it finished. */
 	stopped?: { reason: 'cancelled' | 'timedOut'; message: string; storiesNotStarted: string[] };
+	/** The Generation Run's id, written on every Task it created; absent for a dry run. */
+	runId?: string;
+	/** Resume only: a note per Story whose Tasks record a different Template than the one used. Absent when none. */
+	templateWarnings?: string[];
 	/** Stories excludeIfHasTasks skipped that look partly created. Absent in reports from before #331. */
 	partlyCreated?: Array<{ storyId: string; title: string; tasksExisting: number; tasksPlanned: number }>;
 }
@@ -104,6 +109,13 @@ function resumeLines(result: GenerateResult): string {
 		? `<div style="margin:4px 0 8px;font-size:.8em;color:var(--vscode-descriptionForeground)">Not in the plan, left as they are: ${resume.notInPlan.map(child => `${esc(child.title)} (${workItemLink(child)})`).join(', ')}</div>`
 		: '';
 	return complete + existing + notInPlan;
+}
+
+/** Resume only: the Stories whose Tasks record a different Template than the one this run used. */
+function templateWarningsBlock(report: GenerateReport): string {
+	const warnings = report.templateWarnings ?? [];
+	if (warnings.length === 0) return '';
+	return noticeBox(`<div style="font-weight:600;margin-bottom:4px">Resuming with a different Template than the one recorded</div>${warnings.map(w => `<div>${esc(w)}</div>`).join('')}`);
 }
 
 function finishButton(storyIds: string[], label: string): string {
@@ -172,22 +184,11 @@ function fmtPct(pct: number): string {
 }
 
 const GEN_CSS = `${css}
+${PANEL_CSS}
 body{color:var(--vscode-editor-foreground);background:var(--vscode-editor-background);font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);margin:0;padding:0 18px 90px;line-height:1.625}
-.btn-primary{background:var(--vscode-button-background);color:var(--vscode-button-foreground);border:none;padding:6px 14px;border-radius:2px;font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
-.btn-primary:hover:not(:disabled){background:var(--vscode-button-hoverBackground)}
-.btn-primary:disabled{opacity:.5;cursor:default}
-.btn-secondary{display:inline-flex;align-items:center;gap:6px;background:transparent;color:var(--vscode-editor-foreground);border:1px solid color-mix(in srgb,var(--vscode-editor-foreground) 35%,transparent);padding:5px 13px;border-radius:2px;font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);cursor:pointer;transition:background .08s,border-color .08s}
-.btn-secondary:hover{background:color-mix(in srgb,var(--vscode-editor-foreground) 8%,transparent);border-color:color-mix(in srgb,var(--vscode-editor-foreground) 60%,transparent)}
-.btn-secondary:focus-visible{outline:1px solid var(--vscode-focusBorder);outline-offset:2px}
-.btn-secondary__icon{font-size:1.05em;line-height:1;opacity:.85}
 .stale-notice{font-size:.84em;color:var(--vscode-editorWarning-foreground,#cca700);margin-bottom:10px}
-.live-card{border:1px solid var(--vscode-panel-border,#3d3d3d);border-radius:4px;padding:10px 12px;background:rgba(255,255,255,.02)}
 .live-status{display:flex;align-items:center;gap:10px;margin-bottom:10px}
 .live-progress{padding-left:24px}
-.btn-stop{flex-shrink:0;background:transparent;color:var(--vscode-errorForeground,#f48771);border:1px solid var(--vscode-errorForeground,#f48771);padding:4px 12px;border-radius:2px;font-family:var(--vscode-font-family);font-size:.88em;font-weight:600;cursor:pointer}
-.btn-stop:hover:not(:disabled){background:rgba(241,76,76,.1)}
-.btn-stop:disabled{opacity:.55;cursor:default}
-.tag{display:inline-block;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:3px;padding:0 5px;font-size:.75em;color:var(--vscode-descriptionForeground);line-height:1.6}
 .chev{display:inline-block;width:14px;text-align:center;font-size:.9em;color:var(--vscode-descriptionForeground);transition:transform .15s ease}
 details[open]>summary .chev{transform:rotate(90deg)}
 summary{list-style:none;cursor:pointer;user-select:none}
@@ -198,12 +199,6 @@ details:not([open])>summary{border-bottom:none!important;margin-bottom:0!importa
 .view-toggle__option:hover{opacity:.86;color:var(--vscode-editor-foreground)}
 .view-toggle__option[aria-selected="true"]{opacity:1;color:var(--vscode-editor-foreground);font-weight:600}
 .view-toggle__option[aria-selected="true"]::after{content:"";position:absolute;left:50%;bottom:0;width:4px;height:4px;border-radius:50%;background:var(--vscode-testing-iconPassed);transform:translateX(-50%)}
-.generate-badge{font-size:.78em;font-weight:700;background:rgba(115,201,145,.12);border:1px solid rgba(115,201,145,.28);color:var(--vscode-testing-iconPassed);border-radius:10px;padding:1px 9px;letter-spacing:.04em}
-.dry-run-badge{font-size:.78em;font-weight:700;background:rgba(0,122,204,.12);border:1px solid rgba(0,122,204,.28);color:var(--vscode-focusBorder);border-radius:10px;padding:1px 9px;letter-spacing:.04em}
-.live-badge{font-size:.78em;font-weight:700;background:rgba(115,201,145,.12);border:1px solid rgba(115,201,145,.28);color:var(--vscode-testing-iconPassed);border-radius:10px;padding:1px 9px;letter-spacing:.04em}
-.partial-badge{font-size:.78em;font-weight:700;background:rgba(241,76,76,.1);border:1px solid rgba(241,76,76,.2);color:var(--vscode-testing-iconFailed);border-radius:10px;padding:1px 9px;letter-spacing:.04em}
-.spinner{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.15);border-top-color:var(--vscode-focusBorder);border-radius:50%;animation:spin .7s linear infinite;flex-shrink:0}
-@keyframes spin{to{transform:rotate(360deg)}}
 .action-zone{border-top:1px solid var(--vscode-panel-border,#3d3d3d);margin-top:18px;padding-top:14px}
 .split-btn{display:inline-flex;border-radius:2px}
 .split-btn__main{border-radius:2px 0 0 2px}
@@ -214,9 +209,7 @@ details:not([open])>summary{border-bottom:none!important;margin-bottom:0!importa
 .split-menu::before{content:'';position:absolute;top:-7px;right:7px;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:7px solid rgba(255,255,255,.12)}
 .split-menu::after{content:'';position:absolute;top:-6px;right:8px;width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:6px solid var(--vscode-menu-background,#252526)}
 .menu-row{display:flex;align-items:flex-start;gap:8px;cursor:pointer;padding:6px 12px;margin:0;width:100%;box-sizing:border-box;transition:background .08s}
-.menu-row:hover{background:rgba(255,255,255,.07)}
-.progress-track{height:3px;background:rgba(255,255,255,.09);border-radius:2px;overflow:hidden;flex:1}
-.progress-fill{height:100%;background:var(--vscode-focusBorder);border-radius:2px;transition:width .45s ease}`;
+.menu-row:hover{background:rgba(255,255,255,.07)}`;
 
 function panelHeader(
 	mode: 'default' | 'compact',
@@ -586,6 +579,9 @@ document.addEventListener('click', function(e) {
 }, true);
 ${script}
 document.addEventListener('click', function(e) {
+  if (e.target.closest('[data-undo]')) vscode.postMessage({ type: 'undoRun' });
+});
+document.addEventListener('click', function(e) {
   if (e.target.closest('[data-rerun]')) vscode.postMessage({ type: 'rerunDryRun' });
 });
 document.addEventListener('click', function(e) {
@@ -666,12 +662,8 @@ export function renderGenerateLoading(fileName: string, profile: string, storyId
 	const fetchingNote = storyIds && storyIds.length > 0
 		? `Fetching ${storyIds.length} specific ${storyIds.length === 1 ? 'story' : 'stories'} by ID`
 		: 'Fetching matching stories from template filter';
-	const body = `${header}
-<div style="display:flex;align-items:center;gap:10px;padding:16px 0;color:var(--vscode-descriptionForeground)">
-  <div class="spinner"></div>
-  <span style="font-size:.9em">Running dry run against <strong style="color:var(--vscode-editor-foreground)">${esc(profile)}</strong>…</span>
-</div>
-<div style="font-size:.8em;color:var(--vscode-descriptionForeground);padding-left:24px;margin-top:2px">${fetchingNote}</div>`;
+	const caption = `Running dry run against <strong>${esc(profile)}</strong>…<br>${fetchingNote}`;
+	const body = `${header}${skeletonRegion(caption, `<div class="skeleton skeleton-summary" aria-hidden="true"></div><div class="skeleton skeleton-meta" aria-hidden="true"></div>${skeletonStoryCards()}`)}`;
 	return page('Atomize: Generate · Dry Run', body, '');
 }
 
@@ -692,7 +684,7 @@ export function renderGenerateDrySuccess(
 	const stories = mode === 'default'
 		? report.results.map(storySection).join('')
 		: report.results.map(storySectionCompact).join('');
-	const body = header + kpis + partlyCreatedBlock(report) + stories + splitButton(report.tasksCalculated, profile, options.stale);
+	const body = header + kpis + templateWarningsBlock(report) + partlyCreatedBlock(report) + stories + splitButton(report.tasksCalculated, profile, options.stale);
 	return page('Atomize: Generate', body, SPLIT_BUTTON_SCRIPT);
 }
 
@@ -713,7 +705,7 @@ export function renderGenerateDryWarnings(
 	const action = report.storiesFailed === 0
 		? splitButton(report.tasksCalculated, profile, options.stale)
 		: `<div class="action-zone"><div style="font-size:.84em;color:var(--vscode-descriptionForeground);margin-bottom:10px">⚠ ${report.storiesFailed} ${report.storiesFailed === 1 ? 'story' : 'stories'} failed. Fix errors before creating tasks.</div>${rerunButton()}</div>`;
-	const body = header + kpis + partlyCreatedBlock(report) + stories + action;
+	const body = header + kpis + templateWarningsBlock(report) + partlyCreatedBlock(report) + stories + action;
 	return page('Atomize: Generate', body, report.storiesFailed === 0 ? SPLIT_BUTTON_SCRIPT : SWITCH_MODE_SCRIPT);
 }
 
@@ -745,7 +737,7 @@ export function renderGenerateBlocked(
 		const body = header
 			+ `<div style="margin-bottom:14px"><span class="dry-run-badge">DRY RUN</span></div>`
 			+ errorBubble('○', 'No matching stories', detail, false, rerunButton())
-			+ (report ? partlyCreatedBlock(report) : '');
+			+ (report ? templateWarningsBlock(report) + partlyCreatedBlock(report) : '');
 		return page('Atomize: Generate · No Matches', body, '');
 	}
 
@@ -753,7 +745,7 @@ export function renderGenerateBlocked(
 	const body = header
 		+ `<div style="margin-bottom:14px"><span class="dry-run-badge">DRY RUN</span></div>`
 		+ errorBubble('○', 'No tasks to create', detail, false, rerunButton())
-		+ (report ? partlyCreatedBlock(report) : '');
+		+ (report ? templateWarningsBlock(report) + partlyCreatedBlock(report) : '');
 	return page('Atomize: Generate · No Tasks', body, '');
 }
 
@@ -800,6 +792,23 @@ btn.addEventListener('click', function() {
 });`);
 }
 
+/** The Generation Run's id, for finding the run later (Undo, the CLI); empty when the report has none. */
+function runIdNote(report: GenerateReport): string {
+	return report.runId ? ` · Run id <code>${esc(report.runId)}</code>` : '';
+}
+
+/** What a live result may offer beyond the report. */
+export interface LiveResultOptions {
+	/** The connected adapter supports Undo, so the result offers "Undo this run". */
+	canUndo?: boolean;
+}
+
+/** "Undo this run", only when Tasks were created, the run has an id and the adapter supports Undo. */
+function undoButton(report: GenerateReport, options: LiveResultOptions): string {
+	if (!options.canUndo || !report.runId || report.tasksCreated === 0) return '';
+	return '<button class="btn-secondary" data-undo style="margin-left:auto">Undo this run</button>';
+}
+
 export function renderGenerateLiveSuccess(
 	dryReport: GenerateReport,
 	execReport: GenerateReport,
@@ -807,6 +816,7 @@ export function renderGenerateLiveSuccess(
 	fileName: string,
 	profile: string,
 	storyIds?: string[],
+	options: LiveResultOptions = {},
 ): string {
 	const shortFile = fileName.split(/[/\\]/).pop() ?? fileName;
 	const header = panelHeader(mode, true, shortFile, profile, execReport.templateName, storyIds);
@@ -819,9 +829,10 @@ export function renderGenerateLiveSuccess(
 <div>
   <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
     <span class="live-badge">CREATED</span>
-    <span style="font-size:.82em;color:var(--vscode-descriptionForeground)">${execReport.tasksCreated} task${execReport.tasksCreated === 1 ? '' : 's'} created across ${execReport.storiesSuccess} ${execReport.storiesSuccess === 1 ? 'story' : 'stories'} in ${esc(profile)}</span>
+    <span style="font-size:.82em;color:var(--vscode-descriptionForeground)">${execReport.tasksCreated} task${execReport.tasksCreated === 1 ? '' : 's'} created across ${execReport.storiesSuccess} ${execReport.storiesSuccess === 1 ? 'story' : 'stories'} in ${esc(profile)}${runIdNote(execReport)}</span>
+    ${undoButton(execReport, options)}
   </div>
-  ${partlyCreatedBlock(execReport)}
+  ${templateWarningsBlock(execReport) + partlyCreatedBlock(execReport)}
   ${stories}
 </div>`;
 	return page('Atomize: Generate · Done', body, SWITCH_MODE_SCRIPT);
@@ -834,6 +845,7 @@ export function renderGenerateLivePartial(
 	fileName: string,
 	profile: string,
 	storyIds?: string[],
+	options: LiveResultOptions = {},
 ): string {
 	const shortFile = fileName.split(/[/\\]/).pop() ?? fileName;
 	const header = panelHeader(mode, true, shortFile, profile, execReport.templateName, storyIds);
@@ -846,9 +858,10 @@ export function renderGenerateLivePartial(
 <div>
   <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
     <span class="partial-badge">PARTIAL</span>
-    <span style="font-size:.82em;color:var(--vscode-descriptionForeground)">${execReport.tasksCreated} task${execReport.tasksCreated === 1 ? '' : 's'} created · ${execReport.storiesFailed} ${execReport.storiesFailed === 1 ? 'story' : 'stories'} failed</span>
+    <span style="font-size:.82em;color:var(--vscode-descriptionForeground)">${execReport.tasksCreated} task${execReport.tasksCreated === 1 ? '' : 's'} created · ${execReport.storiesFailed} ${execReport.storiesFailed === 1 ? 'story' : 'stories'} failed${runIdNote(execReport)}</span>
+    ${undoButton(execReport, options)}
   </div>
-  ${partlyCreatedBlock(execReport)}
+  ${templateWarningsBlock(execReport) + partlyCreatedBlock(execReport)}
   ${stories}
 </div>`;
 	return page('Atomize: Generate · Done', body, SWITCH_MODE_SCRIPT);
@@ -861,6 +874,7 @@ export function renderGenerateLiveStopped(
 	fileName: string,
 	profile: string,
 	storyIds?: string[],
+	options: LiveResultOptions = {},
 ): string {
 	const shortFile = fileName.split(/[/\\]/).pop() ?? fileName;
 	const header = panelHeader(mode, true, shortFile, profile, execReport.templateName, storyIds);
@@ -873,10 +887,11 @@ export function renderGenerateLiveStopped(
 <div>
   <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
     <span class="partial-badge">STOPPED</span>
-    <span style="font-size:.82em;color:var(--vscode-descriptionForeground)">${plural(execReport.tasksCreated, 'task', 'tasks')} created in ${esc(profile)}</span>
+    <span style="font-size:.82em;color:var(--vscode-descriptionForeground)">${plural(execReport.tasksCreated, 'task', 'tasks')} created in ${esc(profile)}${runIdNote(execReport)}</span>
+    ${undoButton(execReport, options)}
   </div>
   ${stoppedBlock(execReport)}
-  ${partlyCreatedBlock(execReport)}
+  ${templateWarningsBlock(execReport) + partlyCreatedBlock(execReport)}
   ${stories}
 </div>`;
 	return page('Atomize: Generate · Stopped', body, SWITCH_MODE_SCRIPT);

@@ -34,6 +34,9 @@ export const TELEMETRY_ACTIONS = [
 	"queries.list",
 	"schemaReference.open",
 	"telemetry.status",
+	"undo.list",
+	"undo.plan",
+	"undo.execute",
 ] as const;
 export type TelemetryAction = (typeof TELEMETRY_ACTIONS)[number];
 
@@ -118,6 +121,9 @@ export const commandFinishedSchema = z.discriminatedUnion("action", [
 	command("queries.list", {}),
 	command("schemaReference.open", {}),
 	command("telemetry.status", {}),
+	command("undo.list", { runCount: count }),
+	command("undo.plan", { removableCount: count, keptCount: count }),
+	command("undo.execute", { removedCount: count, keptCount: count, failedCount: count }),
 ]);
 
 export const sessionStartedSchema = z.strictObject({ ...envelopeShape, event: z.literal("session_started") });

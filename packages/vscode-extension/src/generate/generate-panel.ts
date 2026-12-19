@@ -1,6 +1,7 @@
 import { basename } from 'node:path';
 import { Atomizer } from '@sppg2001/atomize-core';
 import { type AtomizationReport, DEFAULT_GENERATION_STALL_TIMEOUT_MS, type ProgressEvent } from '@sppg2001/atomize-core/core/atomizer';
+import { supportsUndo } from '@sppg2001/atomize-core/platforms/interfaces/undo-platform';
 import { AuthError } from '@sppg2001/atomize-core/utils/errors';
 import * as vscode from 'vscode';
 import { isAtomizeDocument } from '../authoring/language-detection.js';
@@ -36,7 +37,9 @@ interface FinishStoriesMessage { type: 'finishStories'; storyIds: string[]; }
 interface CancelRunMessage { type: 'cancelRun'; }
 /** Run the dry run again with the same profile, Stories, and Finish setting. */
 interface RerunDryRunMessage { type: 'rerunDryRun'; }
-type WebviewMessage = SwitchModeMessage | CreateTasksMessage | ManageProfilesMessage | OpenLinkMessage | FinishStoriesMessage | CancelRunMessage | RerunDryRunMessage;
+/** Open Undo, previewing this panel's finished run. */
+interface UndoRunMessage { type: 'undoRun'; }
+type WebviewMessage = SwitchModeMessage | CreateTasksMessage | ManageProfilesMessage | OpenLinkMessage | FinishStoriesMessage | CancelRunMessage | RerunDryRunMessage | UndoRunMessage;
 
 type GenerateOutcome = { report: AtomizationReport } | { error: 'auth' | 'blocked'; detail: string };
 
@@ -187,10 +190,14 @@ export class GeneratePanel {
 	 */
 	private _stale: boolean = false;
 
+	/** The finished run's connection supports Undo, so its result offers it. */
+	private _canUndo: boolean = false;
+
 	private constructor(
 		panel: vscode.WebviewPanel,
 		fileUri: vscode.Uri,
 		private readonly _credentialResolver: CredentialResolver,
+		private readonly _store: ProfileStore,
 		mode: 'default' | 'compact',
 		profile: string,
 		storyIds: string[] | undefined,
@@ -241,6 +248,7 @@ export class GeneratePanel {
 			inst._execReport = undefined;
 			inst._continueOnError = false;
 			inst._resume = resume;
+			inst._canUndo = false;
 			inst._panel.title = `Atomize: ${fileName} (Generate · Dry Run)`;
 			inst._panel.reveal(vscode.ViewColumn.Beside, true);
 			panel = inst;
@@ -251,7 +259,7 @@ export class GeneratePanel {
 				{ viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
 				{ enableScripts: true, retainContextWhenHidden: true },
 			);
-			panel = new GeneratePanel(webviewPanel, fileUri, credentialResolver, mode, profile, storyIds);
+			panel = new GeneratePanel(webviewPanel, fileUri, credentialResolver, store, mode, profile, storyIds);
 			panel._resume = resume;
 			GeneratePanel._instance = panel;
 		}
@@ -399,11 +407,20 @@ export class GeneratePanel {
 				? liveReport
 				: { ...liveReport, partlyCreated: dryReport.partlyCreated ?? [] };
 			this._execReport = execReport;
+			this._canUndo = await this._adapterSupportsUndo();
 			if (execReport.stopped) this._panel.title = `Atomize: ${fileName} (Generate · Stopped)`;
 			this._panel.webview.html = this._renderLiveResult(dryReport, execReport, fileName);
 		} finally {
 			this._liveRun = undefined;
 			this._isExecuting = false;
+		}
+	}
+
+	private async _adapterSupportsUndo(): Promise<boolean> {
+		try {
+			return supportsUndo(await this._credentialResolver.resolveByName(this._profile));
+		} catch {
+			return false;
 		}
 	}
 
@@ -459,6 +476,18 @@ export class GeneratePanel {
 			this._execReport = undefined;
 			this._continueOnError = false;
 			await this._runDryRun();
+		} else if (message.type === 'undoRun') {
+			const runId = this._execReport?.runId;
+			if (!runId || !this._canUndo || this._isExecuting) return;
+			try {
+				const platform = await this._credentialResolver.resolveByName(this._profile);
+				if (!supportsUndo(platform)) return;
+				const { UndoPanel } = await import('../undo/undo-panel.js');
+				const { taskLinkFor } = await import('../undo/undo-command.js');
+				await UndoPanel.open({ platform, profile: this._profile, link: taskLinkFor(this._store, this._profile) }, runId);
+			} catch (err) {
+				void vscode.window.showErrorMessage(`Atomize: could not open Undo: ${errorDetail(err)}`);
+			}
 		} else if (message.type === 'manageProfiles') {
 			await vscode.commands.executeCommand('atomize.manageProfiles');
 		} else if (message.type === 'openLink') {
@@ -467,9 +496,9 @@ export class GeneratePanel {
 	}
 
 	private _renderLiveResult(dryReport: GenerateReport, execReport: GenerateReport, fileName: string): string {
-		if (execReport.stopped) return renderGenerateLiveStopped(dryReport, execReport, this._mode, fileName, this._profile, this._storyIds);
-		if (execReport.storiesFailed > 0) return renderGenerateLivePartial(dryReport, execReport, this._mode, fileName, this._profile, this._storyIds);
-		return renderGenerateLiveSuccess(dryReport, execReport, this._mode, fileName, this._profile, this._storyIds);
+		if (execReport.stopped) return renderGenerateLiveStopped(dryReport, execReport, this._mode, fileName, this._profile, this._storyIds, { canUndo: this._canUndo });
+		if (execReport.storiesFailed > 0) return renderGenerateLivePartial(dryReport, execReport, this._mode, fileName, this._profile, this._storyIds, { canUndo: this._canUndo });
+		return renderGenerateLiveSuccess(dryReport, execReport, this._mode, fileName, this._profile, this._storyIds, { canUndo: this._canUndo });
 	}
 
 	static dispose(): void {

@@ -1,8 +1,12 @@
 import { stat } from "node:fs/promises";
+import { workItemEditUrl } from "@sppg2001/atomize-core/utils/url";
 import { dirname, isAbsolute, resolve } from "node:path";
 import { type AIDraftSession, CopilotAuthenticationError, GitHubCopilotProvider } from "@sppg2001/atomize-ai";
 import { Atomizer, AuthenticatedAdapterCache, buildAzureDevOpsConfig, DEFAULT_GENERATION_STALL_TIMEOUT_MS, TemplateLibrary } from "@sppg2001/atomize-core";
 import type { AtomizationReport } from "@sppg2001/atomize-core/core/atomizer";
+import { templateSourceOf } from "@sppg2001/atomize-core/core/provenance";
+import { executeUndo, listRuns, planUndo, type UndoPlan, type UndoResult, type UndoRunSummary, type UndoTask, UndoRunNotFoundError, type KeptTask } from "@sppg2001/atomize-core/core/undo";
+import { supportsUndo, type UndoPlatform } from "@sppg2001/atomize-core/platforms/interfaces/undo-platform";
 import type { IPlatformAdapter } from "@sppg2001/atomize-core/platforms/interfaces/platform.interface";
 import type { WorkItem } from "@sppg2001/atomize-core/platforms/interfaces/work-item.interface";
 import { draftTemplate, improveTemplate } from "@sppg2001/atomize-core/services/template/ai-template-loop";
@@ -47,6 +51,14 @@ import type {
   SidecarNotifications,
   SidecarParams,
   SidecarResult,
+  UndoExecuteParams,
+  UndoListParams,
+  UndoPlanParams,
+  UndoPlanWire,
+  UndoResultWire,
+  UndoRunSummaryWire,
+  UndoTaskWire,
+  KeptTaskWire,
   WikiPagesParams,
 } from "./contract";
 import { SIDECAR_PARAMS } from "./contract";
@@ -99,6 +111,9 @@ export type SidecarServices = {
   validateOnline: (params: OnlineValidationParams, signal: AbortSignal) => Promise<TemplateVerificationResult>;
   queryGenerateStories: (params: GenerateQueryStoriesParams) => Promise<{ stories: WorkItem[] }>;
   runGenerate: (params: GenerateRunParams, signal: AbortSignal) => Promise<{ report: AtomizationReport }>;
+  listUndoRuns: (params: UndoListParams, signal: AbortSignal) => Promise<SidecarResult<"undo.list">>;
+  planUndo: (params: UndoPlanParams, signal: AbortSignal) => Promise<SidecarResult<"undo.plan">>;
+  executeUndo: (params: UndoExecuteParams, signal: AbortSignal) => Promise<SidecarResult<"undo.execute">>;
   createDraftSession: () => Promise<AIDraftSession>;
   checkCopilotAuth: () => Promise<{ authenticated: boolean }>;
   drafts: Map<string, AIDraftSession>;
@@ -136,6 +151,9 @@ export function createSidecarServices(library = createTemplateLibrary()): Sideca
     validateOnline,
     queryGenerateStories: (params) => queryGenerateStories(params, library),
     runGenerate: (params, signal) => runGenerate(params, library, notify, signal),
+    listUndoRuns,
+    planUndo: planUndoRun,
+    executeUndo: (params, signal) => executeUndoRun(params, notify, signal),
     createDraftSession: () => provider.createDraftSession(),
     checkCopilotAuth: async () => ({ authenticated: await provider.checkAuthStatus() }),
     drafts: new Map(),
@@ -410,6 +428,7 @@ export async function runGenerate(params: GenerateRunParams, library: SidecarTem
     const report = await atomizer.atomize(template, {
       dryRun: params.dryRun,
       continueOnError: params.continueOnError,
+      templateSource: templateSourceOf(params.source),
       storyIds: params.scope.kind === "stories" ? params.scope.storyIds : undefined,
       resume: params.scope.kind === "stories" && params.scope.resume === true,
       onProgress: (event) => notify({ jsonrpc: "2.0", method: "generate.progress", params: { runId: params.runId, event } }),
@@ -427,6 +446,120 @@ export async function runGenerate(params: GenerateRunParams, library: SidecarTem
       message: "Atomize could not complete this Generate run. Check the connection and try again.",
     });
   }
+}
+
+const UNDO_UNSUPPORTED_MESSAGE = "This connection cannot undo a Generation Run yet.";
+
+/** The Work Item's web link, built as the Azure DevOps adapter builds it, for Tasks Undo names without one. */
+function workItemUrl(connection: GroundingConnection, id: string): string {
+  return workItemEditUrl(connection.organizationUrl, connection.project, id);
+}
+
+const toTaskWire = (connection: GroundingConnection, task: UndoTask): UndoTaskWire => ({
+  id: task.id,
+  title: task.title,
+  storyId: task.storyId,
+  createdAt: task.createdAt.toISOString(),
+  url: workItemUrl(connection, task.id),
+});
+
+const toKeptWire = (connection: GroundingConnection, task: KeptTask): KeptTaskWire => ({
+  ...toTaskWire(connection, task),
+  reason: task.reason.kind === "changed" ? { kind: "changed", by: task.reason.by, at: task.reason.at.toISOString() } : task.reason,
+});
+
+const toRunWire = (run: UndoRunSummary): UndoRunSummaryWire => ({
+  ...run,
+  firstCreatedAt: run.firstCreatedAt.toISOString(),
+  lastCreatedAt: run.lastCreatedAt.toISOString(),
+});
+
+const toPlanWire = (connection: GroundingConnection, plan: UndoPlan): UndoPlanWire => ({
+  runId: plan.runId,
+  template: plan.template,
+  ...(plan.revision !== undefined ? { revision: plan.revision } : {}),
+  removable: plan.removable.map((task) => toTaskWire(connection, task)),
+  kept: plan.kept.map((task) => toKeptWire(connection, task)),
+});
+
+const toResultWire = (connection: GroundingConnection, result: UndoResult): UndoResultWire => ({
+  runId: result.runId,
+  removed: result.removed.map((task) => toTaskWire(connection, task)),
+  kept: result.kept.map((task) => toKeptWire(connection, task)),
+  failed: result.failed.map((task) => ({ ...toTaskWire(connection, task), error: task.error })),
+  notAttempted: result.notAttempted.map((task) => toTaskWire(connection, task)),
+  cancelled: result.cancelled,
+});
+
+const sinceOf = (params: { since?: string | undefined }) => (params.since ? { since: new Date(params.since) } : {});
+
+/** Runs one Undo request against the connection, classifying failures like every other Azure DevOps call. */
+async function withUndoPlatform<T>(
+  connection: GroundingConnection,
+  signal: AbortSignal,
+  run: (platform: UndoPlatform) => Promise<T>,
+  { onUnsupported, settlesOnCancel = false, connect = connectTo }: { onUnsupported?: () => T; settlesOnCancel?: boolean; connect?: typeof connectTo } = {},
+): Promise<T> {
+  try {
+    const adapter = await (settlesOnCancel ? connect(connection) : abortable(connect(connection), signal));
+    if (!supportsUndo(adapter)) {
+      if (onUnsupported) return onUnsupported();
+      throw sidecarFailure("UNDO_UNSUPPORTED", UNDO_UNSUPPORTED_MESSAGE);
+    }
+    // An Undo that settles on cancel finishes by itself and answers with what it did.
+    return settlesOnCancel ? await run(adapter) : await abortable(run(adapter), signal);
+  } catch (error) {
+    const code = error instanceof Error && "code" in error ? error.code : undefined;
+    if (code === "UNDO_UNSUPPORTED" || code === "REQUEST_CANCELLED") throw error;
+    if (error instanceof UndoRunNotFoundError) throw sidecarFailure("UNDO_RUN_NOT_FOUND", error.message);
+    throw classifyAdapterError(error, {
+      tokenExpired: "UNDO_TOKEN_EXPIRED",
+      authFailed: "UNDO_AUTH_FAILED",
+      failed: "UNDO_FAILED",
+      message: "Atomize could not reach Azure DevOps to undo a Generation Run. Check the connection and try again.",
+    });
+  }
+}
+
+/** The Generation Runs the connected identity made recently, or `supported: false` when the adapter can't Undo. */
+export async function listUndoRuns(params: UndoListParams, signal: AbortSignal, connect?: typeof connectTo): Promise<SidecarResult<"undo.list">> {
+  return withUndoPlatform(
+    params.connection,
+    signal,
+    async (platform): Promise<SidecarResult<"undo.list">> => ({ supported: true, runs: (await listRuns(platform, sinceOf(params))).map(toRunWire) }),
+    { connect, onUnsupported: () => ({ supported: false, runs: [] }) },
+  );
+}
+
+/** What Undo would remove and keep for one run; nothing is deleted. */
+export async function planUndoRun(params: UndoPlanParams, signal: AbortSignal, connect?: typeof connectTo): Promise<SidecarResult<"undo.plan">> {
+  return withUndoPlatform(params.connection, signal, async (platform) => ({
+    plan: toPlanWire(params.connection, await planUndo(platform, params.runId, sinceOf(params))),
+  }), { connect });
+}
+
+/**
+ * Removes a run's untouched Tasks. The run is planned again here rather than trusting a plan sent
+ * back by the webview, and only Tasks the user previewed (`previewedTaskIds`) are removed: one that
+ * appeared since is kept and reported as not previewed. Each Task is checked once more just before its delete. A cancel
+ * (`$/cancelRequest`) stops starting deletes and the request is still answered with what happened.
+ */
+export async function executeUndoRun(params: UndoExecuteParams, notify: SidecarServices["notify"], signal: AbortSignal, connect?: typeof connectTo): Promise<SidecarResult<"undo.execute">> {
+  return withUndoPlatform(params.connection, signal, async (platform) => {
+    const fresh = await planUndo(platform, params.runId, sinceOf(params));
+    const previewed = new Set(params.previewedTaskIds);
+    const plan: UndoPlan = {
+      ...fresh,
+      removable: fresh.removable.filter((task) => previewed.has(task.id)),
+      kept: [...fresh.kept, ...fresh.removable.filter((task) => !previewed.has(task.id)).map((task): KeptTask => ({ ...task, reason: { kind: "not-previewed" } }))],
+    };
+    const result = await executeUndo(platform, plan, {
+      signal,
+      onProgress: ({ outcome, task, done, total }) =>
+        notify({ jsonrpc: "2.0", method: "undo.progress", params: { undoId: params.undoId, outcome, task: toTaskWire(params.connection, task), done, total } }),
+    });
+    return { result: toResultWire(params.connection, result) };
+  }, { settlesOnCancel: true, connect });
 }
 
 /** Composes a local file's `extends`/`mixins` for Studio's Open, without throwing on field-level invalidity — see ADR-0048. */
@@ -486,6 +619,9 @@ const handlers: { [M in SidecarMethod]: Handler<M> } = {
   "template.resolveLocal": ({ path }, services) => resolveLocalTemplate(path, services),
   "generate.queryStories": (params, services) => services.queryGenerateStories(params),
   "generate.run": (params, services, signal) => services.runGenerate(params, signal),
+  "undo.list": (params, services, signal) => services.listUndoRuns(params, signal),
+  "undo.plan": (params, services, signal) => services.planUndo(params, signal),
+  "undo.execute": (params, services, signal) => services.executeUndo(params, signal),
   "preview.inspect": async ({ source }, services) => inspectTemplate(await resolvePreviewSource(source, services)),
   "preview.mockStory": async ({ source, mockStory }, services) => {
     try { parseMockStory(mockStory); }
@@ -515,7 +651,7 @@ function parseParams<M extends SidecarMethod>(method: M, params: unknown): Sidec
  * work and settles with the report of what it did, which Studio needs to show the Stories left
  * partly created. Every other cancelled request's response is suppressed (ADR-0054).
  */
-const ANSWERS_AFTER_CANCEL: ReadonlySet<string> = new Set(["generate.run"]);
+const ANSWERS_AFTER_CANCEL: ReadonlySet<string> = new Set(["generate.run", "undo.execute"]);
 
 function isSidecarMethod(method: string): method is SidecarMethod {
   return Object.hasOwn(handlers, method);

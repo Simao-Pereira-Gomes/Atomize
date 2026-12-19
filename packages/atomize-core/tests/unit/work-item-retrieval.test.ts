@@ -184,6 +184,27 @@ describe("AzureDevOpsWorkItemRetrieval.query counting child Tasks by type", () =
     ]);
   });
 
+  test("with includeTaskChildren, reads each child with its relations so its parent-link comment (provenance) comes back", async () => {
+    const { api } = storiesWithChildren(childrenOf);
+    const childExpands: unknown[] = [];
+    const withComment = {
+      getWorkItems: async (requested: number[], _f: unknown, _a: unknown, expand: unknown) => {
+        const items = await api.getWorkItems(requested);
+        if (requested.includes(201)) childExpands.push(expand);
+        return items.map((item) =>
+          item.id === 201 && expand === WorkItemExpand.Relations
+            ? { ...item, relations: [{ rel: "System.LinkTypes.Hierarchy-Reverse", url: "https://x/_apis/wit/workItems/2", attributes: { comment: "Atomize 1 · template:x · run ab12cd34" } }] }
+            : item,
+        );
+      },
+    };
+
+    const stories = await retrieval(withComment).query({ workItemIds: ["2"], includeTaskChildren: true, taskWorkItemTypes: ["Task"] });
+
+    expect(childExpands).toEqual([WorkItemExpand.Relations]);
+    expect(stories[0]?.children?.[0]?.parentLinkComment).toBe("Atomize 1 · template:x · run ab12cd34");
+  });
+
   test("gives each child Task its web link, built from the organization and project", async () => {
     const { api } = storiesWithChildren(childrenOf);
     const withProject = {

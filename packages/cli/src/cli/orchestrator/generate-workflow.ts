@@ -1,4 +1,5 @@
 import type { AtomizationReport } from "@sppg2001/atomize-core/core/atomizer";
+import type { TemplateSource } from "@sppg2001/atomize-core/core/provenance";
 import type {
   GenerationPlatform,
   PlatformAuthenticator,
@@ -22,7 +23,10 @@ export interface GenerateWorkflowOptions {
   isTTYSession: boolean;
   profileLabel?: string;
   jsonStream?: boolean;
+  templateSource?: TemplateSource;
   timings?: RunTimings;
+  /** The caller already authenticated the platform. */
+  connected?: boolean;
 }
 
 export async function runGenerateWorkflow(
@@ -32,9 +36,11 @@ export async function runGenerateWorkflow(
   output: OutputSink,
 ): Promise<AtomizationReport> {
   const { timings } = options;
-  await timePhase(timings, "connect", () =>
-    connectPlatform(platform, { isTTYSession: options.isTTYSession, profileLabel: options.profileLabel }, output),
-  );
+  if (!options.connected) {
+    await timePhase(timings, "connect", () =>
+      connectPlatform(platform, { isTTYSession: options.isTTYSession, profileLabel: options.profileLabel }, output),
+    );
+  }
 
   await timePhase(timings, "fieldSchema", () => validateCustomFieldsPreFlight(template, platform));
 
@@ -49,6 +55,7 @@ export async function runGenerateWorkflow(
     forceNormalize: options.forceNormalize,
     isTTYSession: options.isTTYSession,
     jsonStream: options.jsonStream,
+    templateSource: options.templateSource,
     timings,
   }, output);
 }

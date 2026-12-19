@@ -189,6 +189,15 @@ describe("printReport", () => {
     expect(code).toBe(ExitCode.Success);
   });
 
+  test("a live run's summary shows its run id, a dry run's shows none", () => {
+    printReport(makeReport({ storiesProcessed: 1, storiesSuccess: 1, runId: "7f3a9c1e" }), { verbose: false }, false);
+    expect(consoleSpy.mock.calls.flat().join("\n")).toContain("7f3a9c1e");
+
+    consoleSpy.mockClear();
+    printReport(makeReport({ storiesProcessed: 1, storiesSuccess: 1 }), { verbose: false }, true);
+    expect(consoleSpy.mock.calls.flat().join("\n")).not.toContain("Run id");
+  });
+
   test("returns Success when all stories succeed (live run)", () => {
     const code = printReport(
       makeReport({ storiesProcessed: 1, storiesSuccess: 1, storiesFailed: 0 }),

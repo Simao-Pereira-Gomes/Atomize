@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cancelGenerate, cancelOnlineValidation, checkCopilotAuthStatus, inspectPreview, installCatalogItem, queryGenerateStories, removeCatalogItem, runGenerate, runMockPreview, SidecarRequestError, validateOnline } from '../sidecar-client.js';
+import { cancelGenerate, cancelOnlineValidation, cancelUndoExecute, cancelUndoPlan, checkCopilotAuthStatus, executeUndo, inspectPreview, installCatalogItem, listUndoRuns, planUndo, queryGenerateStories, removeCatalogItem, runGenerate, runMockPreview, SidecarRequestError, validateOnline } from '../sidecar-client.js';
 
 describe('Online Validation bridge', () => {
 	it('sends the Template, selected profile, and client validation id through the native bridge', async () => {
@@ -245,5 +245,48 @@ describe('checkCopilotAuthStatus', () => {
 
 		expect(calls).toEqual([{ command: 'ai_auth_status', args: undefined }]);
 		expect(result).toEqual({ authenticated: false });
+	});
+});
+
+describe('Undo bridge', () => {
+	const recorder = () => {
+		const calls: Array<{ command: string; args?: Record<string, unknown> }> = [];
+		const reply = (value: unknown) => async <T>(command: string, args?: Record<string, unknown>): Promise<T> => {
+			calls.push({ command, args });
+			return value as T;
+		};
+		return { calls, reply };
+	};
+
+	it('lists runs through the native bridge, with no window by default', async () => {
+		const { calls, reply } = recorder();
+		const result = await listUndoRuns('ado', undefined, reply({ supported: true, runs: [] }));
+		expect(calls).toEqual([{ command: 'undo_list', args: { profile: 'ado', since: null } }]);
+		expect(result).toEqual({ supported: true, runs: [] });
+	});
+
+	it('sends a further-back window when asked', async () => {
+		const { calls, reply } = recorder();
+		await listUndoRuns('ado', '2026-01-01T00:00:00.000Z', reply({ supported: true, runs: [] }));
+		expect(calls[0]?.args).toEqual({ profile: 'ado', since: '2026-01-01T00:00:00.000Z' });
+	});
+
+	it('plans and executes by the Generation Run id, with a request id for cancelling', async () => {
+		const { calls, reply } = recorder();
+		await planUndo('plan-1', 'run-1', 'ado', undefined, reply({ plan: { runId: 'run-1', removable: [], kept: [] } }));
+		await executeUndo('undo-1', 'run-1', 'ado', ['7', '8'], '2026-01-01T00:00:00.000Z', reply({ result: { runId: 'run-1', removed: [], kept: [], failed: [], notAttempted: [], cancelled: false } }));
+		await cancelUndoPlan('plan-1', reply(undefined));
+		await cancelUndoExecute('undo-1', reply(undefined));
+		expect(calls).toEqual([
+			{ command: 'undo_plan', args: { planId: 'plan-1', runId: 'run-1', profile: 'ado', since: null } },
+			{ command: 'undo_execute', args: { undoId: 'undo-1', runId: 'run-1', profile: 'ado', previewedTaskIds: ['7', '8'], since: '2026-01-01T00:00:00.000Z' } },
+			{ command: 'undo_cancel_plan', args: { planId: 'plan-1' } },
+			{ command: 'undo_cancel_execute', args: { undoId: 'undo-1' } },
+		]);
+	});
+
+	it('surfaces a sidecar failure by its code', async () => {
+		const failing = async () => { throw { code: 'UNDO_UNSUPPORTED', message: 'This connection cannot undo a Generation Run yet.' }; };
+		await expect(planUndo('p', 'r', 'ado', undefined, failing as never)).rejects.toMatchObject({ name: 'SidecarRequestError', code: 'UNDO_UNSUPPORTED' });
 	});
 });
