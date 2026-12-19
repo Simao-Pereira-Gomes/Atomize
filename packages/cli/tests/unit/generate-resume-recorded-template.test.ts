@@ -42,22 +42,24 @@ async function run(
   templateArg: string | undefined,
   recorded: { ok: true; ref: string } | { ok: false; message: string; fileTemplateName?: string },
   platformFake: ReturnType<typeof authRequiringPlatform> = authRequiringPlatform(),
-  session: { tty?: boolean; quiet?: boolean; autoApprove?: boolean; answer?: boolean; files?: string[]; execute?: boolean; profile?: string } = {},
+  session: { tty?: boolean; quiet?: boolean; autoApprove?: boolean; story?: string[]; platform?: string; answer?: boolean; files?: string[]; execute?: boolean; profile?: string } = {},
 ) {
   const asked: string[] = [];
   const prompted: Array<Record<string, unknown>> = [];
   const searched: string[] = [];
   const loaded: string[] = [];
   const cancelled: string[] = [];
-  const workflowOptions: Array<{ templateSource?: unknown; connected?: boolean }> = [];
+  const workflowOptions: Array<{ templateSource?: unknown; connected?: boolean; storyIds?: string[] }> = [];
+  const lookedUp: string[][] = [];
   const output = { startSpinner: () => ({ stop: () => {}, fail: () => {} }), print: () => {}, info: () => {}, warn: () => {}, cancel: (m: string) => { cancelled.push(m); }, outro: () => {} };
   const deps = {
     promptMissingArgs: async (arg: string | undefined, o: Record<string, unknown>) => {
       prompted.push(o);
-      return { templatePath: arg, platform: "mock", dryRun: true };
+      return { templatePath: arg, platform: session.platform ?? "mock", dryRun: true };
     },
     getNonInteractiveLiveExecutionError,
-    resolveRecordedTemplate: async (p: { queryWorkItems(f: unknown): Promise<unknown> }) => {
+    resolveRecordedTemplate: async (p: { queryWorkItems(f: unknown): Promise<unknown> }, ids: string[]) => {
+      lookedUp.push(ids);
       await p.queryWorkItems({});
       return recorded;
     },
@@ -75,7 +77,7 @@ async function run(
     resolveNormalization: async () => false,
     renderFilterCriteria: () => {},
     confirmLiveExecution: async () => {},
-    runWorkflow: async (_t: unknown, _p: unknown, options: { templateSource?: unknown; connected?: boolean }) => {
+    runWorkflow: async (_t: unknown, _p: unknown, options: { templateSource?: unknown; connected?: boolean; storyIds?: string[] }) => {
       workflowOptions.push(options);
       return {};
     },
@@ -85,7 +87,7 @@ async function run(
   try {
     await runGenerateCommandApplication({
       templateArg,
-      options: { ...baseOptions, autoApprove: session.autoApprove, execute: session.execute ?? false },
+      options: { ...baseOptions, ...(session.story ? { story: session.story } : {}), autoApprove: session.autoApprove, execute: session.execute ?? false },
       config: { profile: session.profile } as never,
       prompts: { confirm: async (o: { message: string; initialValue?: boolean }) => { asked.push(`${o.message}|${o.initialValue}`); return session.answer ?? false; } } as never,
       isTTYSession: session.tty ?? false,
@@ -97,7 +99,7 @@ async function run(
   } catch (e) {
     error = e;
   }
-  return { prompted, loaded, cancelled, workflowOptions, error, platformFake, asked, searched };
+  return { lookedUp, prompted, loaded, cancelled, workflowOptions, error, platformFake, asked, searched };
 }
 
 describe("generate --resume --story without a Template", () => {
@@ -112,6 +114,27 @@ describe("generate --resume --story without a Template", () => {
     expect(result.error).toBeUndefined();
     expect(result.platformFake.calls).toEqual(["authenticate", "query"]);
     expect(result.workflowOptions[0]?.connected).toBe(true);
+  });
+
+  test("a comma list names the same Stories as a space list, for the lookup and the run", async () => {
+    const comma = await run(undefined, { ok: true, ref: "template:backend-api" }, undefined, { story: ["39,67"] });
+    const spaced = await run(undefined, { ok: true, ref: "template:backend-api" }, undefined, { story: ["39", "67"] });
+    expect(comma.lookedUp).toEqual([["39", "67"]]);
+    expect(comma.workflowOptions[0]?.storyIds).toEqual(["39", "67"]);
+    expect(comma.lookedUp).toEqual(spaced.lookedUp);
+    expect(comma.platformFake.calls).toEqual(["authenticate", "query"]);
+  });
+
+  test("repeated IDs are looked up once", async () => {
+    const result = await run(undefined, { ok: true, ref: "template:backend-api" }, undefined, { story: ["1,1", "2", "1"] });
+    expect(result.lookedUp).toEqual([["1", "2"]]);
+  });
+
+  test("an invalid ID fails before authenticating or reading any Story", async () => {
+    const result = await run(undefined, { ok: true, ref: "template:backend-api" }, undefined, { story: ["39abc,67"], platform: "azure-devops" });
+    expect(result.error).toBeInstanceOf(ExitError);
+    expect(result.platformFake.calls).toEqual([]);
+    expect(result.lookedUp).toEqual([]);
   });
 
   test("asks for the platform from the connection (profile) and marks the Template optional", async () => {

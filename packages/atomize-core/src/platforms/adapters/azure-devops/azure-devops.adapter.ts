@@ -232,7 +232,8 @@ export class AzureDevOpsAdapter implements IPlatformAdapter, UndoPlatform {
       for (let i = 0; i < ids.length; i += UNDO_FETCH_BATCH) batches.push(ids.slice(i, i + UNDO_FETCH_BATCH));
       const fetched: AzureWorkItem[] = [];
       await runWithConcurrency(batches, 3, async (batch) => {
-        const items = await witApi.getWorkItems(batch, undefined, undefined, WorkItemExpand.Relations, undefined, this.config.project);
+        // Omit: a Task deleted since the query comes back as null instead of failing the whole list.
+        const items = await witApi.getWorkItems(batch, undefined, undefined, WorkItemExpand.Relations, WorkItemErrorPolicy.Omit, this.config.project);
         fetched.push(...(items ?? []).filter((item): item is AzureWorkItem => item !== null && item !== undefined));
       });
       return fetched

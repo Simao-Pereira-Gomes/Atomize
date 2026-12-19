@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { WorkItemErrorPolicy } from "azure-devops-node-api/interfaces/WorkItemTrackingInterfaces";
 import {
   AzureDevOpsAdapter,
   type AzureDevOpsConfig,
@@ -381,11 +382,10 @@ describe("AzureDevOpsAdapter", () => {
       );
     });
 
-    test("returns empty array when getWorkItems returns null for unknown story IDs", async () => {
+    test("fails naming the ID when getWorkItems returns null for the only story ID", async () => {
       // biome-ignore lint/suspicious/noExplicitAny : simulating ADO SDK returning null at runtime despite typed return
       mockWorkItemTrackingApi.getWorkItems.mockResolvedValueOnce(null as any);
-      const items = await adapter.queryWorkItems({ workItemIds: ["99999"] });
-      expect(items).toEqual([]);
+      await expect(adapter.queryWorkItems({ workItemIds: ["99999"] })).rejects.toThrow(/99999/);
     });
   });
 
@@ -1426,6 +1426,21 @@ describe("AzureDevOpsAdapter Undo", () => {
 
   test("acts as the connected account", async () => {
     expect(await adapter.getCurrentIdentity()).toBe("test@example.com");
+  });
+
+  test("lists the rest when a Task is deleted between the query and the fetch", async () => {
+    api.queryByWiql = mock(async () => ({ workItems: [{ id: 11 }, { id: 12 }, { id: 13 }] }));
+    // Like Azure DevOps: a missing ID fails the batch unless the Omit error policy is asked for, which returns null for it.
+    api.getWorkItems = mock(async (ids: number[], _fields: unknown, _asOf: unknown, _expand: unknown, errorPolicy?: WorkItemErrorPolicy) => {
+      if (ids.includes(12) && errorPolicy !== WorkItemErrorPolicy.Omit) {
+        throw new Error("TF401232: Work item 12 does not exist, or you do not have permissions to read it.");
+      }
+      return ids.map((id) => (id === 12 ? null : taskWith(id, marker("r1"))));
+    });
+
+    const tasks = await adapter.listTasksCreatedSince(new Date("2026-12-18T09:00:00Z"));
+
+    expect(tasks.map((task) => task.id).sort()).toEqual(["11", "13"]);
   });
 
   test("lists the identity's Tasks created in the window by WIQL, with their parent and link comment", async () => {
