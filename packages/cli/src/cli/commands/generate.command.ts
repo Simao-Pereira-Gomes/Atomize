@@ -744,7 +744,7 @@ export function makeGenerateCommand(makeOutput: OutputSinkFactory, prompts: Prom
   .option("--limit <number>", "Cap the number of work items processed (useful for testing)")
   .option(
     "--story <ids...>",
-    "Apply this template's task definitions and estimation rules to specific stories by ID, bypassing the template's story filter. excludeIfHasTasks still applies.",
+    "Apply this template's task definitions and estimation rules to specific stories by ID (commas or spaces: 39,67 or 39 67), bypassing the template's story filter. excludeIfHasTasks still applies.",
   )
   .option(
     "--resume",

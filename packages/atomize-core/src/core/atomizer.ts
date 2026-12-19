@@ -341,7 +341,12 @@ export class Atomizer {
     logger.info("Querying user stories...");
     onProgress?.({ type: "query_start" });
     const excluded: WorkItem[] = [];
-    const query = () => this.platform.queryWorkItems(platformFilter, { onExcluded: (story) => excluded.push(story) });
+    const missing: number[] = [];
+    const query = () =>
+      this.platform.queryWorkItems(platformFilter, {
+        onExcluded: (story) => excluded.push(story),
+        onMissing: (ids) => missing.push(...ids),
+      });
     const stories = await timePhase(options.timings, "storyQuery", query);
     state.stories = stories;
     state.queried = true;
@@ -353,6 +358,7 @@ export class Atomizer {
     }
 
     const warnings = state.warnings;
+    for (const id of missing) warnings.push(`${id}: Story not found, or not visible to this account; skipped`);
 
     // Resolve task dependencies once (same for all stories)
     const orderedTasks = this.dependencyResolver.resolveDependencies(

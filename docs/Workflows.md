@@ -167,7 +167,7 @@ See [Atomize: Generate](./VS-Code-Extension.md#atomize-generate) for what each s
 Continue from the [CLI quickstart](../README.md#start-with-the-cli): the same `generate` command previews against real Stories once you have a Connection Profile, and only creates Tasks when you ask it to.
 
 1. [Set up an Azure DevOps Connection Profile](./Auth-Guide.md#quick-setup) and make it the default, or pass `--profile <name>` on each command.
-2. Choose the Stories. By default `generate` uses the Template's `filter`. Pass `--story <ids...>` to target specific work items instead (the filter is bypassed, but `excludeIfHasTasks` still applies), or `--limit <n>` to cap how many matching items are processed. Add `--resume` to `--story` to finish [Partly Created Stories](#a-run-stopped-part-way).
+2. Choose the Stories. By default `generate` uses the Template's `filter`. Pass `--story <ids...>` (IDs separated by commas or spaces, such as `--story 123,456`) to target specific work items instead (the filter is bypassed, an ID that doesn't exist is skipped with a warning, but `excludeIfHasTasks` still applies), or `--limit <n>` to cap how many matching items are processed. Add `--resume` to `--story` to finish [Partly Created Stories](#a-run-stopped-part-way).
 3. Run a dry run. It is the default: without `--execute`, `generate` reads Stories and prints the planned Tasks without creating anything.
 4. Create the Tasks with `--execute` once the plan is right.
 

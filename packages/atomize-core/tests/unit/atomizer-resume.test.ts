@@ -316,3 +316,23 @@ describe("a run with excludeIfHasTasks", () => {
     expect(report.partlyCreated).toEqual([]);
   });
 });
+
+describe("Atomizer with Story IDs that don't exist", () => {
+  test("processes the Stories found and warns naming the missing ID in the report", async () => {
+    const platform = new RecordingPlatform([story("1"), story("2")]);
+    const original = platform.queryWorkItems.bind(platform);
+    platform.queryWorkItems = async (filter, options) => {
+      const found = await original(filter, options);
+      options?.onMissing?.([999]);
+      return found;
+    };
+
+    const report = await new Atomizer(platform).atomize(template([{ title: "Do", estimationPercent: 100 }], { filter: { workItemTypes: ["User Story"] } }), {
+      storyIds: ["1", "2", "999"],
+      dryRun: true,
+    });
+
+    expect(report.storiesProcessed).toBe(2);
+    expect(report.warnings.some((warning) => warning.startsWith("999:"))).toBe(true);
+  });
+});
