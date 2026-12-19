@@ -18,6 +18,11 @@ export interface QueryWorkItemsOptions {
    * (child Tasks only) filled in, so a run can tell which of them look partly created.
    */
   onExcluded?: (workItem: WorkItem) => void;
+  /**
+   * Receives the IDs asked for by ID that don't exist (or aren't visible to the account), once per
+   * query, when others were found. If none exist the query fails instead.
+   */
+  onMissing?: (ids: number[]) => void;
 }
 
 export interface WorkItemReader {

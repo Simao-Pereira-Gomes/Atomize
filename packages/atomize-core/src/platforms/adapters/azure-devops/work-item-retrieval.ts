@@ -3,6 +3,7 @@ import {
   QueryExpand,
   type QueryHierarchyItem,
   QueryType,
+  WorkItemErrorPolicy,
   WorkItemExpand,
 } from "azure-devops-node-api/interfaces/WorkItemTrackingInterfaces";
 import type { IWorkItemTrackingApi } from "azure-devops-node-api/WorkItemTrackingApi";
@@ -146,7 +147,17 @@ export class AzureDevOpsWorkItemRetrieval {
     }
 
     logger.info(`AzureDevOps: Fetching ${numericIds.length} work item(s) by ID`);
-    return await this.fetchFiltered(numericIds, filter, options);
+    const missing: number[] = [];
+    const found = await this.fetchFiltered(numericIds, filter, options, missing);
+    const missingIds = [...new Set(missing)];
+    if (missingIds.length > 0 && missingIds.length >= new Set(numericIds).size) {
+      throw new PlatformError(
+        `Work item(s) not found, or not visible to this account: ${missingIds.join(", ")}`,
+        "azure-devops",
+      );
+    }
+    if (missingIds.length > 0) options.onMissing?.(missingIds);
+    return found;
   }
 
   private async runSavedQuery(
@@ -201,7 +212,12 @@ export class AzureDevOpsWorkItemRetrieval {
    * With `taskWorkItemTypes`, only children of those types count as Tasks, which needs the children
    * themselves: they are read round by round, only for Stories that have any.
    */
-  private async fetchFiltered(ids: number[], filter: FilterCriteria, options: QueryWorkItemsOptions): Promise<WorkItem[]> {
+  private async fetchFiltered(
+    ids: number[],
+    filter: FilterCriteria,
+    options: QueryWorkItemsOptions,
+    missing: number[] = [],
+  ): Promise<WorkItem[]> {
     const taskTypes = filter.taskWorkItemTypes?.length ? new Set(filter.taskWorkItemTypes) : undefined;
     const readsChildren = taskTypes !== undefined && (filter.excludeIfHasTasks || filter.includeTaskChildren);
     const children = new Map<number, AzureWorkItem>();
@@ -229,6 +245,7 @@ export class AzureDevOpsWorkItemRetrieval {
           }
         : undefined,
       readsChildren ? (round) => this.readChildren(round, children, filter.includeTaskChildren === true) : undefined,
+      missing,
     );
     if (filter.excludeIfHasTasks) {
       logger.info(`AzureDevOps: ${fetched.length} work item(s) without tasks (after excludeIfHasTasks)`);
@@ -263,6 +280,8 @@ export class AzureDevOpsWorkItemRetrieval {
     keep?: (item: AzureWorkItem) => boolean,
     /** Runs on each round's Work Items before `keep` sees them. */
     prepare?: (round: AzureWorkItem[]) => Promise<void>,
+    /** Collects the IDs Azure DevOps had no Work Item for (deleted, or not visible to the account). */
+    missing: number[] = [],
   ): Promise<AzureWorkItem[]> {
     const candidates = limit !== undefined && !keep ? ids.slice(0, limit) : ids;
     const chunks: number[][] = [];
@@ -284,7 +303,7 @@ export class AzureDevOpsWorkItemRetrieval {
       next += round.length;
       const fetched = new Array<AzureWorkItem[]>(round.length);
       await runWithConcurrency(round, FETCH_CONCURRENCY, async (chunk, index) => {
-        fetched[index] = await this.getWorkItemBatch(chunk);
+        fetched[index] = await this.getWorkItemBatch(chunk, WorkItemExpand.Relations, missing);
       });
       await prepare?.(fetched.flat());
       round.forEach((chunk, index) => {
@@ -304,16 +323,24 @@ export class AzureDevOpsWorkItemRetrieval {
    * filters need; the web link `_links` would add is built locally (see convertWorkItem). Children
    * need only their fields.
    */
-  private async getWorkItemBatch(ids: number[], expand = WorkItemExpand.Relations): Promise<AzureWorkItem[]> {
+  private async getWorkItemBatch(
+    ids: number[],
+    expand = WorkItemExpand.Relations,
+    missing: number[] = [],
+  ): Promise<AzureWorkItem[]> {
     const workItems = await this.witApi.getWorkItems(
       ids,
       undefined,
       undefined,
       expand,
-      undefined,
+      // Omit: a missing ID comes back as null instead of failing the whole batch.
+      WorkItemErrorPolicy.Omit,
       this.config.project,
     );
-    return (workItems ?? []).filter((wi) => wi !== null) as AzureWorkItem[];
+    const found = (workItems ?? []).filter((wi) => wi !== null && wi !== undefined) as AzureWorkItem[];
+    const foundIds = new Set(found.map((wi) => wi.id));
+    missing.push(...ids.filter((id) => !foundIds.has(id)));
+    return found;
   }
 
   private resolveEffectiveTeam(filter: FilterCriteria): string | undefined {

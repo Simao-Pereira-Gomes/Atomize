@@ -19,6 +19,7 @@ import { ExitCode, ExitError } from "../utilities/exit-codes";
 import type { OutputSink } from "../utilities/output-sink";
 import type { PromptDriver } from "../utilities/prompt-driver";
 import { sanitizeTty } from "../utilities/prompt-utilities";
+import { parseStoryIds } from "../utilities/story-ids";
 
 export interface GenerateCommandOptions {
   platform?: string;
@@ -166,6 +167,15 @@ export async function runGenerateCommandApplication(input: {
     { platform: options.platform, execute: options.execute, profile: options.profile ?? config.profile, templateOptional },
   );
 
+  // The mock platform's Story IDs are free-form (STORY-003); Azure DevOps IDs are whole numbers.
+  // Parsed before anything reads them, so a Resume's recorded-Template lookup sees the same IDs the run uses.
+  const parsedStories = options.story?.length ? parseStoryIds(options.story, { numeric: platform !== "mock" }) : undefined;
+  if (parsedStories && "error" in parsedStories) {
+    output.cancel(parsedStories.error);
+    throw new ExitError(ExitCode.Failure);
+  }
+  const storyIds: string[] | undefined = parsedStories && "ids" in parsedStories && parsedStories.ids.length > 0 ? parsedStories.ids : undefined;
+
   const liveExecutionError = deps.getNonInteractiveLiveExecutionError({
     dryRun,
     isTTYSession,
@@ -203,7 +213,7 @@ export async function runGenerateCommandApplication(input: {
     // Reading Stories needs an authenticated platform; the workflow then skips its own connect.
     await connectPlatform(platformAdapter, { isTTYSession, profileLabel: options.profile }, output);
     connected = true;
-    const recorded = await deps.resolveRecordedTemplate(platformAdapter, options.story ?? []);
+    const recorded = await deps.resolveRecordedTemplate(platformAdapter, storyIds ?? []);
     if (!recorded.ok) {
       if (recorded.fileTemplateName === undefined) {
         output.cancel(sanitizeTty(recorded.message));
@@ -233,10 +243,6 @@ export async function runGenerateCommandApplication(input: {
     isTTYSession,
     prompts,
   );
-
-  const storyIds: string[] | undefined = options.story?.length
-    ? options.story
-    : undefined;
 
   deps.renderFilterCriteria({
     template,
