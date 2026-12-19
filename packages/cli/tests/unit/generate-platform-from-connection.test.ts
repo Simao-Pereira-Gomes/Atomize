@@ -114,4 +114,18 @@ describe("generate takes the platform from the connection", () => {
     process.env.ATOMIZE_ORG_URL = "https://dev.azure.com/example";
     expect(await resolveConnectionPlatform()).toBeUndefined();
   });
+
+  test("a Resume with no Template takes the platform from an ATOMIZE_* connection", async () => {
+    setEnvironmentConnection();
+    const answers = await promptMissingArgs(undefined, { platform: undefined, execute: false, templateOptional: true });
+    expect(answers.templatePath).toBeUndefined();
+    expect(answers.platform).toBe("azure-devops");
+  });
+
+  test("a Resume with no Template takes the platform from a saved profile named with --profile", async () => {
+    await seedProfile("work", "azure-devops");
+    const answers = await promptMissingArgs(undefined, { platform: undefined, execute: false, profile: "work", templateOptional: true });
+    expect(answers.templatePath).toBeUndefined();
+    expect(answers.platform).toBe("azure-devops");
+  });
 });

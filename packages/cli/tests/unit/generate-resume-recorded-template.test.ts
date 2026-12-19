@@ -42,16 +42,20 @@ async function run(
   templateArg: string | undefined,
   recorded: { ok: true; ref: string } | { ok: false; message: string; fileTemplateName?: string },
   platformFake: ReturnType<typeof authRequiringPlatform> = authRequiringPlatform(),
-  session: { tty?: boolean; quiet?: boolean; autoApprove?: boolean; answer?: boolean; files?: string[]; execute?: boolean } = {},
+  session: { tty?: boolean; quiet?: boolean; autoApprove?: boolean; answer?: boolean; files?: string[]; execute?: boolean; profile?: string } = {},
 ) {
   const asked: string[] = [];
+  const prompted: Array<Record<string, unknown>> = [];
   const searched: string[] = [];
   const loaded: string[] = [];
   const cancelled: string[] = [];
   const workflowOptions: Array<{ templateSource?: unknown; connected?: boolean }> = [];
   const output = { startSpinner: () => ({ stop: () => {}, fail: () => {} }), print: () => {}, info: () => {}, warn: () => {}, cancel: (m: string) => { cancelled.push(m); }, outro: () => {} };
   const deps = {
-    promptMissingArgs: async (arg: string | undefined) => ({ templatePath: arg, platform: "mock", dryRun: true }),
+    promptMissingArgs: async (arg: string | undefined, o: Record<string, unknown>) => {
+      prompted.push(o);
+      return { templatePath: arg, platform: "mock", dryRun: true };
+    },
     getNonInteractiveLiveExecutionError,
     resolveRecordedTemplate: async (p: { queryWorkItems(f: unknown): Promise<unknown> }) => {
       await p.queryWorkItems({});
@@ -82,7 +86,7 @@ async function run(
     await runGenerateCommandApplication({
       templateArg,
       options: { ...baseOptions, autoApprove: session.autoApprove, execute: session.execute ?? false },
-      config: {} as never,
+      config: { profile: session.profile } as never,
       prompts: { confirm: async (o: { message: string; initialValue?: boolean }) => { asked.push(`${o.message}|${o.initialValue}`); return session.answer ?? false; } } as never,
       isTTYSession: session.tty ?? false,
       isQuiet: session.quiet ?? false,
@@ -93,7 +97,7 @@ async function run(
   } catch (e) {
     error = e;
   }
-  return { loaded, cancelled, workflowOptions, error, platformFake, asked, searched };
+  return { prompted, loaded, cancelled, workflowOptions, error, platformFake, asked, searched };
 }
 
 describe("generate --resume --story without a Template", () => {
@@ -108,6 +112,11 @@ describe("generate --resume --story without a Template", () => {
     expect(result.error).toBeUndefined();
     expect(result.platformFake.calls).toEqual(["authenticate", "query"]);
     expect(result.workflowOptions[0]?.connected).toBe(true);
+  });
+
+  test("asks for the platform from the connection (profile) and marks the Template optional", async () => {
+    const result = await run(undefined, { ok: true, ref: "template:backend-api" }, undefined, { profile: "work" });
+    expect(result.prompted[0]).toMatchObject({ profile: "work", templateOptional: true });
   });
 
   test("refuses with the reason when the Stories don't record one usable Template", async () => {
