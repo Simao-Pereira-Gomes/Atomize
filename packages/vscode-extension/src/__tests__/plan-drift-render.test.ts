@@ -85,11 +85,12 @@ for (const mode of ['default', 'compact'] as const) {
 		});
 
 		it('keeps Resume’s not-in-plan list only for children Plan Drift does not already report', () => {
-			const resumed = render(report({ results: [result('7', allKinds, {
-				resume: { existing: [], complete: false, notInPlan: [{ title: 'Old spike', workItemId: '13' }, { title: 'Hand made', workItemId: '14' }] },
+			const resumed = render(report({ results: [result('7', { ...allKinds, coveredNotInPlan: ['13', '15'] }, {
+				resume: { existing: [], complete: false, notInPlan: [{ title: 'Old spike', workItemId: '13' }, { title: 'Hand made', workItemId: '14' }, { title: 'Other one', workItemId: '15' }] },
 			})] }), mode);
 			expect(resumed).toContain('Not in the plan, left as they are: Hand made');
 			expect(resumed.match(/Old spike/g)).toHaveLength(1);
+			expect(resumed).not.toContain('Other one');
 			// Create already adds the missing Tasks in a Resume.
 			expect(resumed).not.toContain('Resume to create missing Tasks');
 		});

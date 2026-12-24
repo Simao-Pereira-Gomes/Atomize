@@ -1,7 +1,7 @@
 import { hasWorkItemSearch } from "../platforms/capabilities";
 import type { IPlatformAdapter } from "../platforms/interfaces/platform.interface";
-import type { WorkItemSearch } from "../platforms/interfaces/work-item-search.interface";
 import type { WorkItem } from "../platforms/interfaces/work-item.interface";
+import type { WorkItemSearch } from "../platforms/interfaces/work-item-search.interface";
 import { ConfigurationError } from "../utils/errors";
 
 /** How many Parent Work Items a Work Item Browser lists at once, and adds per "Load more". */

@@ -12,8 +12,8 @@ import { runWithConcurrency } from "../../../utils/concurrency";
 import { ConfigurationError, PlatformError } from "../../../utils/errors";
 import type { FilterCriteria } from "../../interfaces/filter.interface";
 import type { QueryWorkItemsOptions } from "../../interfaces/platform-capabilities";
-import type { WorkItemSearch } from "../../interfaces/work-item-search.interface";
 import type { WorkItem } from "../../interfaces/work-item.interface";
+import type { WorkItemSearch } from "../../interfaces/work-item-search.interface";
 import { childIds, convertWorkItem, hasChildRelations } from "./work-item-mapper";
 import {
   buildWorkItemSearchWiql,
@@ -254,7 +254,7 @@ export class AzureDevOpsWorkItemRetrieval {
   }
 
   /**
-   * Reads the children of `Parent Work Items` into `into`, 200 per batch fetch, a few at a time. Fields only,
+   * Reads the children of `parents` into `into`, 200 per batch fetch, a few at a time. Fields only,
    * unless `withRelations`: a Resume needs each child's parent-link comment (its provenance marker).
    */
   private async readChildren(parents: AzureWorkItem[], into: Map<number, AzureWorkItem>, withRelations = false): Promise<void> {

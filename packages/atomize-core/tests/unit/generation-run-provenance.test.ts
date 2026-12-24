@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { Atomizer, type ProgressEvent } from "@sppg2001/atomize-core/core/atomizer";
 import { parseProvenanceMarker } from "@sppg2001/atomize-core/core/provenance";
-import { MockPlatformAdapter } from "@sppg2001/atomize-core/platforms/adapters/mock/mock.adapter";
 import { buildCreateTaskPatch } from "@sppg2001/atomize-core/platforms/adapters/azure-devops/task-patch-builder";
 import { convertWorkItem } from "@sppg2001/atomize-core/platforms/adapters/azure-devops/work-item-mapper";
+import { MockPlatformAdapter } from "@sppg2001/atomize-core/platforms/adapters/mock/mock.adapter";
 import type { TaskTemplate } from "@sppg2001/atomize-core/templates/schema";
 
 const template = (extra: Partial<TaskTemplate> = {}): TaskTemplate => ({

@@ -4,7 +4,7 @@ import { type AtomizationReport, DEFAULT_GENERATION_STALL_TIMEOUT_MS } from '@sp
 import { AuthError } from '@sppg2001/atomize-core/utils/errors';
 import * as vscode from 'vscode';
 import { resolveDocumentPath } from '../catalog/catalog-document-path.js';
-import { templateSourceOfDocument } from '../catalog/template-source.js';
+import { loadTemplateForRun } from '../catalog/template-source.js';
 import { getDefaultProfile, getPreviewLayout } from '../config/atomize-configuration.js';
 import { createTemplateLibrary } from '../core-library.js';
 import { authFailureDetail } from '../profiles/auth-failure.js';
@@ -58,8 +58,7 @@ async function runLivePreview(
 		const adapter = await credentialResolver.resolveByName(profile);
 		const library = createTemplateLibrary();
 		const path = resolveDocumentPath(fileUri);
-		const { template } = await library.loadSource(path);
-		const templateSource = await templateSourceOfDocument(library, path);
+		const { template, templateSource } = await loadTemplateForRun(library, path);
 		const atomizer = new Atomizer(adapter);
 		const report = await atomizer.atomize(template, { dryRun: true, templateSource, parentIds: [parentId], stallTimeoutMs: DEFAULT_GENERATION_STALL_TIMEOUT_MS });
 		return { report };

@@ -2,12 +2,12 @@
 // see ADR-0056) → dry-run Preview → Live Execution Confirmation (gated by the pure FSM in
 // generate/live-execution-confirmation.ts, see ADR-0055) → Execute, with live per-Parent progress
 // and a final grouped, navigable result list mirroring the VS Code extension's Generate Panel.
+import { planDriftCountLine, resumeTasksNotInPlan } from "@sppg2001/atomize-core/core/plan-drift-view";
 import { createSignal, For, Match, Show, Switch } from "solid-js";
 import type { GenerateReport, GenerateResultRow as GenerateResultRowData, GenerateWorkItem } from "../generate/live";
 import { parseGenerateParents, parseGenerateProgressEvent, parseGenerateReport } from "../generate/live";
 import type { GenerateScope, LiveExecutionEvent } from "../generate/live-execution-confirmation";
 import { initialLiveExecutionState, transitionLiveExecution } from "../generate/live-execution-confirmation";
-import { handMadeNotInPlan } from "../generate/plan-drift";
 import { formatEstimateAmount, formatTaskEstimate, type PreviewSource, previewSourceValue } from "../generate/preview";
 import { ExternalLink } from "../links/ExternalLink";
 import { cancelGenerate, listenGenerateProgress, queryGenerateParents, runGenerate, SidecarRequestError } from "../sidecar/sidecar-client";
@@ -99,7 +99,7 @@ export function GenerateLiveArea(props: {
     const s = scope();
     if (!s) return "";
     if (s.kind === "filter") return "All Parent Work Items matching this Template's filter";
-    const count = `${s.parentIds.length} Stor${s.parentIds.length === 1 ? "y" : "ies"}`;
+    const count = plural(s.parentIds.length, "Parent Work Item", "Parent Work Items");
     return s.resume ? `${count} to finish (only the missing Tasks)` : `${count} selected`;
   };
 
@@ -472,10 +472,10 @@ export function GenerateLiveArea(props: {
                               </For>
                             </ul>
                           </Show>
-                          <Show when={handMadeNotInPlan(row.resume, row.planDrift).length > 0}>
+                          <Show when={resumeTasksNotInPlan(row.resume, row.planDrift).length > 0}>
                             <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
                               Not in the plan, left as they are:{" "}
-                              <For each={handMadeNotInPlan(row.resume, row.planDrift)}>
+                              <For each={resumeTasksNotInPlan(row.resume, row.planDrift)}>
                                 {(child, i) => (
                                   <>
                                     {i() > 0 ? ", " : ""}
@@ -490,7 +490,7 @@ export function GenerateLiveArea(props: {
                       )}
                     </For>
                   </div>
-                  <p class="mt-3 text-sm text-slate-500 dark:text-slate-400">{plural(report.parentsProcessed, "Parent Work Item", "Parent Work Items")} · {plural(report.tasksPlanned, "Task", "Tasks")} {(() => { const s = scope(); return s?.kind === "parents" && s.resume ? "to create" : "total"; })()}{report.parentsWithDrift ? ` · ${report.parentsWithDrift} with Plan Drift` : ""}</p>
+                  <p class="mt-3 text-sm text-slate-500 dark:text-slate-400">{plural(report.parentsProcessed, "Parent Work Item", "Parent Work Items")} · {plural(report.tasksPlanned, "Task", "Tasks")} {(() => { const s = scope(); return s?.kind === "parents" && s.resume ? "to create" : "total"; })()}{report.parentsWithDrift ? ` · ${planDriftCountLine(report.parentsWithDrift)}` : ""}</p>
                   {skippedDriftBlock(report)}
                   {templateWarningsBlock(report)}
                   {partlyCreatedBlock(report, report.results.filter((row) => row.success).map((row) => row.parent.id))}

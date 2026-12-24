@@ -24,7 +24,7 @@ export const sameTemplate = (a: ProvenanceTemplate, b: ProvenanceTemplate): bool
 export const describeTemplate = (t: ProvenanceTemplate): string => (t.kind === "catalog" ? `${CATALOG_PREFIX}${t.ref}` : `file "${t.name}"`);
 
 /**
- * The Catalog Template recorded on `Parent Work Items`' Tasks, when every Parent Work Item records the same one. Refuses
+ * The Catalog Template recorded on `parents`' Tasks, when every Parent Work Item records the same one. Refuses
  * (with a message to show the user) on mixed Templates, a file-based Template, a Template that
  * `canResolve` says no longer resolves, or a Parent Work Item with no marker at all.
  */

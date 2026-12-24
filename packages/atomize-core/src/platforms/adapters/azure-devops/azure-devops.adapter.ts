@@ -1,8 +1,8 @@
 import * as azdev from "azure-devops-node-api";
 import {
+  type WorkItem as AzureWorkItem,
   QueryExpand,
   type QueryHierarchyItem,
-  type WorkItem as AzureWorkItem,
   TreeStructureGroup,
   WorkItemErrorPolicy,
   WorkItemExpand,
@@ -12,6 +12,7 @@ import { logger } from "../../../logger";
 import { runAsDependenciesFinish, runWithConcurrency } from "../../../utils/concurrency";
 import { AuthError, ConfigurationError, getErrorMessage, PlatformError, UnknownError } from "../../../utils/errors";
 import type { RunTimings } from "../../../utils/run-timings";
+import { trimTrailingSlashes } from "../../../utils/url";
 import type { EstimationDefaults } from "../../interfaces/estimation-defaults.interface";
 import type { ADoFieldSchema } from "../../interfaces/field-schema.interface";
 import type { FilterCriteria } from "../../interfaces/filter.interface";
@@ -24,18 +25,17 @@ import type {
   WikiInfo,
 } from "../../interfaces/platform.interface";
 import type { CreateTasksOptions, QueryWorkItemsOptions } from "../../interfaces/platform-capabilities";
-import type { WorkItemSearch } from "../../interfaces/work-item-search.interface";
-import { trimTrailingSlashes } from "../../../utils/url";
+import type { TaskRevision, UndoPlatform } from "../../interfaces/undo-platform";
 import type {
   BatchTaskDefinition,
   TaskDefinition,
   WorkItem,
 } from "../../interfaces/work-item.interface";
+import type { WorkItemSearch } from "../../interfaces/work-item-search.interface";
 import { FieldSchemaService } from "./azure-devops-field-schema.service.js";
 import { AZURE_DEVOPS_ESTIMATION_DEFAULTS } from "./estimation-defaults";
 import { RequestThrottle, withRequestThrottle } from "./request-throttle";
 import { buildCreateTaskPatch, buildDependencyLinkPatch, type TaskPatch } from "./task-patch-builder";
-import type { TaskRevision, UndoPlatform } from "../../interfaces/undo-platform";
 import { convertWorkItem } from "./work-item-mapper";
 import { buildWorkItemWiqlQuery, pickCurrentAndNextSprint } from "./work-item-query";
 import { AzureDevOpsWorkItemRetrieval } from "./work-item-retrieval";

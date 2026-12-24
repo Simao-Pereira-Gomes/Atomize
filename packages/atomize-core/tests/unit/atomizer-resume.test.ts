@@ -26,7 +26,7 @@ const template = (tasks: TaskTemplate["tasks"], extra: Partial<TaskTemplate> = {
   ...extra,
 });
 
-/** A platform holding `Parent Work Items` that records the Tasks and links Atomize writes. */
+/** A platform holding `parents` that records the Tasks and links Atomize writes. */
 class RecordingPlatform implements GenerationPlatform {
   readonly created: Array<{ parentId: string; title: string; predecessorIds?: string[] }> = [];
   readonly links: Array<{ from: string; to: string }> = [];

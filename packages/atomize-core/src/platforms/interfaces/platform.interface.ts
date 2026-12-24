@@ -1,8 +1,8 @@
 import type { EstimationDefaults } from "./estimation-defaults.interface";
 import type { ADoFieldSchema } from "./field-schema.interface";
 import type { FilterCriteria, QueryResult } from "./filter.interface";
-import type { WorkItemSearch } from "./work-item-search.interface";
 import type { TaskDefinition, WorkItem } from "./work-item.interface";
+import type { WorkItemSearch } from "./work-item-search.interface";
 
 /**
  * A single Azure DevOps saved query returned by listSavedQueries

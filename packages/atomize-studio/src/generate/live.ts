@@ -1,6 +1,7 @@
+import type { DriftedTask, ParentPlanDrift, PlanDrift } from "@sppg2001/atomize-core/core/plan-drift";
 // Real Generate types/parsers for Live Preview + Execute (issue #138) — the sidecar-agnostic
 // counterpart to preview.ts's Mock Preview types. Frontend-local mirrors of atomize-core's
-// WorkItem/AtomizationReport/ProgressEvent shapes, since atomize-studio doesn't depend on atomize-core.
+// WorkItem/AtomizationReport/ProgressEvent shapes as they arrive over JSON; Plan Drift's types are atomize-core's.
 
 /** `taskCount`: how many child Tasks the Parent Work Item has, when Azure DevOps reported it. */
 export type GenerateWorkItem = { id: string; title: string; url?: string; type?: string; state?: string; areaPath?: string; taskCount?: number };
@@ -14,28 +15,6 @@ export type GenerateExistingTask = { title: string; workItemId: string; url?: st
 /** A resumed Parent Work Item: the planned Tasks that already exist (the rest are `tasksPlanned`), children not in the plan, and whether nothing was missing. */
 export type GenerateResumePlan = { existing: GenerateExistingTask[]; notInPlan: GenerateExistingTask[]; complete: boolean };
 
-/** A child Task a Plan Drift entry is about; `url` opens it. */
-export type GenerateDriftedTask = { title: string; workItemId: string; url?: string };
-
-/**
- * atomize-core's PlanDrift: how a Parent Work Item's Atomize-created Tasks differ from today's plan.
- * Present with nothing in it means "no drift".
- */
-export type GeneratePlanDrift = {
-  estimate: Array<GenerateDriftedTask & { current?: number; planned: number }>;
-  estimateUnit?: string;
-  /** `recorded`: the other Revisions the Tasks came from; null is a Task recording none. */
-  revision?: { current: string; recorded: Array<string | null> };
-  missing: Array<{ title: string }>;
-  notInPlan: GenerateDriftedTask[];
-  /** Other Templates that made some of the Tasks; those are not compared. */
-  otherTemplates: string[];
-  unresolvedEstimate?: { action: "blank" | "skip"; reason: string };
-};
-
-/** A Parent Work Item excludeIfHasTasks skipped, which has no result row, and its Plan Drift. */
-export type GenerateSkippedDrift = { parentId: string; title: string; planDrift: GeneratePlanDrift };
-
 export type GenerateResultRow = {
   parent: GenerateWorkItem;
   tasksCreated: GenerateWorkItem[];
@@ -47,7 +26,7 @@ export type GenerateResultRow = {
   stoppedEarly?: boolean;
   resume?: GenerateResumePlan;
   /** Dry runs only; absent when the Parent Work Item has no Atomize-created Tasks. */
-  planDrift?: GeneratePlanDrift;
+  planDrift?: PlanDrift;
 };
 
 /** Why a run stopped before finishing, and the Parent Work Items it never started. */
@@ -65,7 +44,8 @@ export type GenerateReport = {
   results: GenerateResultRow[];
   stopped?: GenerateStopped;
   partlyCreated: GeneratePartlyCreated[];
-  skippedPlanDrift: GenerateSkippedDrift[];
+  /** Parent Work Items excludeIfHasTasks skipped, which have no result row. */
+  skippedPlanDrift: ParentPlanDrift[];
   /** Dry runs only: how many matched Parent Work Items, skipped ones included, have any Plan Drift. */
   parentsWithDrift?: number;
   /** Resume only: a note per Parent whose Tasks record a different Template than the one used. Absent when none. */
@@ -138,11 +118,11 @@ function parseResumePlan(value: unknown): GenerateResumePlan | undefined {
   return { existing: parseExistingTasks(value.existing), notInPlan: parseExistingTasks(value.notInPlan), complete: value.complete === true };
 }
 
-function parseDriftedTask(value: unknown): GenerateDriftedTask | undefined {
+function parseDriftedTask(value: unknown): DriftedTask | undefined {
   return parseExistingTasks([value])[0];
 }
 
-function parsePlanDrift(value: unknown): GeneratePlanDrift | undefined {
+function parsePlanDrift(value: unknown): PlanDrift | undefined {
   if (!isRecord(value)) return undefined;
   const list = (items: unknown): unknown[] => (Array.isArray(items) ? items : []);
   const { revision, unresolvedEstimate: unresolved } = value;
@@ -158,6 +138,9 @@ function parsePlanDrift(value: unknown): GeneratePlanDrift | undefined {
       : {}),
     missing: list(value.missing).flatMap((task) => (isRecord(task) && typeof task.title === "string" ? [{ title: task.title }] : [])),
     notInPlan: parseExistingTasks(value.notInPlan),
+    ...(Array.isArray(value.coveredNotInPlan)
+      ? { coveredNotInPlan: value.coveredNotInPlan.filter((id): id is string => typeof id === "string") }
+      : {}),
     otherTemplates: list(value.otherTemplates).filter((name): name is string => typeof name === "string"),
     ...(isRecord(unresolved) && (unresolved.action === "blank" || unresolved.action === "skip") && typeof unresolved.reason === "string"
       ? { unresolvedEstimate: { action: unresolved.action, reason: unresolved.reason } }
@@ -165,7 +148,7 @@ function parsePlanDrift(value: unknown): GeneratePlanDrift | undefined {
   };
 }
 
-function parseSkippedDrift(value: unknown): GenerateSkippedDrift[] {
+function parseSkippedDrift(value: unknown): ParentPlanDrift[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((parent) => {
     if (!isRecord(parent) || typeof parent.parentId !== "string" || typeof parent.title !== "string") return [];

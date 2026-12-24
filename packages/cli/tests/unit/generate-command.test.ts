@@ -743,14 +743,14 @@ describe("printReport for a run that stopped or skipped partly created Parent Wo
     );
 
     expect(printed()).toContain("Plan Drift:");
-    expect(printed()).toContain("2 Parent Work Items have drifted");
+    expect(printed()).toContain("2 Parent Work Items have Plan Drift");
     expect(printed()).toContain("1: Parent 1");
     expect(printed()).toContain("Missing:\n      - Test");
     expect(printed()).toContain("Not in plan:\n      - Spike (E9)");
     expect(printed()).toContain("Made by template:frontend (not compared)");
     expect(printed()).toContain("Build (E3): 3 hours now, 8 hours planned");
     expect(printed()).toContain("Revision: Tasks from 1.0, an unrecorded Revision; the Template is at 2.0");
-    expect(printed()).toContain("No drift: 2");
+    expect(printed()).toContain("No Plan Drift: 2");
     expect(printed()).toContain("To add missing Tasks: atomize generate template:backend-api --parent 1 --resume --execute");
   });
 
@@ -772,6 +772,23 @@ describe("printReport for a run that stopped or skipped partly created Parent Wo
     expect(printed()).toContain("--parent 7 --resume --execute");
   });
 
+  test("a Resume lists as not in plan only the children Plan Drift does not cover", () => {
+    const result = {
+      ...parentWith("1", { notInPlan: [{ title: "Spike", workItemId: "E9" }], coveredNotInPlan: ["E9", "E10"] }),
+      resume: {
+        existing: [],
+        complete: false,
+        notInPlan: [{ title: "Spike", workItemId: "E9" }, { title: "Theirs", workItemId: "E10" }, { title: "Mine", workItemId: "E11" }],
+      },
+    };
+
+    printReport(makeReport({ dryRun: true, results: [result] as unknown as AtomizationReport["results"] }), { verbose: false }, true);
+
+    expect(printed()).toContain("not in plan  Mine (E11)");
+    expect(printed()).not.toContain("not in plan  Spike");
+    expect(printed()).not.toContain("Theirs");
+  });
+
   test("says why an Unresolvable Parent Estimate left Plan Drift uncompared", () => {
     printReport(
       makeReport({
@@ -785,7 +802,7 @@ describe("printReport for a run that stopped or skipped partly created Parent Wo
     );
 
     expect(printed()).toContain("No estimate; Tasks not compared");
-    expect(printed()).not.toContain("No drift");
+    expect(printed()).not.toContain("No Plan Drift");
   });
 });
 

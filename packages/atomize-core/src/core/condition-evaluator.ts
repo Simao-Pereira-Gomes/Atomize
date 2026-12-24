@@ -1,7 +1,7 @@
 import { logger } from "../logger.js";
 import type { WorkItem } from "../platforms/interfaces/work-item.interface.js";
 import type { Condition, ConditionOperator } from "../templates/schema.js";
-import { numericParentEstimate, readParentEstimate, type ParentEstimateSource } from "./estimation-field-mapping.js";
+import { numericParentEstimate, type ParentEstimateSource, readParentEstimate } from "./estimation-field-mapping.js";
 
 const NUMERIC_OPERATORS = new Set<ConditionOperator>(["gt", "lt", "gte", "lte"]);
 

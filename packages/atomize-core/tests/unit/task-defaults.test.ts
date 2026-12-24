@@ -3,10 +3,10 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MOCK_ESTIMATION_DEFAULTS } from "../../src/platforms/adapters/mock/mock.adapter";
-import { verifyTemplate } from "../../src/templates/template-verification";
 import { applyTaskDefaults } from "../../src/templates/task-defaults";
 import { runPreview } from "../../src/templates/template-inspector";
 import { TemplateLibrary } from "../../src/templates/template-library";
+import { verifyTemplate } from "../../src/templates/template-verification";
 
 const parent = JSON.stringify({
   id: 1,

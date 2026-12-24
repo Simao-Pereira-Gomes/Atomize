@@ -4,9 +4,9 @@ import { AzureDevOpsWorkItemRetrieval } from "@sppg2001/atomize-core/platforms/a
 import { MockPlatformAdapter } from "@sppg2001/atomize-core/platforms/adapters/mock/mock.adapter";
 import {
   listSprintParents,
+  searchWorkItems,
   WORK_ITEM_SEARCH_LIMIT,
   WORK_ITEM_SEARCH_MAX,
-  searchWorkItems,
 } from "@sppg2001/atomize-core/services/work-item-search";
 import { ConfigurationError } from "@sppg2001/atomize-core/utils/errors";
 

@@ -2,8 +2,8 @@ import { distributeEstimationPercentages, taskEstimationRangeViolations } from "
 import { match } from "ts-pattern";
 import { logger } from "../logger";
 import type {
-  TaskDefinition as PlatformTaskDefinition,
   ParentEstimate,
+  TaskDefinition as PlatformTaskDefinition,
   WorkItem,
 } from "../platforms/interfaces/work-item.interface";
 import type {
@@ -13,7 +13,7 @@ import type {
 } from "../templates/schema";
 import { getErrorMessage, TemplateValidationError } from "../utils/errors";
 import { ConditionEvaluator } from "./condition-evaluator.js";
-import { resolveParentEstimate, type ParentEstimateResolution } from "./estimation-conversion";
+import { type ParentEstimateResolution, resolveParentEstimate } from "./estimation-conversion";
 import { type EstimationFieldMapping, readParentEstimate } from "./estimation-field-mapping";
 import { repeatTasks, withOrdinal } from "./task-repeater";
 import { interpolateValue } from "./template-interpolator.js";

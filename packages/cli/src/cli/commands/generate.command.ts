@@ -7,7 +7,16 @@ import {
 import type { Config } from "@config/config";
 import { logger } from "@config/logger";
 import { type AtomizationReport, type Atomizer, DEFAULT_PARENT_CONCURRENCY } from "@sppg2001/atomize-core/core/atomizer";
-import { hasPlanDrift, type PlanDrift } from "@sppg2001/atomize-core/core/plan-drift";
+import type { ParentPlanDrift } from "@sppg2001/atomize-core/core/plan-drift";
+import {
+  NO_PLAN_DRIFT,
+  PLAN_DRIFT_HEADING,
+  type PlanDriftItem,
+  type PlanDriftView,
+  planDriftCountLine,
+  planDriftView,
+  resumeTasksNotInPlan,
+} from "@sppg2001/atomize-core/core/plan-drift-view";
 import { resolveRecordedTemplate } from "@sppg2001/atomize-core/core/resume-template";
 import type {
   GenerationPlatform,
@@ -574,56 +583,48 @@ export function printReport(
 
 /** The Plan Drift of every Parent Work Item that has Atomize-created Tasks, skipped ones included. */
 function printPlanDrift(report: AtomizationReport, templateRef: string | undefined, print: (msg: string) => void): void {
-  const entries = [
+  const entries: ParentPlanDrift[] = [
     ...report.results.flatMap(({ parent, planDrift }) => (planDrift ? [{ parentId: parent.id, title: parent.title, planDrift }] : [])),
     ...(report.skippedPlanDrift ?? []),
   ];
   if (entries.length === 0) return;
 
-  print(chalk.yellow.bold("Plan Drift:\n"));
+  print(chalk.yellow.bold(`${PLAN_DRIFT_HEADING}:\n`));
   const drifted = report.parentsWithDrift ?? 0;
-  if (drifted > 0) print(chalk.yellow(`  ${drifted} ${drifted === 1 ? "Parent Work Item has" : "Parent Work Items have"} drifted\n`));
+  if (drifted > 0) print(chalk.yellow(`  ${planDriftCountLine(drifted)}\n`));
 
   const upToDate: string[] = [];
   for (const { parentId, title, planDrift } of entries) {
-    if (!hasPlanDrift(planDrift) && !planDrift.unresolvedEstimate) {
+    const view = planDriftView(planDrift, estimateAmount);
+    if (view.upToDate) {
       upToDate.push(sanitizeTty(parentId));
       continue;
     }
     print(chalk.yellow(`  ${sanitizeTty(parentId)}: ${sanitizeTty(title)}`));
-    for (const line of planDriftLines(planDrift)) print(chalk.gray(`    ${line}`));
+    for (const line of planDriftLines(view)) print(chalk.gray(`    ${line}`));
   }
-  if (upToDate.length > 0) print(chalk.gray(`  No drift: ${upToDate.join(", ")}`));
+  if (upToDate.length > 0) print(chalk.gray(`  ${NO_PLAN_DRIFT}: ${upToDate.join(", ")}`));
 
   const missing = entries.filter((entry) => entry.planDrift.missing.length > 0).map((entry) => entry.parentId);
   if (missing.length > 0) print(chalk.bold(`  To add missing Tasks: ${resumeCommand(templateRef, missing)} --execute`));
   print("");
 }
 
-/** One Parent's Plan Drift, grouped by kind. */
-function planDriftLines(drift: PlanDrift): string[] {
-  const value = (estimate: number) =>
-    drift.estimateUnit ? `${formatEstimateValue(estimate)} ${drift.estimateUnit}` : formatEstimateValue(estimate);
-  const task = ({ title, workItemId }: { title: string; workItemId: string }) => `${sanitizeTty(title)} (${sanitizeTty(workItemId)})`;
-  const group = (heading: string, items: string[]) => (items.length > 0 ? [`${heading}:`, ...items.map((item) => `  - ${item}`)] : []);
-  const { unresolvedEstimate, revision } = drift;
+function estimateAmount(value: number, unit?: string): string {
+  return unit ? `${formatEstimateValue(value)} ${unit}` : formatEstimateValue(value);
+}
 
+/** One Parent's Plan Drift as terminal lines. */
+function planDriftLines({ notes, groups }: PlanDriftView): string[] {
+  const line = ({ title, task, detail }: PlanDriftItem) =>
+    `${sanitizeTty(title)}${task ? ` (${sanitizeTty(task.workItemId)})` : ""}${detail ? `: ${sanitizeTty(detail)}` : ""}`;
   return [
-    ...(unresolvedEstimate
-      ? [`${sanitizeTty(unresolvedEstimate.reason)}; ${unresolvedEstimate.action === "skip" ? "Tasks" : "estimates"} not compared`]
-      : []),
-    ...group(
-      "Estimates",
-      drift.estimate.map((e) => `${task(e)}: ${e.current === undefined ? "none" : value(e.current)} now, ${value(e.planned)} planned`),
+    ...notes.map((note) => sanitizeTty(note)),
+    ...groups.flatMap(({ heading, items }) =>
+      heading === "Revision"
+        ? items.map((item) => `${heading}: ${line(item)}`)
+        : [`${heading}:`, ...items.map((item) => `  - ${line(item)}`)],
     ),
-    ...(revision
-      ? [
-          `Revision: Tasks from ${revision.recorded.map((r) => (r === null ? "an unrecorded Revision" : sanitizeTty(r))).join(", ")}; the Template is at ${sanitizeTty(revision.current)}`,
-        ]
-      : []),
-    ...group("Missing", drift.missing.map((m) => sanitizeTty(m.title))),
-    ...group("Not in plan", drift.notInPlan.map(task)),
-    ...drift.otherTemplates.map((name) => `Made by ${sanitizeTty(name)} (not compared)`),
   ];
 }
 
@@ -637,7 +638,9 @@ function printResumePlan(result: AtomizationReport["results"][number], print: (m
   }
   for (const task of resume.existing) print(chalk.gray(`    exists       ${sanitizeTty(task.title)} (${sanitizeTty(task.workItemId)})`));
   for (const task of result.tasksCalculated) print(chalk.gray(`    will create  ${sanitizeTty(task.title)}`));
-  for (const child of resume.notInPlan) print(chalk.gray(`    not in plan  ${sanitizeTty(child.title)} (${sanitizeTty(child.workItemId)})`));
+  for (const child of resumeTasksNotInPlan(resume, result.planDrift)) {
+    print(chalk.gray(`    not in plan  ${sanitizeTty(child.title)} (${sanitizeTty(child.workItemId)})`));
+  }
 }
 
 /**

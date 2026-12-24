@@ -1,10 +1,10 @@
 import type {
   WorkItem as AzureWorkItem,
 } from "azure-devops-node-api/interfaces/WorkItemTrackingInterfaces";
+import { workItemEditUrl } from "../../../utils/url";
 import type { ParentEstimate, WorkItem, WorkItemType } from "../../interfaces/work-item.interface";
 import { AZURE_DEVOPS_ESTIMATION_DEFAULTS } from "./estimation-defaults";
 
-import { workItemEditUrl } from "../../../utils/url";
 // Falsy values (0, "") fall through, matching the original StoryPoints || OriginalEstimate behaviour.
 function firstEstimate(fields: Record<string, unknown>): ParentEstimate | undefined {
   for (const field of AZURE_DEVOPS_ESTIMATION_DEFAULTS.parentEstimateFields) {

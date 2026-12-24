@@ -15,3 +15,9 @@ export async function templateSourceOfDocument(library: TemplateLibrary, path: s
 		return { kind: 'file' };
 	}
 }
+
+/** The Template at `path` and the origin a Generation Run records for it. */
+export async function loadTemplateForRun(library: TemplateLibrary, path: string) {
+	const { template } = await library.loadSource(path);
+	return { template, templateSource: await templateSourceOfDocument(library, path) };
+}

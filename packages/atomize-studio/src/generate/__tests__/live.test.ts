@@ -170,6 +170,11 @@ describe("parseGenerateReport", () => {
     expect(report.results.map((result) => result.planDrift)).toEqual([empty, undefined]);
   });
 
+  it("keeps which not-in-plan children of a Resume the Plan Drift covers", () => {
+    const covered = { ...drift, coveredNotInPlan: ["9"] };
+    expect(parseGenerateReport({ report: { results: [{ ...row, planDrift: covered }] } }).results[0]?.planDrift).toEqual(covered);
+  });
+
   it("keeps the Plan Drift of Parent Work Items excludeIfHasTasks skipped, and how many drifted", () => {
     const value = { report: { results: [], parentsWithDrift: 1, skippedPlanDrift: [{ parentId: "7", title: "Login", planDrift: drift }, { parentId: "8", title: "No drift field" }] } };
     const report = parseGenerateReport(value);

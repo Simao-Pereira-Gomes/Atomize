@@ -1,7 +1,8 @@
-import type { PlanDrift } from '@sppg2001/atomize-core/core/plan-drift';
+import type { ParentPlanDrift, PlanDrift } from '@sppg2001/atomize-core/core/plan-drift';
+import { planDriftCountLine, resumeTasksNotInPlan } from '@sppg2001/atomize-core/core/plan-drift-view';
 import { fmtEstimate, withUnit } from '../estimate-format.js';
 import { PANEL_CSS, skeletonParentCards, skeletonRegion } from '../webview/panel-css.js';
-import { planDriftBlock, type SkippedPlanDrift, skippedPlanDriftBlock, workItemLink } from '../webview/plan-drift-html.js';
+import { planDriftBlock, skippedPlanDriftBlock, workItemLink } from '../webview/plan-drift-html.js';
 import css from '../webview/styles.generated.css';
 
 // Types matching CLI AtomizationReport JSON output
@@ -81,7 +82,7 @@ export interface GenerateReport {
 	/** Parent Work Items excludeIfHasTasks skipped that look partly created. Absent in reports from before #331. */
 	partlyCreated?: Array<{ parentId: string; title: string; tasksExisting: number; tasksPlanned: number }>;
 	/** Dry runs only: the Plan Drift of the Parent Work Items excludeIfHasTasks skipped. Absent when none. */
-	skippedPlanDrift?: SkippedPlanDrift[];
+	skippedPlanDrift?: ParentPlanDrift[];
 	/** Dry runs only: how many matched Parent Work Items, skipped ones included, have any Plan Drift. */
 	parentsWithDrift?: number;
 }
@@ -106,9 +107,7 @@ function resumeLines(result: GenerateResult): string {
 	const complete = resume.complete
 		? `<div style="margin:4px 0 8px;font-size:.82em;color:var(--vscode-testing-iconPassed)">Already complete: every planned Task exists</div>`
 		: '';
-	// Plan Drift lists the Atomize-created ones itself.
-	const drifted = new Set(result.planDrift?.notInPlan.map(task => task.workItemId));
-	const others = resume.notInPlan.filter(child => !drifted.has(child.workItemId));
+	const others = resumeTasksNotInPlan(resume, result.planDrift);
 	const notInPlan = others.length > 0
 		? `<div style="margin:4px 0 8px;font-size:.8em;color:var(--vscode-descriptionForeground)">Not in the plan, left as they are: ${others.map(child => `${esc(child.title)} (${workItemLink(child)})`).join(', ')}</div>`
 		: '';
@@ -124,7 +123,7 @@ function parentDrift(result: GenerateResult): string {
 function driftSummary(report: GenerateReport): string {
 	const count = report.parentsWithDrift ?? 0;
 	if (count === 0) return '';
-	return `<div style="margin-bottom:10px;font-size:.84em;color:#cca700">${count} ${count === 1 ? 'Parent Work Item has' : 'Parent Work Items have'} Plan Drift</div>`;
+	return `<div style="margin-bottom:10px;font-size:.84em;color:#cca700">${planDriftCountLine(count)}</div>`;
 }
 
 /** Resume only: the Parent Work Items whose Tasks record a different Template than the one this run used. */

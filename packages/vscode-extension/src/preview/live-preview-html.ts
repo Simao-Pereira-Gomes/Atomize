@@ -1,7 +1,7 @@
-import type { PlanDrift } from '@sppg2001/atomize-core/core/plan-drift';
+import type { ParentPlanDrift, PlanDrift } from '@sppg2001/atomize-core/core/plan-drift';
 import { fmtEstimate, withUnit } from '../estimate-format.js';
 import { SKELETON_CSS, skeletonParentCards, skeletonRegion } from '../webview/panel-css.js';
-import { planDriftBlock, type SkippedPlanDrift } from '../webview/plan-drift-html.js';
+import { planDriftBlock } from '../webview/plan-drift-html.js';
 import css from '../webview/styles.generated.css';
 
 // ─── Types matching CLI AtomizationReport JSON output ─────────────────────────
@@ -42,7 +42,7 @@ export interface AtomizationReport {
 	results: LivePreviewResult[];
 	parentsFailed: number;
 	/** The Plan Drift of Parent Work Items excludeIfHasTasks skipped; they have no entry in `results`. */
-	skippedPlanDrift?: SkippedPlanDrift[];
+	skippedPlanDrift?: ParentPlanDrift[];
 }
 
 // ─── Shared utilities ─────────────────────────────────────────────────────────
