@@ -1,6 +1,6 @@
 import type { GenerationPlatform } from "../platforms/interfaces/platform-capabilities";
 import type { WorkItem } from "../platforms/interfaces/work-item.interface";
-import { type ParsedProvenance, parseProvenanceMarker, type ProvenanceTemplate, type TemplateSource } from "./provenance";
+import { type ParsedProvenance, type ProvenanceTemplate, parseProvenanceMarker, provenanceTemplateOf, type TemplateSource } from "./provenance";
 
 /** The Template a Resume should use, read from the provenance markers on the named Parent Work Items' Tasks (ADR-0075). */
 export type RecordedTemplate =
@@ -18,10 +18,10 @@ export function recordedProvenanceOf(parent: WorkItem): ParsedProvenance[] {
   });
 }
 
-const sameTemplate = (a: ProvenanceTemplate, b: ProvenanceTemplate): boolean =>
+export const sameTemplate = (a: ProvenanceTemplate, b: ProvenanceTemplate): boolean =>
   a.kind === "catalog" ? b.kind === "catalog" && a.ref === b.ref : b.kind === "file" && a.name === b.name;
 
-const describeTemplate = (t: ProvenanceTemplate): string => (t.kind === "catalog" ? `${CATALOG_PREFIX}${t.ref}` : `file "${t.name}"`);
+export const describeTemplate = (t: ProvenanceTemplate): string => (t.kind === "catalog" ? `${CATALOG_PREFIX}${t.ref}` : `file "${t.name}"`);
 
 /**
  * The Catalog Template recorded on `Parent Work Items`' Tasks, when every Parent Work Item records the same one. Refuses
@@ -69,7 +69,7 @@ export async function resolveRecordedTemplate(
 
 /** A warning for each Parent Work Item whose Tasks record a Template other than the one this Resume was given. */
 export function differingTemplateWarnings(parents: WorkItem[], named: TemplateSource, namedTemplateName: string): string[] {
-  const namedTemplate: ProvenanceTemplate = named.kind === "catalog" ? { kind: "catalog", ref: named.ref } : { kind: "file", name: namedTemplateName };
+  const namedTemplate = provenanceTemplateOf(named, namedTemplateName);
   return parents.flatMap((parent) => {
     const differing = recordedProvenanceOf(parent)
       .map((m) => m.template)

@@ -7,6 +7,7 @@ import {
 import type { Config } from "@config/config";
 import { logger } from "@config/logger";
 import { type AtomizationReport, type Atomizer, DEFAULT_PARENT_CONCURRENCY } from "@sppg2001/atomize-core/core/atomizer";
+import { hasPlanDrift, type PlanDrift } from "@sppg2001/atomize-core/core/plan-drift";
 import { resolveRecordedTemplate } from "@sppg2001/atomize-core/core/resume-template";
 import type {
   GenerationPlatform,
@@ -432,8 +433,9 @@ export function printReport(
   );
 
   if (report.parentsProcessed === 0) {
-    if (report.partlyCreated.length > 0) {
+    if (report.partlyCreated.length > 0 || report.skippedPlanDrift) {
       output.printAlways(chalk.yellow("Every matching Parent Work Item already has Tasks, so excludeIfHasTasks skipped them all."));
+      printPlanDrift(report, options.templateRef, output.print);
       printFinishCommands(report, options.templateRef, output.printAlways);
     } else if (parentIds && parentIds.length > 0) {
       output.printAlways(chalk.yellow("None of the specified Parent Work Items were found."));
@@ -539,6 +541,7 @@ export function printReport(
     }
   }
 
+  printPlanDrift(report, options.templateRef, output.print);
   printFinishCommands(report, options.templateRef, output.print);
 
   if (report.errors.length > 0) {
@@ -567,6 +570,61 @@ export function printReport(
   }
 
   return reportExitCode(report);
+}
+
+/** The Plan Drift of every Parent Work Item that has Atomize-created Tasks, skipped ones included. */
+function printPlanDrift(report: AtomizationReport, templateRef: string | undefined, print: (msg: string) => void): void {
+  const entries = [
+    ...report.results.flatMap(({ parent, planDrift }) => (planDrift ? [{ parentId: parent.id, title: parent.title, planDrift }] : [])),
+    ...(report.skippedPlanDrift ?? []),
+  ];
+  if (entries.length === 0) return;
+
+  print(chalk.yellow.bold("Plan Drift:\n"));
+  const drifted = report.parentsWithDrift ?? 0;
+  if (drifted > 0) print(chalk.yellow(`  ${drifted} ${drifted === 1 ? "Parent Work Item has" : "Parent Work Items have"} drifted\n`));
+
+  const upToDate: string[] = [];
+  for (const { parentId, title, planDrift } of entries) {
+    if (!hasPlanDrift(planDrift) && !planDrift.unresolvedEstimate) {
+      upToDate.push(sanitizeTty(parentId));
+      continue;
+    }
+    print(chalk.yellow(`  ${sanitizeTty(parentId)}: ${sanitizeTty(title)}`));
+    for (const line of planDriftLines(planDrift)) print(chalk.gray(`    ${line}`));
+  }
+  if (upToDate.length > 0) print(chalk.gray(`  No drift: ${upToDate.join(", ")}`));
+
+  const missing = entries.filter((entry) => entry.planDrift.missing.length > 0).map((entry) => entry.parentId);
+  if (missing.length > 0) print(chalk.bold(`  To add missing Tasks: ${resumeCommand(templateRef, missing)} --execute`));
+  print("");
+}
+
+/** One Parent's Plan Drift, grouped by kind. */
+function planDriftLines(drift: PlanDrift): string[] {
+  const value = (estimate: number) =>
+    drift.estimateUnit ? `${formatEstimateValue(estimate)} ${drift.estimateUnit}` : formatEstimateValue(estimate);
+  const task = ({ title, workItemId }: { title: string; workItemId: string }) => `${sanitizeTty(title)} (${sanitizeTty(workItemId)})`;
+  const group = (heading: string, items: string[]) => (items.length > 0 ? [`${heading}:`, ...items.map((item) => `  - ${item}`)] : []);
+  const { unresolvedEstimate, revision } = drift;
+
+  return [
+    ...(unresolvedEstimate
+      ? [`${sanitizeTty(unresolvedEstimate.reason)}; ${unresolvedEstimate.action === "skip" ? "Tasks" : "estimates"} not compared`]
+      : []),
+    ...group(
+      "Estimates",
+      drift.estimate.map((e) => `${task(e)}: ${e.current === undefined ? "none" : value(e.current)} now, ${value(e.planned)} planned`),
+    ),
+    ...(revision
+      ? [
+          `Revision: Tasks from ${revision.recorded.map((r) => (r === null ? "an unrecorded Revision" : sanitizeTty(r))).join(", ")}; the Template is at ${sanitizeTty(revision.current)}`,
+        ]
+      : []),
+    ...group("Missing", drift.missing.map((m) => sanitizeTty(m.title))),
+    ...group("Not in plan", drift.notInPlan.map(task)),
+    ...drift.otherTemplates.map((name) => `Made by ${sanitizeTty(name)} (not compared)`),
+  ];
 }
 
 /** A resumed Parent's plan: the Tasks that exist, those it creates, and children not in the plan. */

@@ -6,6 +6,7 @@ import type { TaskTemplate, TaskDefinition as TemplateTaskDefinition } from "../
 import type { AtomizationOptions, ParentAtomizationResult } from "./atomizer";
 import { type CalculatedTask, EstimationCalculator } from "./estimation-calculator";
 import { type EstimationFieldMapping, resolveEstimationFieldMapping } from "./estimation-field-mapping";
+import { type PlanDrift, planDriftOf } from "./plan-drift";
 import { type ExistingTaskMatch, matchExistingTasks } from "./resume-matcher";
 import { TaskMaterializer } from "./task-materializer";
 
@@ -26,21 +27,24 @@ export class ParentProcessor {
   }
 
   /**
-   * How a Parent Work Item already skipped by excludeIfHasTasks compares with its plan, or undefined when it
-   * doesn't look partly created: none of its child Tasks match a planned Task, or none is missing.
+   * What a Parent Work Item already skipped by excludeIfHasTasks says about its plan. `partlyCreated` is set
+   * when some child Tasks match planned Tasks and some planned Tasks are missing; `planDrift` only on a dry run.
    */
-  partlyCreated(
+  checkExcluded(
     parent: WorkItem,
     orderedTasks: TemplateTaskDefinition[],
     template: TaskTemplate,
     connectUserEmail: string,
-    forceNormalize?: boolean,
-  ): { tasksExisting: number; tasksPlanned: number } | undefined {
-    const planned = this.plan(parent, orderedTasks, template, connectUserEmail, forceNormalize).calculatedTasks;
-    const match = matchExistingTasks(planned, parent.children ?? []);
-    const tasksExisting = planned.length - match.missing.length;
-    if (tasksExisting === 0 || match.missing.length === 0) return undefined;
-    return { tasksExisting, tasksPlanned: planned.length };
+    options: Pick<AtomizationOptions, "dryRun" | "forceNormalize" | "templateSource">,
+  ): { partlyCreated?: { tasksExisting: number; tasksPlanned: number }; planDrift?: PlanDrift } {
+    const plan = this.plan(parent, orderedTasks, template, connectUserEmail, options.forceNormalize);
+    const planned = plan.calculatedTasks;
+    const tasksExisting = planned.length - matchExistingTasks(planned, parent.children ?? []).missing.length;
+    const planDrift = options.dryRun ? planDriftOf(parent, template, options.templateSource, plan) : undefined;
+    return {
+      ...(tasksExisting > 0 && tasksExisting < planned.length ? { partlyCreated: { tasksExisting, tasksPlanned: planned.length } } : {}),
+      ...(planDrift ? { planDrift } : {}),
+    };
   }
 
   private fieldMapping(template: TaskTemplate): EstimationFieldMapping | undefined {
@@ -75,7 +79,7 @@ export class ParentProcessor {
     orderedTasks: TemplateTaskDefinition[],
     template: TaskTemplate,
     connectUserEmail: string,
-    options: Pick<AtomizationOptions, "dryRun" | "forceNormalize" | "dependencyConcurrency" | "signal" | "resume"> & {
+    options: Pick<AtomizationOptions, "dryRun" | "forceNormalize" | "dependencyConcurrency" | "signal" | "resume" | "templateSource"> & {
       /** The provenance marker written on every Task this Parent Work Item creates. */
       parentLinkComment?: string;
       onTaskCreated?: (task: WorkItem) => void;
@@ -93,13 +97,15 @@ export class ParentProcessor {
     const calculatedTasks = match ? match.missing : estimation.calculatedTasks;
     if (match) {
       warnings.push(...unlinkedWarnings(parent.id, estimation.calculatedTasks, orderedTasks, match));
-      const drift = fieldMapping ? estimateDrift(estimation.calculatedTasks, match, fieldMapping) : undefined;
-      if (drift) warnings.push(`${parent.id}: ${drift}`);
+      const totals = fieldMapping ? resumeEstimateWarning(estimation.calculatedTasks, match, fieldMapping) : undefined;
+      if (totals) warnings.push(`${parent.id}: ${totals}`);
     }
     const reported = {
       ...(fieldMapping?.unitLabel ? { estimateUnit: fieldMapping.unitLabel } : {}),
       ...withParentEstimate(estimation.parentEstimate),
     };
+    const planDrift = options.dryRun ? planDriftOf(parent, template, options.templateSource, estimation) : undefined;
+    const drift = planDrift ? { planDrift } : {};
 
     logger.info(
       `Generated ${calculatedTasks.length} tasks, skipped ${skippedTasks.length} conditional tasks`,
@@ -116,6 +122,7 @@ export class ParentProcessor {
         success: true,
         unresolvedEstimate,
         ...reported,
+        ...drift,
         skipReason,
       };
     }
@@ -174,6 +181,7 @@ export class ParentProcessor {
       ...(stoppedEarly ? { stoppedEarly } : {}),
       ...(unresolvedEstimate ? { unresolvedEstimate } : {}),
       ...reported,
+      ...drift,
       estimationSummary: estimation.summary,
     };
   }
@@ -184,7 +192,7 @@ export class ParentProcessor {
  * Resume doesn't rebalance, so a difference (the Parent Estimate or Template changed) is only reported.
  * Only matched Tasks where both sides have an estimate count.
  */
-function estimateDrift(planned: CalculatedTask[], match: ExistingTaskMatch, fieldMapping: EstimationFieldMapping): string | undefined {
+function resumeEstimateWarning(planned: CalculatedTask[], match: ExistingTaskMatch, fieldMapping: EstimationFieldMapping): string | undefined {
   let existingTotal = 0;
   let plannedTotal = 0;
   planned.forEach((task, index) => {

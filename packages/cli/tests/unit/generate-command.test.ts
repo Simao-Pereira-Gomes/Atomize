@@ -709,6 +709,84 @@ describe("printReport for a run that stopped or skipped partly created Parent Wo
 
     expect(printed()).toContain("Already complete: every planned Task exists");
   });
+
+  const noDrift = { estimate: [], missing: [], notInPlan: [], otherTemplates: [] };
+  const parentWith = (id: string, planDrift: object) => ({
+    parent: { id, title: `Parent ${id}`, type: "User Story", state: "New" },
+    success: true,
+    tasksCalculated: [],
+    tasksCreated: [],
+    planDrift: { ...noDrift, ...planDrift },
+  });
+
+  test("groups Plan Drift by Parent Work Item and kind, and points missing Tasks to Resume", () => {
+    printReport(
+      makeReport({
+        dryRun: true,
+        parentsWithDrift: 2,
+        results: [
+          parentWith("1", {
+            missing: [{ title: "Test" }],
+            notInPlan: [{ title: "Spike", workItemId: "E9" }],
+            otherTemplates: ["template:frontend"],
+          }),
+          parentWith("2", {}),
+          parentWith("3", {
+            estimate: [{ title: "Build", workItemId: "E3", current: 3, planned: 8 }],
+            estimateUnit: "hours",
+            revision: { current: "2.0", recorded: ["1.0", null] },
+          }),
+        ] as unknown as AtomizationReport["results"],
+      }),
+      { verbose: false, templateRef: "template:backend-api" },
+      true,
+    );
+
+    expect(printed()).toContain("Plan Drift:");
+    expect(printed()).toContain("2 Parent Work Items have drifted");
+    expect(printed()).toContain("1: Parent 1");
+    expect(printed()).toContain("Missing:\n      - Test");
+    expect(printed()).toContain("Not in plan:\n      - Spike (E9)");
+    expect(printed()).toContain("Made by template:frontend (not compared)");
+    expect(printed()).toContain("Build (E3): 3 hours now, 8 hours planned");
+    expect(printed()).toContain("Revision: Tasks from 1.0, an unrecorded Revision; the Template is at 2.0");
+    expect(printed()).toContain("No drift: 2");
+    expect(printed()).toContain("To add missing Tasks: atomize generate template:backend-api --parent 1 --resume --execute");
+  });
+
+  test("shows the Plan Drift of Parent Work Items excludeIfHasTasks skipped when it skipped them all", () => {
+    printReport(
+      makeReport({
+        parentsProcessed: 0,
+        dryRun: true,
+        parentsWithDrift: 1,
+        skippedPlanDrift: [{ parentId: "7", title: "Login", planDrift: { ...noDrift, missing: [{ title: "Test" }] } }],
+      }),
+      { verbose: false, templateRef: "template:backend-api" },
+      true,
+    );
+
+    expect(printed()).toContain("Every matching Parent Work Item already has Tasks");
+    expect(printed()).toContain("7: Login");
+    expect(printed()).toContain("- Test");
+    expect(printed()).toContain("--parent 7 --resume --execute");
+  });
+
+  test("says why an Unresolvable Parent Estimate left Plan Drift uncompared", () => {
+    printReport(
+      makeReport({
+        dryRun: true,
+        results: [
+          parentWith("1", { unresolvedEstimate: { action: "skip", reason: "No estimate" } }),
+        ] as unknown as AtomizationReport["results"],
+      }),
+      { verbose: false },
+      true,
+    );
+
+    expect(printed()).toContain("No estimate; Tasks not compared");
+    expect(printed()).not.toContain("No drift");
+  });
 });
 
 describe("reportExitCode for a stopped run", () => {

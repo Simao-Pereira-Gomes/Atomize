@@ -9,13 +9,14 @@ import type {
 import { applyTaskDefaults } from "../templates/task-defaults";
 import { runWithConcurrency } from "../utils/concurrency";
 import { GenerationTimeoutError, getErrorMessage } from "../utils/errors";
-import { type RunTimings, type ParentOutcome, timePhase } from "../utils/run-timings";
-import { differingTemplateWarnings } from "./resume-template";
-import { formatProvenanceMarker, newRunId, type ProvenanceTemplate, type TemplateSource } from "./provenance";
+import { type ParentOutcome, type RunTimings, timePhase } from "../utils/run-timings";
 import { DependencyResolver } from "./dependency-resolver.js";
 import type { CalculatedTask } from "./estimation-calculator";
 import { FilterEngine } from "./filter-engine";
 import { ParentProcessor } from "./parent-processor";
+import { hasPlanDrift, type PlanDrift } from "./plan-drift";
+import { formatProvenanceMarker, newRunId, provenanceTemplateOf, type TemplateSource } from "./provenance";
+import { differingTemplateWarnings } from "./resume-template";
 
 /**
  * Progress event types
@@ -145,6 +146,7 @@ interface RunState {
   errors: Array<{ parentId: string; error: string }>;
   warnings: string[];
   partlyCreated: AtomizationReport["partlyCreated"];
+  skippedPlanDrift: NonNullable<AtomizationReport["skippedPlanDrift"]>;
   /** Resume only: a note per Parent whose Tasks record a different Template than the one named. Also in `warnings`. */
   templateWarnings: string[];
 }
@@ -161,6 +163,7 @@ function newRunState(options: AtomizationOptions): RunState {
     errors: [],
     warnings: [],
     partlyCreated: [],
+    skippedPlanDrift: [],
     templateWarnings: [],
   };
 }
@@ -218,6 +221,11 @@ export interface ParentAtomizationResult {
   };
   /** True when the run was cancelled or timed out before all of this Parent's Tasks were created; those created are kept. */
   stoppedEarly?: boolean;
+  /**
+   * Dry runs only: how the Parent's Atomize-created Tasks differ from today's plan. Absent when it has
+   * none; present and empty means no drift.
+   */
+  planDrift?: PlanDrift;
   /** Why the Parent Estimate could not be resolved, and whether Task Estimates were left blank or the Parent Work Item skipped. */
   unresolvedEstimate?: { action: "blank" | "skip"; reason: string };
   /** Unit of the Task Estimates when they go to the platform's default fields (e.g. "hours"); absent when the unit is unknown. */
@@ -282,6 +290,15 @@ export interface AtomizationReport {
 
   /** Parent Work Items excludeIfHasTasks skipped that look partly created: some planned Tasks exist, some are missing. */
   partlyCreated: Array<{ parentId: string; title: string; tasksExisting: number; tasksPlanned: number }>;
+  /**
+   * Dry runs only: the Plan Drift of Parent Work Items excludeIfHasTasks skipped (they have no entry in
+   * `results`) that have Atomize-created Tasks. Absent when there are none.
+   */
+  skippedPlanDrift?: Array<{ parentId: string; title: string; planDrift: PlanDrift }>;
+  /**
+   * Dry runs only: how many matched Parent Work Items, skipped ones included, have any Plan Drift.
+   */
+  parentsWithDrift?: number;
   /**
    * Resume only: one note per Parent whose Tasks record a different Template than the one named
    * (also in `warnings`). Absent when there are none.
@@ -373,7 +390,7 @@ export class Atomizer {
     logger.info(`Dry run: ${options.dryRun ? "Yes" : "No"}`);
 
     const connectUserEmail = await this.platform.getConnectUserEmail();
-    const platformFilter = this.parentQuery(template, options, connectUserEmail);
+    const platformFilter = this.parentQuery(template, options, connectUserEmail, options.dryRun === true);
 
     const onProgress = options.onProgress;
 
@@ -410,14 +427,20 @@ export class Atomizer {
     );
     logger.debug(`Resolved ${orderedTasks.length} tasks in dependency order`);
 
-    state.partlyCreated = excluded.flatMap((parent) => {
-      const partly = this.parentProcessor.partlyCreated(parent, orderedTasks, template, connectUserEmail, options.forceNormalize);
-      if (!partly) return [];
-      warnings.push(
-        `${parent.id} skipped (excludeIfHasTasks): ${partly.tasksExisting} of ${partly.tasksPlanned} planned Tasks exist; resume it to create the rest`,
-      );
-      return [{ parentId: parent.id, title: parent.title, ...partly }];
-    });
+    for (const parent of excluded) {
+      try {
+        const { partlyCreated: partly, planDrift } = this.parentProcessor.checkExcluded(parent, orderedTasks, template, connectUserEmail, options);
+        if (planDrift) state.skippedPlanDrift.push({ parentId: parent.id, title: parent.title, planDrift });
+        if (!partly) continue;
+        warnings.push(
+          `${parent.id} skipped (excludeIfHasTasks): ${partly.tasksExisting} of ${partly.tasksPlanned} planned Tasks exist; resume it to create the rest`,
+        );
+        state.partlyCreated.push({ parentId: parent.id, title: parent.title, ...partly });
+      } catch (error) {
+        // The Parent Work Item is skipped either way, so failing to plan it must not fail the run.
+        warnings.push(`${parent.id} skipped (excludeIfHasTasks): its Tasks could not be compared with the plan: ${getErrorMessage(error)}`);
+      }
+    }
 
     const parentConcurrency = options.parentConcurrency ?? DEFAULT_PARENT_CONCURRENCY;
     logger.info(
@@ -487,6 +510,8 @@ export class Atomizer {
       errors: [...state.errors],
       warnings: [...state.warnings],
       partlyCreated: state.partlyCreated,
+      ...(state.skippedPlanDrift.length > 0 ? { skippedPlanDrift: state.skippedPlanDrift } : {}),
+      ...(options.dryRun ? { parentsWithDrift: countDrifted([...results, ...state.skippedPlanDrift]) } : {}),
       ...(state.templateWarnings.length > 0 ? { templateWarnings: [...state.templateWarnings] } : {}),
       ...(stopped ? { stopped: { ...stopped, parentsNotStarted } } : {}),
       executionTime: Date.now() - state.startTime,
@@ -662,6 +687,8 @@ export class Atomizer {
     template: TaskTemplate,
     options: ParentScopeOptions,
     connectUserEmail: string,
+    /** A dry run reads every Parent's child Tasks and their parent-link comments, for Plan Drift. */
+    withPlanDrift = false,
   ): FilterCriteria {
     const taskWorkItemTypes = this.taskWorkItemTypes(template);
     const hasParentIds = options.parentIds !== undefined && options.parentIds.length > 0;
@@ -670,12 +697,14 @@ export class Atomizer {
       logger.info(`Resuming ${options.parentIds?.length} specific work item(s) by ID`);
       return { workItemIds: options.parentIds, includeTaskChildren: true, ...taskWorkItemTypes };
     }
+    const drift = withPlanDrift ? { includeTaskChildren: true, ...taskWorkItemTypes } : {};
     if (hasParentIds) {
       logger.info(`Fetching ${options.parentIds?.length} specific work item(s) by ID`);
       return {
         workItemIds: options.parentIds,
         excludeIfHasTasks: template.filter.excludeIfHasTasks,
         ...(template.filter.excludeIfHasTasks ? taskWorkItemTypes : {}),
+        ...drift,
       };
     }
 
@@ -687,8 +716,12 @@ export class Atomizer {
     if (options.withTasks) delete platformFilter.excludeIfHasTasks;
     if (options.limit !== undefined) platformFilter.limit = options.limit;
     if (platformFilter.excludeIfHasTasks) Object.assign(platformFilter, taskWorkItemTypes);
-    return platformFilter;
+    return Object.assign(platformFilter, drift);
   }
+}
+
+function countDrifted(entries: Array<{ planDrift?: PlanDrift }>): number {
+  return entries.filter((entry) => entry.planDrift && hasPlanDrift(entry.planDrift)).length;
 }
 
 /** How a processed Parent Work Item ended, for its timings. */
@@ -701,8 +734,6 @@ function outcomeOf(result: ParentAtomizationResult): ParentOutcome {
 /** The parent-link comment for a live run's Tasks: its provenance marker (ADR-0075). */
 function provenanceOf(template: TaskTemplate, options: AtomizationOptions, runId: string | undefined): { parentLinkComment?: string } {
   if (!runId) return {};
-  const source = options.templateSource;
-  const provenanceTemplate: ProvenanceTemplate =
-    source?.kind === "catalog" ? { kind: "catalog", ref: source.ref } : { kind: "file", name: template.name };
+  const provenanceTemplate = provenanceTemplateOf(options.templateSource, template.name);
   return { parentLinkComment: formatProvenanceMarker({ template: provenanceTemplate, revision: template.version, runId }) };
 }
