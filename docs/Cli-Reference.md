@@ -348,6 +348,10 @@ When to use `--include-sensitive-report-data`:
 
 Do not use it in shared CI pipelines where the report artifact may be visible to other users.
 
+#### Plan Drift
+
+A dry run also reports [Plan Drift](./Workflows.md#plan-drift): how the Tasks Atomize already made differ from today's plan. It is printed in its own section and included in the `--json`, `--json-stream` and `--output` reports ([fields](./Workflows.md#machine-readable-output)). It does not change the exit code.
+
 #### Exit Codes
 
 | Code | Meaning |

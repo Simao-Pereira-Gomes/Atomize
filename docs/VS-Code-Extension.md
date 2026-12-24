@@ -171,7 +171,7 @@ Runs Live Preview against a real Parent Work Item through a selected Connection 
 2. Choose a Connection Profile. The picker pre-selects your [default profile](#settings).
 3. Choose one Parent Work Item with the [Work Item Browser](#choosing-parent-work-items-the-work-item-browser). It opens on the current and next sprint, and you can search for any Parent Work Item or type its ID. If the browser can't load Parent Work Items, you're asked for a work item ID instead.
 
-The Live Preview Panel opens beside the editor and shows each resolved Task with its estimate. **Standard** and **Compact** switch the layout. If authentication fails, the panel explains why and offers **Manage Profiles**; a Parent Work Item that can't be read shows **Work item not found** with the reason.
+The Live Preview Panel opens beside the editor and shows each resolved Task with its estimate. If Atomize already made Tasks for it, the panel also shows their [Plan Drift](./Workflows.md#plan-drift). **Standard** and **Compact** switch the layout. If authentication fails, the panel explains why and offers **Manage Profiles**; a Parent Work Item that can't be read shows **Work item not found** with the reason.
 
 <!-- /atomize:section -->
 
@@ -189,6 +189,8 @@ Runs the Generate Panel for the active Template. The panel first shows a dry-run
 
    To finish Parent Work Items a stopped run left partly created, choose **Pick Parent Work Items…** and switch on **Finish partly created Parent Work Items** with the Work Item Browser's title-bar button. The sprint view then lists Parent Work Items with or without Tasks, you must tick at least one, and only the Tasks each ticked Parent Work Item is missing are created; a Parent Work Item with no Tasks gets all of them. `excludeIfHasTasks` is ignored for them. The dry run shows each Parent's Tasks that already exist, the Tasks it will create, and children that aren't in the plan. A Parent Work Item with nothing missing is reported as already complete.
 4. The Generate Panel opens beside the editor with a **DRY RUN** report: each Parent Work Item with its resolved Tasks and estimates, and any Tasks skipped by conditions. Nothing has been created yet.
+
+   Parent Work Items with Atomize-created Tasks also show their [Plan Drift](./Workflows.md#plan-drift), including those `excludeIfHasTasks` skipped, which are listed separately. It still shows when there is nothing to create.
 
    **Re-run dry run** runs it again with the same profile, Parent Work Items and Finish setting, so after editing the Template you don't have to pick them again. Saving any Atomize YAML file after a dry run marks it out of date and disables Create until you re-run it, so you never create Tasks from a plan you didn't preview. Create also uses exactly the Parent Work Items the dry run showed: a run on the Template's filter doesn't query it again.
 
@@ -224,7 +226,7 @@ Removes the Tasks one Generation Run created. Run **Atomize: Undo a Generation R
 
 The preview lists the Tasks that **will be removed** and those that **will be kept**, each kept Task with the reason: someone else created it, or it was changed after creation. Nothing is removed until you choose **Remove *N* Tasks**; **Cancel** in the preview closes it, and the action bar stays visible on long lists. **Cancel** while removing stops starting new deletes; the result says how many Tasks were not attempted and remain. Removed Tasks go to the Azure DevOps Recycle Bin. Removing needs the **Delete and restore work items** permission. How Undo decides, the marker on each Task and Pipeline runs are in [Undo A Generation Run](./Workflows.md#undo-a-generation-run).
 
-Finishing a stopped run records the Template to use. A VS Code Generate panel run records a Template that is a file, not a Catalog Template, so **Finish selected Parent Work Items** warns that the Template differs from the one recorded when you later name another; see [A Run Stopped Part-Way](./Workflows.md#a-run-stopped-part-way).
+Each Task records the Template that made it: a Template file in the Catalog by its Catalog ref, and any other file by its `name`. Resuming with a different Template warns about the difference; see [A Run Stopped Part-Way](./Workflows.md#a-run-stopped-part-way).
 
 <!-- /atomize:section -->
 

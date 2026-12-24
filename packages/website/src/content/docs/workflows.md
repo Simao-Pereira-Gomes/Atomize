@@ -14,6 +14,8 @@ Each workflow starts with the VS Code steps and gives the CLI equivalent. Connec
 
 Run a dry run against real Parent Work Items, then create Tasks after confirming: see [Generate Tasks from the CLI](/cli/generate/).
 
+<!-- atomize:include workflow-plan-drift -->
+
 <!-- atomize:include workflow-customize -->
 
 ## Automate and troubleshoot

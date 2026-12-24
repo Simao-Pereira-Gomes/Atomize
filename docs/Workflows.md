@@ -13,6 +13,7 @@ Atomize is designed around platform adapters. Today, connected generation suppor
 - [Connect Azure DevOps](#connect-azure-devops)
 - [Generate Tasks](#generate-tasks)
 - [Undo A Generation Run](#undo-a-generation-run)
+- [Plan Drift](#plan-drift)
 - [Create Or Customize Templates](#create-or-customize-templates)
 - [Manage Profiles](#manage-profiles)
 - [Automate With The CLI](#automate-with-the-cli)
@@ -169,7 +170,7 @@ Continue from the [CLI quickstart](../README.md#start-with-the-cli): the same `g
 
 1. [Set up an Azure DevOps Connection Profile](./Auth-Guide.md#quick-setup) and make it the default, or pass `--profile <name>` on each command.
 2. Choose the Parent Work Items. By default `generate` uses the Template's `filter`. Pass `--parent <ids...>` (IDs separated by commas or spaces, such as `--parent 123,456`) to target specific work items instead (the filter is bypassed, an ID that doesn't exist is skipped with a warning, but `excludeIfHasTasks` still applies), or `--limit <n>` to cap how many matching items are processed. Add `--resume` to `--parent` to finish [Partly Created Parents](#a-run-stopped-part-way).
-3. Run a dry run. It is the default: without `--execute`, `generate` reads Parent Work Items and prints the planned Tasks without creating anything.
+3. Run a dry run. It is the default: without `--execute`, `generate` reads Parent Work Items and prints the planned Tasks without creating anything. For Parent Work Items Atomize already broke down, it also reports [Plan Drift](#plan-drift).
 4. Create the Tasks with `--execute` once the plan is right.
 
 ```bash
@@ -283,6 +284,70 @@ atomize undo --run 7f3a9c21 --execute --auto-approve --json
 
 <!-- /atomize:section -->
 
+<!-- atomize:section workflow-plan-drift -->
+
+## Plan Drift
+
+A breakdown can stop matching the plan after it is made: a Parent Work Item is re-estimated, a Template gets a new Revision, or a Task is deleted or renamed. **Plan Drift** is the difference between a Parent Work Item's existing Atomize-created Tasks and the plan Atomize would make for it today. Every dry run against real Parent Work Items reports it: the CLI's default `generate`, and in VS Code the Generate Panel's dry run and Live Preview<!-- atomize:feature studio -->, and the Preview step of Atomize Studio's Generate Area<!-- /atomize:feature -->. There is no separate command. Mock Preview has no existing Tasks, so it reports none.
+
+Plan Drift is only reported. Atomize never changes or removes a Task because of it.
+
+### Which Tasks are compared
+
+- Only child Tasks of the Template's Task type that carry Atomize's marker (see [Undo A Generation Run](#undo-a-generation-run)). Hand-made Tasks, and Tasks made before Atomize added the marker, are never reported.
+- Every Parent Work Item in the dry run that has such Tasks, including those `excludeIfHasTasks` skips.
+- Only Tasks made by the Template you are running. Tasks made by another Template are reported as **Made by** that Template and not compared. A Catalog Template is identified by its Catalog ref, and a Template file by its `name`, so running a Catalog Template by its file path in the CLI counts as a different Template.
+- VS Code records a Template file that is in the Catalog by its Catalog ref. Tasks that earlier releases of the extension created from such a file recorded it as a file, so they show as made by another Template.
+
+Planned Tasks and existing ones are matched by title, the same way as a [Resume](#a-run-stopped-part-way), with each copy of a repeated task matched on its own.
+
+### What is reported
+
+| Kind | Meaning |
+|------|---------|
+| **Estimates** | A Task's planned estimate differs from the one today's plan gives it, shown as *current* now, *planned* planned. |
+| **Revision** | Tasks record a different Revision (the Template's `version`) than the Template has now, or none. A Template without a `version` has no Revision drift. |
+| **Missing** | The plan has a Task that the Parent Work Item doesn't. |
+| **Not in plan** | An Atomize-created Task that today's plan no longer has. |
+
+A Parent Work Item whose Tasks match says so (**No Plan Drift**; the CLI lists them together as `No drift:`).
+
+**Estimates** are read from the field that holds the planned estimate (Original Estimate on Azure DevOps), not Remaining Work, so burning work down is not drift. A Template that sets its own `estimation.targetFields` is compared on the first of them. Today's value includes the Template's Estimation Conversion and rounding. A Task is not compared when the plan gives it no estimate, or when more than one child has its title.
+
+**Renamed Tasks** show twice: the planned title as **Missing** and the existing Task as **Not in plan**. The same happens when a task title interpolates something that changed, such as the Parent's title. A Resume would then create a second Task for the same work, so check the list first.
+
+A planned Task whose title a hand-made Task, or one from another Template, already has is not **Missing**: a Resume would not create it.
+
+When the Parent Estimate is [unresolvable](./Template-Reference.md#unresolvable-parent-estimates), the report says why. With `ifParentHasNoEstimation: skip` there is no plan, so neither estimates nor Tasks are compared; with `blank`, estimates are not compared; with `use-default`, Tasks are compared with the default-based plan.
+
+### Acting on it
+
+Missing Tasks are the one thing Atomize can fix, with a [Resume](#a-run-stopped-part-way): it creates them and leaves every existing Task as it is. Change or remove other Tasks yourself.
+
+- **CLI**: the dry run groups Plan Drift by Parent Work Item and kind, and prints the Resume command for the Parents with missing Tasks:
+
+```text
+Plan Drift:
+
+  1 Parent Work Item has drifted
+
+  123: Implement user authentication API
+    Estimates:
+      - Implement API Change (456): 10 hours now, 16 hours planned
+    Missing:
+      - Verify API Behavior
+  To add missing Tasks: atomize generate template:backend-api --parent 123 --resume --execute
+```
+
+- **VS Code**: each Parent Work Item in the dry run or Live Preview has its Plan Drift, with links to the Tasks. **Resume to create missing Tasks** opens a Generate Panel dry run of that Parent Work Item as a Resume; nothing is created until you confirm.
+<!-- atomize:feature studio -->
+- **Atomize Studio**: each Parent Work Item in the Preview has its Plan Drift, with links to the Tasks. **Add missing Tasks (Resume)** previews a Resume of that Parent Work Item; nothing is created until you confirm.
+<!-- /atomize:feature -->
+
+For scripts, see [Machine-readable output](#machine-readable-output).
+
+<!-- /atomize:section -->
+
 <!-- atomize:section workflow-customize -->
 
 ## Create Or Customize Templates
@@ -381,6 +446,21 @@ Create a short-lived Connection Profile in the job from your secrets store, and 
 
 `--json` and `--json-stream` cannot be combined, and both imply `--quiet`.
 
+A dry run's JSON report carries [Plan Drift](#plan-drift). In the `--json-stream` report event the report is under `data`.
+
+| Field | Contents |
+|-------|----------|
+| `parentsWithDrift` | How many Parent Work Items have drifted, skipped ones included. Tasks made by another Template count; an unresolvable Parent Estimate alone does not. |
+| `results[].planDrift` | One Parent's `estimate`, `missing`, `notInPlan` and `otherTemplates` lists, plus `revision` and `unresolvedEstimate` when they apply. Absent when the Parent has no Atomize-created Tasks; all four lists empty and no `revision` or `unresolvedEstimate` means no drift. |
+| `skippedPlanDrift` | `parentId`, `title` and `planDrift` for Parents that `excludeIfHasTasks` skipped, which have no entry in `results`. Absent when there are none. |
+
+Plan Drift does not change the exit code, so a pipeline that should fail on it has to read the report. A run where `excludeIfHasTasks` skips every Parent Work Item still exits `2` and prints its report:
+
+```bash
+atomize generate template:backend-api --profile ci --json > report.json || [ $? -eq 2 ]
+jq -e '.parentsWithDrift == 0' report.json
+```
+
 ### Exit codes and failure handling
 
 | Code | `generate` | `validate` |
@@ -418,7 +498,7 @@ npm install -g @sppg2001/atomize
 
 A Generation Run that is cancelled, or that stops after six minutes without progress, keeps the Tasks it already created. A Parent Work Item it was working on is left a **Partly Created Parent**: some of its planned Tasks exist and the rest don't. Because that Parent Work Item now has Tasks, a rerun with `excludeIfHasTasks: true` skips it, and every surface flags a skipped Parent Work Item that looks partly created.
 
-Finishing it is a **Resume**: Atomize plans the Parent's Tasks again from the Parent Work Item as it is now, and creates only the planned Tasks whose title isn't already among the Parent's child Tasks. Existing children are never changed or deleted, and links are made only where one side is a new Task. The preview shows which Tasks already exist, which will be created, and which children aren't in the plan. A Parent Work Item with no Tasks yet gets all its planned Tasks, so one Resume can finish untouched and partly created Parent Work Items together. A Resume applies only to Parent Work Items you name. If the Tasks were made from a Template file, Atomize records only the file's name, never its path, and won't guess which file you mean: name it (`atomize generate path/to/checkout.atomize.yaml --parent 39 --resume`), or confirm the one matching file Atomize offers in an interactive session. Installing the Template into the Catalog (`atomize template install <file>`) lets Resume find it without naming it. A Task renamed since the stopped run no longer matches its plan, so check the preview before creating.
+Finishing it is a **Resume**: Atomize plans the Parent's Tasks again from the Parent Work Item as it is now, and creates only the planned Tasks whose title isn't already among the Parent's child Tasks. Existing children are never changed or deleted, and links are made only where one side is a new Task. The preview shows which Tasks already exist, which will be created, and which children aren't in the plan; a dry run also reports [Plan Drift](#plan-drift). A Parent Work Item with no Tasks yet gets all its planned Tasks, so one Resume can finish untouched and partly created Parent Work Items together. A Resume applies only to Parent Work Items you name. If the Tasks were made from a Template file, Atomize records only the file's name, never its path, and won't guess which file you mean: name it (`atomize generate path/to/checkout.atomize.yaml --parent 39 --resume`), or confirm the one matching file Atomize offers in an interactive session. Installing the Template into the Catalog (`atomize template install <file>`) lets Resume find it without naming it. A Task renamed since the stopped run no longer matches its plan, so check the preview before creating.
 
 A stopped run lists, in one place, the Parent Work Items it left part-way through and those it never started, all ticked to finish together. A dry run that skipped partly created Parent Work Items lets you tick them to include them in the same run.
 

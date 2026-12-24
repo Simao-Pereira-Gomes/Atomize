@@ -22,6 +22,7 @@ export const canonicalSections = {
   "studio-settings": { source: "docs/Atomize-Studio.md", pageAnchor: "global-settings", route: "/studio/settings-recovery/#global-settings", anchors: ["global-settings"] },
   "studio-recovery": { source: "docs/Atomize-Studio.md", pageAnchor: "companion-process-recovery", route: "/studio/settings-recovery/#companion-process-recovery", anchors: ["companion-process-recovery"] },
   "workflow-cli-generate": { source: "docs/Workflows.md", pageAnchor: "generate-from-the-cli", route: "/cli/generate/", anchors: ["generate-from-the-cli", "undo-a-generation-run"] },
+  "workflow-plan-drift": { source: "docs/Workflows.md", pageAnchor: "plan-drift", route: "/workflows/#plan-drift", anchors: ["plan-drift", "which-tasks-are-compared", "what-is-reported", "acting-on-it"] },
   "workflow-cli-automation": { source: "docs/Workflows.md", pageAnchor: "automate-with-the-cli", route: "/cli/automation/", anchors: ["automate-with-the-cli", "authentication", "machine-readable-output", "exit-codes-and-failure-handling"] },
   "cli-overview": { source: "docs/Cli-Reference.md", pageAnchor: "installation", route: "/cli/reference/", anchors: ["installation", "global-options", "commands-overview"] },
   "cli-configuration": { source: "docs/Cli-Reference.md", pageAnchor: "configuration", route: "/cli/reference/#configuration", anchors: ["configuration", "connection-profiles", "environment-variables", "env-file", "interactive-prompts--navigation"] },
