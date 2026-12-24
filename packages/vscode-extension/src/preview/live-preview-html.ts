@@ -1,5 +1,7 @@
+import type { PlanDrift } from '@sppg2001/atomize-core/core/plan-drift';
 import { fmtEstimate, withUnit } from '../estimate-format.js';
 import { SKELETON_CSS, skeletonParentCards, skeletonRegion } from '../webview/panel-css.js';
+import { planDriftBlock, type SkippedPlanDrift } from '../webview/plan-drift-html.js';
 import css from '../webview/styles.generated.css';
 
 // ─── Types matching CLI AtomizationReport JSON output ─────────────────────────
@@ -32,11 +34,15 @@ export interface LivePreviewResult {
 		totalTaskEstimation: number;
 		percentageUsed: number;
 	};
+	/** Absent when the Parent Work Item has no Atomize-created Tasks. */
+	planDrift?: PlanDrift;
 }
 
 export interface AtomizationReport {
 	results: LivePreviewResult[];
 	parentsFailed: number;
+	/** The Plan Drift of Parent Work Items excludeIfHasTasks skipped; they have no entry in `results`. */
+	skippedPlanDrift?: SkippedPlanDrift[];
 }
 
 // ─── Shared utilities ─────────────────────────────────────────────────────────
@@ -339,33 +345,50 @@ export function renderLivePreviewResults(
 	fileName: string,
 ): string {
 	const result = report.results[0];
-	const parent = result.parent;
 	const shortFile = fileName.split(/[/\\]/).pop() ?? fileName;
-	const header = parentHeader(parent, shortFile, mode);
+	if (!result) return renderSkippedParent(report, mode, shortFile, fileName);
+	const header = parentHeader(result.parent, shortFile, mode);
+	const drift = result.planDrift ? planDriftBlock(result.parent.id, result.planDrift, { resumable: true }) : '';
 
 	let body: string;
 	let extraScript = '';
 
 	if (!result.success && result.error) {
 		// Skipped state — amber icon, no CTA
-		body = header + errorBubbleState('⊘', 'Parent Work Item was skipped', result.error, false, '');
+		body = header + drift + errorBubbleState('⊘', 'Parent Work Item was skipped', result.error, false, '');
 	} else if (result.tasksCalculated.length === 0) {
 		// Empty state — amber icon, "Open template" CTA
 		const cta = `<button id="btn-open-template" class="btn-primary" style="margin-top:4px">Open template</button>`;
-		body = header + errorBubbleState('○', 'No tasks generated',
+		body = header + drift + errorBubbleState('○', 'No tasks generated',
 			'The template produced no tasks for this parent. All tasks may have been filtered out by conditions.',
 			false, cta);
 		extraScript = `document.getElementById('btn-open-template').addEventListener('click', function() { vscode.postMessage({ type: 'openTemplate' }); });`;
 	} else {
 		// Results state
 		const resultsHtml = mode === 'default' ? resultsBody(result) : resultsBodyCompact(result);
-		body = header + resultsHtml;
+		body = header + drift + resultsHtml;
 	}
 
-	const script = `function switchMode(m) { vscode.postMessage({ type: 'switchMode', mode: m }); }
-${extraScript}`;
+	return page('Atomize: Live Preview · Dry Run', body, `${RESULTS_SCRIPT}
+${extraScript}`);
+}
 
-	return page('Atomize: Live Preview · Dry Run', body, script);
+const RESULTS_SCRIPT = `function switchMode(m) { vscode.postMessage({ type: 'switchMode', mode: m }); }
+document.addEventListener('click', function(e) {
+  var finish = e.target.closest('[data-finish]');
+  if (finish) vscode.postMessage({ type: 'finishParents', parentIds: finish.getAttribute('data-finish').split(',') });
+});`;
+
+/** No result to preview: excludeIfHasTasks skipped the Parent Work Item, or it was not matched. */
+function renderSkippedParent(report: AtomizationReport, mode: 'default' | 'compact', shortFile: string, fileName: string): string {
+	const skipped = report.skippedPlanDrift?.[0];
+	const body = skipped
+		? parentHeader({ id: skipped.parentId, title: skipped.title }, shortFile, mode)
+			+ `<div style="margin-bottom:8px;font-size:.84em;color:var(--vscode-descriptionForeground)">Skipped by excludeIfHasTasks: its existing Tasks compared with today's plan</div>`
+			+ planDriftBlock(skipped.parentId, skipped.planDrift, { resumable: true })
+		: errorPageHeader(shortFile, fileName) + errorBubbleState('○', 'Nothing to preview',
+			'The Parent Work Item was not found, or excludeIfHasTasks skipped it because it already has Tasks.', false, '');
+	return page('Atomize: Live Preview · Dry Run', body, RESULTS_SCRIPT);
 }
 
 export function renderLivePreviewLoading(fileName: string, caption = 'Running…'): string {

@@ -343,9 +343,11 @@ describe('GeneratePanel and Partly Created Parents', () => {
 		setupSupportMocks({ pickedParentIds: opts.pickedParentIds, resume: opts.resume });
 		mockTemplateLibrary();
 		const calls: Array<{ dryRun?: boolean; parentIds?: string[]; resume?: boolean }> = [];
+		const sources: unknown[] = [];
 		mockAtomizeCore({
 			Atomizer: class {
-				async atomize(_template: unknown, options: { dryRun?: boolean; parentIds?: string[]; resume?: boolean }) {
+				async atomize(_template: unknown, options: { dryRun?: boolean; parentIds?: string[]; resume?: boolean; templateSource?: unknown }) {
+					sources.push(options.templateSource);
 					calls.push({ dryRun: options.dryRun, parentIds: options.parentIds, resume: options.resume });
 					return reports[Math.min(calls.length - 1, reports.length - 1)];
 				}
@@ -353,7 +355,7 @@ describe('GeneratePanel and Partly Created Parents', () => {
 		});
 		const { GeneratePanel } = await import(`../generate/generate-panel.js?t=${importCounter++}`);
 		await GeneratePanel.open({ fsPath: '/tmp/a.atomize.yaml' }, fakeStore, fakeCredentialResolver);
-		return { panel, calls };
+		return { panel, calls, sources };
 	}
 
 	const dryReport = makeReport({
@@ -385,6 +387,61 @@ describe('GeneratePanel and Partly Created Parents', () => {
 		panel.receive?.({ type: 'finishParents', parentIds: ['1'] });
 		await waitFor(() => calls.length === 3);
 		expect(calls[2]).toEqual({ dryRun: true, parentIds: ['1'], resume: true });
+	});
+
+	it('tells the run the Template’s origin, so Catalog Tasks are not reported as another Template’s', async () => {
+		const { calls, sources } = await openPanel([dryReport]);
+
+		expect(calls).toHaveLength(1);
+		expect(sources).toEqual([{ kind: 'file' }]);
+	});
+
+	it('shows the Plan Drift of Parent Work Items excludeIfHasTasks skipped when nothing else was matched', async () => {
+		const { panel } = await openPanel([makeReport({
+			parentsProcessed: 0, parentsSuccess: 0, tasksCalculated: 0, partlyCreated: [],
+			skippedPlanDrift: [{ parentId: '9', title: 'Skipped one', planDrift: { estimate: [], missing: [{ title: 'Docs' }], notInPlan: [], otherTemplates: [] } }],
+		})]);
+
+		expect(panel.webview.html).toContain('excludeIfHasTasks skipped them all');
+		expect(panel.webview.html).toContain('Skipped one');
+		expect(panel.webview.html).toContain('data-finish="9"');
+	});
+
+	it('still reports Plan Drift when a Resume has nothing left to create', async () => {
+		const { panel } = await openPanel([makeReport({
+			tasksCalculated: 0, partlyCreated: [],
+			results: [{
+				parent: parent('1'), tasksCalculated: [], tasksCreated: [], success: true,
+				resume: { existing: [], notInPlan: [], complete: true },
+				planDrift: { estimate: [], revision: { current: '2', recorded: ['1'] }, missing: [], notInPlan: [], otherTemplates: [] },
+			}],
+		})], { pickedParentIds: ['1'], resume: true });
+
+		expect(panel.webview.html).toContain('nothing to finish');
+		expect(panel.webview.html).toContain('the Template is at 2');
+	});
+
+	it('Live Preview’s Resume runs a Generate dry run that finishes that Parent Work Item', async () => {
+		const panel = createFakePanel();
+		setupVscodeMock(panel);
+		setupSupportMocks({ pickedParentIds: ['7'] });
+		mockTemplateLibrary();
+		const calls: unknown[] = [];
+		mockAtomizeCore({
+			Atomizer: class {
+				async atomize(_template: unknown, options: { dryRun?: boolean; parentIds?: string[]; resume?: boolean }) {
+					calls.push({ dryRun: options.dryRun, parentIds: options.parentIds, resume: options.resume });
+					return dryReport;
+				}
+			},
+		});
+		const { LivePreviewPanel } = await import(`../preview/live-preview-panel.js?t=${importCounter++}`);
+		await LivePreviewPanel.open(templateUri, fakeStore, fakeCredentialResolver);
+
+		panel.receive?.({ type: 'finishParents', parentIds: ['7'] });
+		await waitFor(() => calls.length === 2);
+
+		expect(calls[1]).toEqual({ dryRun: true, parentIds: ['7'], resume: true });
 	});
 
 	it('a Resume warns for each Parent Work Item whose Tasks record a different Template', async () => {

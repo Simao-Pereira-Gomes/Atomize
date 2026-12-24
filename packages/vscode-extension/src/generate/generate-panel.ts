@@ -6,6 +6,7 @@ import { AuthError } from '@sppg2001/atomize-core/utils/errors';
 import * as vscode from 'vscode';
 import { isAtomizeDocument } from '../authoring/language-detection.js';
 import { resolveDocumentPath } from '../catalog/catalog-document-path.js';
+import { templateSourceOfDocument } from '../catalog/template-source.js';
 import { getDefaultProfile, getPreviewLayout } from '../config/atomize-configuration.js';
 import { createTemplateLibrary } from '../core-library.js';
 import { authFailureDetail } from '../profiles/auth-failure.js';
@@ -56,9 +57,12 @@ async function runAtomize(
 	const startedAt = Date.now();
 	try {
 		const adapter = await credentialResolver.resolveByName(profile);
-		const { template } = await createTemplateLibrary().loadSource(resolveDocumentPath(fileUri));
+		const library = createTemplateLibrary();
+		const path = resolveDocumentPath(fileUri);
+		const { template } = await library.loadSource(path);
+		const templateSource = await templateSourceOfDocument(library, path);
 		const atomizer = new Atomizer(adapter);
-		const report = await atomizer.atomize(template, { ...options, stallTimeoutMs: DEFAULT_GENERATION_STALL_TIMEOUT_MS });
+		const report = await atomizer.atomize(template, { ...options, templateSource, stallTimeoutMs: DEFAULT_GENERATION_STALL_TIMEOUT_MS });
 		reportGenerationRun(options, report, undefined, startedAt);
 		return { report };
 	} catch (err) {
@@ -235,6 +239,25 @@ export class GeneratePanel {
 		if (resume && pick.ids.length === 0) return;
 		const parentIds = pick.ids.length > 0 ? pick.ids : undefined;
 
+		await GeneratePanel._show(fileUri, store, credentialResolver, { mode, profile, parentIds, resume });
+	}
+
+	/** A Resume dry run of `parentIds`, for another panel that found Tasks missing on them. */
+	static async finish(fileUri: vscode.Uri, store: ProfileStore, credentialResolver: CredentialResolver, profile: string, parentIds: string[]): Promise<void> {
+		if (GeneratePanel._instance?._isExecuting) {
+			GeneratePanel._instance._panel.reveal(vscode.ViewColumn.Beside, true);
+			return;
+		}
+		await GeneratePanel._show(fileUri, store, credentialResolver, { mode: getPreviewLayout(fileUri), profile, parentIds, resume: true });
+	}
+
+	/** Opens (or reuses) the panel for one run's scope and dry runs it. */
+	private static async _show(
+		fileUri: vscode.Uri,
+		store: ProfileStore,
+		credentialResolver: CredentialResolver,
+		{ mode, profile, parentIds, resume }: { mode: 'default' | 'compact'; profile: string; parentIds: string[] | undefined; resume: boolean },
+	): Promise<void> {
 		const fileName = basename(fileUri.fsPath);
 
 		let panel: GeneratePanel;
@@ -319,8 +342,10 @@ export class GeneratePanel {
 
 			if (report.parentsProcessed === 0) {
 				const partlyCreated = (report.partlyCreated ?? []).length > 0;
+				const skippedAll = 'Every matching Parent Work Item already has Tasks, so excludeIfHasTasks skipped them all.';
 				const noMatchMsg = partlyCreated
-					? 'Every matching Parent Work Item already has Tasks, so excludeIfHasTasks skipped them all. The Parent Work Items below look partly created: finish them to create only their missing Tasks.'
+					? `${skippedAll} The Parent Work Items below look partly created: finish them to create only their missing Tasks.`
+					: report.skippedPlanDrift ? skippedAll
 					: this._parentIds
 						? `None of the specified parent IDs were found, or all were excluded by the template's excludeIfHasTasks filter. Verify the IDs are correct and accessible via the "${this._profile}" profile.`
 						: 'The filter returned no work items. Check your YAML filter conditions and verify the profile has access to the configured project.';
@@ -335,6 +360,7 @@ export class GeneratePanel {
 					fileName,
 					this._profile,
 					this._parentIds,
+					report,
 				);
 				return;
 			}

@@ -4,6 +4,7 @@ import { type AtomizationReport, DEFAULT_GENERATION_STALL_TIMEOUT_MS } from '@sp
 import { AuthError } from '@sppg2001/atomize-core/utils/errors';
 import * as vscode from 'vscode';
 import { resolveDocumentPath } from '../catalog/catalog-document-path.js';
+import { templateSourceOfDocument } from '../catalog/template-source.js';
 import { getDefaultProfile, getPreviewLayout } from '../config/atomize-configuration.js';
 import { createTemplateLibrary } from '../core-library.js';
 import { authFailureDetail } from '../profiles/auth-failure.js';
@@ -18,7 +19,9 @@ interface RerunMessage { type: 'rerun'; }
 interface OpenTemplateMessage { type: 'openTemplate'; }
 interface ManageProfilesMessage { type: 'manageProfiles'; }
 interface OpenLinkMessage { type: 'openLink'; url: string; }
-type WebviewMessage = SwitchModeMessage | RerunMessage | OpenTemplateMessage | ManageProfilesMessage | OpenLinkMessage;
+/** Resume the previewed Parent Work Item, to create the Tasks Plan Drift reports missing. */
+interface FinishParentsMessage { type: 'finishParents'; parentIds: string[]; }
+type WebviewMessage = SwitchModeMessage | RerunMessage | OpenTemplateMessage | ManageProfilesMessage | OpenLinkMessage | FinishParentsMessage;
 
 /**
  * Picks the one Parent Work Item to preview with the Work Item Browser, falling back to typing its ID when the
@@ -53,9 +56,12 @@ async function runLivePreview(
 ): Promise<{ report: AtomizationReport } | { error: 'auth' | 'notfound'; detail: string }> {
 	try {
 		const adapter = await credentialResolver.resolveByName(profile);
-		const { template } = await createTemplateLibrary().loadSource(resolveDocumentPath(fileUri));
+		const library = createTemplateLibrary();
+		const path = resolveDocumentPath(fileUri);
+		const { template } = await library.loadSource(path);
+		const templateSource = await templateSourceOfDocument(library, path);
 		const atomizer = new Atomizer(adapter);
-		const report = await atomizer.atomize(template, { dryRun: true, parentIds: [parentId], stallTimeoutMs: DEFAULT_GENERATION_STALL_TIMEOUT_MS });
+		const report = await atomizer.atomize(template, { dryRun: true, templateSource, parentIds: [parentId], stallTimeoutMs: DEFAULT_GENERATION_STALL_TIMEOUT_MS });
 		return { report };
 	} catch (err) {
 		if (err instanceof AuthError) {
@@ -72,6 +78,7 @@ export class LivePreviewPanel {
 	private _fileUri: vscode.Uri;
 	private _mode: 'default' | 'compact';
 	private _lastReport: AtomizationReport | undefined;
+	private _profile: string | undefined;
 
 	private constructor(
 		panel: vscode.WebviewPanel,
@@ -125,6 +132,7 @@ export class LivePreviewPanel {
 
 	private async _run(parentId: string, profile: string): Promise<void> {
 		const fileName = basename(this._fileUri.fsPath);
+		this._profile = profile;
 		this._panel.webview.html = renderLivePreviewLoading(fileName);
 
 		const outcome = await runLivePreview(this._credentialResolver, profile, this._fileUri, parentId);
@@ -156,6 +164,11 @@ export class LivePreviewPanel {
 			await vscode.commands.executeCommand('atomize.manageProfiles');
 		} else if (message.type === 'openLink') {
 			await vscode.env.openExternal(vscode.Uri.parse(message.url));
+		} else if (message.type === 'finishParents') {
+			const parentIds = Array.isArray(message.parentIds) ? message.parentIds.filter((id): id is string => typeof id === 'string') : [];
+			if (!this._profile || parentIds.length === 0) return;
+			const { GeneratePanel } = await import('../generate/generate-panel.js');
+			await GeneratePanel.finish(this._fileUri, this._store, this._credentialResolver, this._profile, parentIds);
 		}
 	}
 

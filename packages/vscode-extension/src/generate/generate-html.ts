@@ -1,5 +1,7 @@
+import type { PlanDrift } from '@sppg2001/atomize-core/core/plan-drift';
 import { fmtEstimate, withUnit } from '../estimate-format.js';
 import { PANEL_CSS, skeletonParentCards, skeletonRegion } from '../webview/panel-css.js';
+import { planDriftBlock, type SkippedPlanDrift, skippedPlanDriftBlock, workItemLink } from '../webview/plan-drift-html.js';
 import css from '../webview/styles.generated.css';
 
 // Types matching CLI AtomizationReport JSON output
@@ -53,6 +55,8 @@ export interface GenerateResult {
 		notInPlan: Array<{ title: string; workItemId: string; url?: string }>;
 		complete: boolean;
 	};
+	/** Dry runs only; absent when the Parent Work Item has no Atomize-created Tasks. */
+	planDrift?: PlanDrift;
 }
 
 export interface GenerateReport {
@@ -76,6 +80,10 @@ export interface GenerateReport {
 	templateWarnings?: string[];
 	/** Parent Work Items excludeIfHasTasks skipped that look partly created. Absent in reports from before #331. */
 	partlyCreated?: Array<{ parentId: string; title: string; tasksExisting: number; tasksPlanned: number }>;
+	/** Dry runs only: the Plan Drift of the Parent Work Items excludeIfHasTasks skipped. Absent when none. */
+	skippedPlanDrift?: SkippedPlanDrift[];
+	/** Dry runs only: how many matched Parent Work Items, skipped ones included, have any Plan Drift. */
+	parentsWithDrift?: number;
 }
 
 // Shared utilities
@@ -85,13 +93,6 @@ function esc(s: unknown): string {
 }
 
 const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
-
-/** `#id ↗`, opening the Work Item when it has a link (the page's click handler sends `openLink`). */
-function workItemLink(item: { workItemId: string; url?: string }): string {
-	return item.url
-		? `<a data-url="${esc(item.url)}" title="Open in Azure DevOps" style="color:var(--vscode-textLink-foreground,var(--vscode-focusBorder));text-decoration:none;cursor:pointer">#${esc(item.workItemId)} ↗</a>`
-		: `#${esc(item.workItemId)}`;
-}
 
 /** A resumed Parent's Tasks that already exist, and its children no planned Task matched, each linked to its Work Item. */
 function resumeLines(result: GenerateResult): string {
@@ -105,10 +106,25 @@ function resumeLines(result: GenerateResult): string {
 	const complete = resume.complete
 		? `<div style="margin:4px 0 8px;font-size:.82em;color:var(--vscode-testing-iconPassed)">Already complete: every planned Task exists</div>`
 		: '';
-	const notInPlan = resume.notInPlan.length > 0
-		? `<div style="margin:4px 0 8px;font-size:.8em;color:var(--vscode-descriptionForeground)">Not in the plan, left as they are: ${resume.notInPlan.map(child => `${esc(child.title)} (${workItemLink(child)})`).join(', ')}</div>`
+	// Plan Drift lists the Atomize-created ones itself.
+	const drifted = new Set(result.planDrift?.notInPlan.map(task => task.workItemId));
+	const others = resume.notInPlan.filter(child => !drifted.has(child.workItemId));
+	const notInPlan = others.length > 0
+		? `<div style="margin:4px 0 8px;font-size:.8em;color:var(--vscode-descriptionForeground)">Not in the plan, left as they are: ${others.map(child => `${esc(child.title)} (${workItemLink(child)})`).join(', ')}</div>`
 		: '';
 	return complete + existing + notInPlan;
+}
+
+/** In a Resume, Create already adds the missing Tasks. */
+function parentDrift(result: GenerateResult): string {
+	return result.planDrift ? planDriftBlock(result.parent.id, result.planDrift, { resumable: !result.resume }) : '';
+}
+
+/** How many Parent Work Items have Plan Drift; empty when none do. */
+function driftSummary(report: GenerateReport): string {
+	const count = report.parentsWithDrift ?? 0;
+	if (count === 0) return '';
+	return `<div style="margin-bottom:10px;font-size:.84em;color:#cca700">${count} ${count === 1 ? 'Parent Work Item has' : 'Parent Work Items have'} Plan Drift</div>`;
 }
 
 /** Resume only: the Parent Work Items whose Tasks record a different Template than the one this run used. */
@@ -318,7 +334,7 @@ function parentSection(result: GenerateResult): string {
       <span style="color:var(--vscode-testing-iconPassed);font-weight:700">${withUnit(parentH, u)}</span>
     </div>
   </summary>
-  ${warningHtml}${resumeLines(result)}${taskItems}
+  ${warningHtml}${parentDrift(result)}${resumeLines(result)}${taskItems}
 </details>`;
 }
 
@@ -355,7 +371,7 @@ function parentSectionCompact(result: GenerateResult): string {
       ${parentLink} · ${tasks.length} tasks · <strong style="color:var(--vscode-testing-iconPassed)">${withUnit(parentH, u)}</strong>
     </span>
   </summary>
-  ${warningHtml}${resumeLines(result)}<div style="overflow-x:auto">
+  ${warningHtml}${parentDrift(result)}${resumeLines(result)}<div style="overflow-x:auto">
     <table style="width:100%;border-collapse:collapse;font-size:.83em">
       <thead><tr>
         <th style="text-align:right;padding:3px 8px 5px 0;font-size:.78em;text-transform:uppercase;letter-spacing:.06em;color:var(--vscode-descriptionForeground);border-bottom:1px solid var(--vscode-panel-border,#3d3d3d)">#</th>
@@ -684,7 +700,7 @@ export function renderGenerateDrySuccess(
 	const parents = mode === 'default'
 		? report.results.map(parentSection).join('')
 		: report.results.map(parentSectionCompact).join('');
-	const body = header + kpis + templateWarningsBlock(report) + partlyCreatedBlock(report) + parents + splitButton(report.tasksCalculated, profile, options.stale);
+	const body = header + kpis + driftSummary(report) + templateWarningsBlock(report) + partlyCreatedBlock(report) + parents + skippedPlanDriftBlock(report.skippedPlanDrift) + splitButton(report.tasksCalculated, profile, options.stale);
 	return page('Atomize: Generate', body, SPLIT_BUTTON_SCRIPT);
 }
 
@@ -705,7 +721,7 @@ export function renderGenerateDryWarnings(
 	const action = report.parentsFailed === 0
 		? splitButton(report.tasksCalculated, profile, options.stale)
 		: `<div class="action-zone"><div style="font-size:.84em;color:var(--vscode-descriptionForeground);margin-bottom:10px">⚠ ${report.parentsFailed} ${report.parentsFailed === 1 ? 'Parent Work Item' : 'Parent Work Items'} failed. Fix errors before creating tasks.</div>${rerunButton()}</div>`;
-	const body = header + kpis + templateWarningsBlock(report) + partlyCreatedBlock(report) + parents + action;
+	const body = header + kpis + driftSummary(report) + templateWarningsBlock(report) + partlyCreatedBlock(report) + parents + skippedPlanDriftBlock(report.skippedPlanDrift) + action;
 	return page('Atomize: Generate', body, report.parentsFailed === 0 ? SPLIT_BUTTON_SCRIPT : SWITCH_MODE_SCRIPT);
 }
 
@@ -720,6 +736,13 @@ export function renderGenerateBlocked(
 ): string {
 	const shortFile = fileName.split(/[/\\]/).pop() ?? fileName;
 	const header = panelHeader('default', false, shortFile, profile, undefined, parentIds);
+
+	// Nothing to create, but what exists may still have drifted.
+	const notices = report
+		? driftSummary(report) + templateWarningsBlock(report) + partlyCreatedBlock(report)
+			+ report.results.filter(result => result.planDrift).map(result => `<div style="font-size:.85em;font-weight:600">${esc(result.parent.id)} · ${esc(result.parent.title)}</div>${parentDrift(result)}`).join('')
+			+ skippedPlanDriftBlock(report.skippedPlanDrift)
+		: '';
 
 	if (kind === 'auth') {
 		const ctaHtml = `<button id="btn-manage-profiles" class="btn-primary" style="margin-top:4px">Manage Profiles</button> ${rerunButton()}`;
@@ -736,8 +759,8 @@ export function renderGenerateBlocked(
 	if (kind === 'no-matches') {
 		const body = header
 			+ `<div style="margin-bottom:14px"><span class="dry-run-badge">DRY RUN</span></div>`
-			+ errorBubble('○', 'No matching Parent Work Items', detail, false, rerunButton())
-			+ (report ? templateWarningsBlock(report) + partlyCreatedBlock(report) : '');
+			+ errorBubble('○', report?.skippedPlanDrift ? 'Nothing to generate' : 'No matching Parent Work Items', detail, false, rerunButton())
+			+ notices;
 		return page('Atomize: Generate · No Matches', body, '');
 	}
 
@@ -745,7 +768,7 @@ export function renderGenerateBlocked(
 	const body = header
 		+ `<div style="margin-bottom:14px"><span class="dry-run-badge">DRY RUN</span></div>`
 		+ errorBubble('○', 'No tasks to create', detail, false, rerunButton())
-		+ (report ? templateWarningsBlock(report) + partlyCreatedBlock(report) : '');
+		+ notices;
 	return page('Atomize: Generate · No Tasks', body, '');
 }
 
