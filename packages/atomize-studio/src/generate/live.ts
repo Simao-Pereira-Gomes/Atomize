@@ -14,6 +14,28 @@ export type GenerateExistingTask = { title: string; workItemId: string; url?: st
 /** A resumed Parent Work Item: the planned Tasks that already exist (the rest are `tasksPlanned`), children not in the plan, and whether nothing was missing. */
 export type GenerateResumePlan = { existing: GenerateExistingTask[]; notInPlan: GenerateExistingTask[]; complete: boolean };
 
+/** A child Task a Plan Drift entry is about; `url` opens it. */
+export type GenerateDriftedTask = { title: string; workItemId: string; url?: string };
+
+/**
+ * atomize-core's PlanDrift: how a Parent Work Item's Atomize-created Tasks differ from today's plan.
+ * Present with nothing in it means "no drift".
+ */
+export type GeneratePlanDrift = {
+  estimate: Array<GenerateDriftedTask & { current?: number; planned: number }>;
+  estimateUnit?: string;
+  /** `recorded`: the other Revisions the Tasks came from; null is a Task recording none. */
+  revision?: { current: string; recorded: Array<string | null> };
+  missing: Array<{ title: string }>;
+  notInPlan: GenerateDriftedTask[];
+  /** Other Templates that made some of the Tasks; those are not compared. */
+  otherTemplates: string[];
+  unresolvedEstimate?: { action: "blank" | "skip"; reason: string };
+};
+
+/** A Parent Work Item excludeIfHasTasks skipped, which has no result row, and its Plan Drift. */
+export type GenerateSkippedDrift = { parentId: string; title: string; planDrift: GeneratePlanDrift };
+
 export type GenerateResultRow = {
   parent: GenerateWorkItem;
   tasksCreated: GenerateWorkItem[];
@@ -24,6 +46,8 @@ export type GenerateResultRow = {
   /** The run stopped while this Parent's Tasks were being created; those created are kept. */
   stoppedEarly?: boolean;
   resume?: GenerateResumePlan;
+  /** Dry runs only; absent when the Parent Work Item has no Atomize-created Tasks. */
+  planDrift?: GeneratePlanDrift;
 };
 
 /** Why a run stopped before finishing, and the Parent Work Items it never started. */
@@ -41,6 +65,9 @@ export type GenerateReport = {
   results: GenerateResultRow[];
   stopped?: GenerateStopped;
   partlyCreated: GeneratePartlyCreated[];
+  skippedPlanDrift: GenerateSkippedDrift[];
+  /** Dry runs only: how many matched Parent Work Items, skipped ones included, have any Plan Drift. */
+  parentsWithDrift?: number;
   /** Resume only: a note per Parent whose Tasks record a different Template than the one used. Absent when none. */
   templateWarnings?: string[];
   /** The Generation Run's id, written on every Task it created; absent for a dry run. */
@@ -111,6 +138,42 @@ function parseResumePlan(value: unknown): GenerateResumePlan | undefined {
   return { existing: parseExistingTasks(value.existing), notInPlan: parseExistingTasks(value.notInPlan), complete: value.complete === true };
 }
 
+function parseDriftedTask(value: unknown): GenerateDriftedTask | undefined {
+  return parseExistingTasks([value])[0];
+}
+
+function parsePlanDrift(value: unknown): GeneratePlanDrift | undefined {
+  if (!isRecord(value)) return undefined;
+  const list = (items: unknown): unknown[] => (Array.isArray(items) ? items : []);
+  const { revision, unresolvedEstimate: unresolved } = value;
+  return {
+    estimate: list(value.estimate).flatMap((entry) => {
+      const task = parseDriftedTask(entry);
+      if (!task || !isRecord(entry) || typeof entry.planned !== "number") return [];
+      return [{ ...task, ...(typeof entry.current === "number" ? { current: entry.current } : {}), planned: entry.planned }];
+    }),
+    ...(typeof value.estimateUnit === "string" ? { estimateUnit: value.estimateUnit } : {}),
+    ...(isRecord(revision) && typeof revision.current === "string"
+      ? { revision: { current: revision.current, recorded: list(revision.recorded).filter((r): r is string | null => r === null || typeof r === "string") } }
+      : {}),
+    missing: list(value.missing).flatMap((task) => (isRecord(task) && typeof task.title === "string" ? [{ title: task.title }] : [])),
+    notInPlan: parseExistingTasks(value.notInPlan),
+    otherTemplates: list(value.otherTemplates).filter((name): name is string => typeof name === "string"),
+    ...(isRecord(unresolved) && (unresolved.action === "blank" || unresolved.action === "skip") && typeof unresolved.reason === "string"
+      ? { unresolvedEstimate: { action: unresolved.action, reason: unresolved.reason } }
+      : {}),
+  };
+}
+
+function parseSkippedDrift(value: unknown): GenerateSkippedDrift[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((parent) => {
+    if (!isRecord(parent) || typeof parent.parentId !== "string" || typeof parent.title !== "string") return [];
+    const planDrift = parsePlanDrift(parent.planDrift);
+    return planDrift ? [{ parentId: parent.parentId, title: parent.title, planDrift }] : [];
+  });
+}
+
 function parseStopped(value: unknown): GenerateStopped | undefined {
   if (!isRecord(value) || (value.reason !== "cancelled" && value.reason !== "timedOut")) return undefined;
   return {
@@ -137,6 +200,7 @@ function parseResultRow(value: unknown): GenerateResultRow | undefined {
   if (!isRecord(value)) return undefined;
   const parent = parseWorkItem(value.parent);
   if (!parent) return undefined;
+  const planDrift = parsePlanDrift(value.planDrift);
   return {
     parent,
     tasksCreated: parseWorkItems(value.tasksCreated),
@@ -146,6 +210,7 @@ function parseResultRow(value: unknown): GenerateResultRow | undefined {
     estimateUnit: typeof value.estimateUnit === "string" ? value.estimateUnit : undefined,
     ...(value.stoppedEarly === true ? { stoppedEarly: true } : {}),
     ...(parseResumePlan(value.resume) ? { resume: parseResumePlan(value.resume) } : {}),
+    ...(planDrift ? { planDrift } : {}),
   };
 }
 
@@ -167,6 +232,8 @@ export function parseGenerateReport(value: unknown): GenerateReport {
     results,
     ...(parseStopped(report.stopped) ? { stopped: parseStopped(report.stopped) } : {}),
     partlyCreated: parsePartlyCreated(report.partlyCreated),
+    skippedPlanDrift: parseSkippedDrift(report.skippedPlanDrift),
+    ...(typeof report.parentsWithDrift === "number" ? { parentsWithDrift: report.parentsWithDrift } : {}),
     ...(parseTemplateWarnings(report.templateWarnings).length > 0 ? { templateWarnings: parseTemplateWarnings(report.templateWarnings) } : {}),
     ...(typeof report.runId === "string" && report.runId !== "" ? { runId: report.runId } : {}),
   };

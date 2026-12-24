@@ -7,10 +7,12 @@ import type { GenerateReport, GenerateResultRow as GenerateResultRowData, Genera
 import { parseGenerateParents, parseGenerateProgressEvent, parseGenerateReport } from "../generate/live";
 import type { GenerateScope, LiveExecutionEvent } from "../generate/live-execution-confirmation";
 import { initialLiveExecutionState, transitionLiveExecution } from "../generate/live-execution-confirmation";
+import { handMadeNotInPlan } from "../generate/plan-drift";
 import { formatEstimateAmount, formatTaskEstimate, type PreviewSource, previewSourceValue } from "../generate/preview";
 import { ExternalLink } from "../links/ExternalLink";
 import { cancelGenerate, listenGenerateProgress, queryGenerateParents, runGenerate, SidecarRequestError } from "../sidecar/sidecar-client";
 import { GenerateResultRow } from "./GenerateResultRow";
+import { PlanDriftDetails } from "./PlanDriftDetails";
 
 type Step = 1 | 2 | 3;
 
@@ -262,6 +264,29 @@ export function GenerateLiveArea(props: {
     </Show>
   );
 
+  /** The Resume action for a Parent Work Item's missing Tasks; none when the previewed run already creates them. */
+  const resumeAction = (parentId: string) => {
+    const s = scope();
+    return s?.kind === "parents" && s.resume ? undefined : () => rerun([parentId], true);
+  };
+
+  /** Plan Drift of the Parent Work Items excludeIfHasTasks skipped, which have no result row. */
+  const skippedDriftBlock = (report: GenerateReport) => (
+    <Show when={report.skippedPlanDrift.length > 0}>
+      <p class="mt-4 text-sm font-semibold text-slate-700 dark:text-slate-200">Skipped as already having Tasks:</p>
+      <div class="mt-2 overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700">
+        <For each={report.skippedPlanDrift}>
+          {(parent) => (
+            <div class="border-b border-slate-100 p-4 last:border-0 dark:border-slate-800">
+              <p class="truncate font-semibold text-slate-950 dark:text-white">{parent.parentId} · {parent.title}</p>
+              <PlanDriftDetails drift={parent.planDrift} onResume={resumeAction(parent.parentId)} />
+            </div>
+          )}
+        </For>
+      </div>
+    </Show>
+  );
+
   const stoppedBlock = (report: GenerateReport) => {
     const stopped = report.stopped;
     if (!stopped) return null;
@@ -408,7 +433,7 @@ export function GenerateLiveArea(props: {
                   <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
                     DRY RUN: nothing has been created yet{(() => { const s = scope(); return s?.kind === "parents" && s.resume ? ". Only the Tasks each Parent Work Item is missing will be created." : ""; })()}
                   </div>
-                  <div class="mt-4 overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700">
+                  <div class="mt-4 overflow-hidden rounded-2xl border border-slate-200 empty:hidden dark:border-slate-700">
                     <For each={report.results}>
                       {(row) => (
                         <div class="border-b border-slate-100 p-4 last:border-0 dark:border-slate-800">
@@ -447,10 +472,10 @@ export function GenerateLiveArea(props: {
                               </For>
                             </ul>
                           </Show>
-                          <Show when={(row.resume?.notInPlan.length ?? 0) > 0}>
+                          <Show when={handMadeNotInPlan(row.resume, row.planDrift).length > 0}>
                             <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
                               Not in the plan, left as they are:{" "}
-                              <For each={row.resume?.notInPlan}>
+                              <For each={handMadeNotInPlan(row.resume, row.planDrift)}>
                                 {(child, i) => (
                                   <>
                                     {i() > 0 ? ", " : ""}
@@ -460,11 +485,13 @@ export function GenerateLiveArea(props: {
                               </For>
                             </p>
                           </Show>
+                          <Show when={row.planDrift}>{(drift) => <PlanDriftDetails drift={drift()} onResume={resumeAction(row.parent.id)} />}</Show>
                         </div>
                       )}
                     </For>
                   </div>
-                  <p class="mt-3 text-sm text-slate-500 dark:text-slate-400">{plural(report.parentsProcessed, "Parent Work Item", "Parent Work Items")} · {plural(report.tasksPlanned, "Task", "Tasks")} {(() => { const s = scope(); return s?.kind === "parents" && s.resume ? "to create" : "total"; })()}</p>
+                  <p class="mt-3 text-sm text-slate-500 dark:text-slate-400">{plural(report.parentsProcessed, "Parent Work Item", "Parent Work Items")} · {plural(report.tasksPlanned, "Task", "Tasks")} {(() => { const s = scope(); return s?.kind === "parents" && s.resume ? "to create" : "total"; })()}{report.parentsWithDrift ? ` · ${report.parentsWithDrift} with Plan Drift` : ""}</p>
+                  {skippedDriftBlock(report)}
                   {templateWarningsBlock(report)}
                   {partlyCreatedBlock(report, report.results.filter((row) => row.success).map((row) => row.parent.id))}
                   <div class="mt-4 flex gap-3">
