@@ -43,6 +43,7 @@ describe("parseGenerateReport", () => {
         { parent: { id: "1044", title: "Rework the digest job" }, tasksCreated: [], tasksPlanned: [], success: false, error: "TF401320: rule violation", estimateUnit: undefined },
       ],
       partlyCreated: [],
+      skippedPlanDrift: [],
     });
   });
 
@@ -146,6 +147,34 @@ describe("parseGenerateReport", () => {
 
   it("reads a report from before partly created Parent Work Items were reported as having none", () => {
     expect(parseGenerateReport({ report: { results: [] } }).partlyCreated).toEqual([]);
+  });
+
+  const drift = {
+    estimate: [{ title: "Design", workItemId: "5001", url: "https://dev.azure.com/x/_workitems/edit/5001", current: 3, planned: 8 }, { title: "Build", workItemId: "5002", planned: 5 }],
+    estimateUnit: "hours",
+    revision: { current: "3", recorded: ["2", null] },
+    missing: [{ title: "Review" }],
+    notInPlan: [{ title: "Spike", workItemId: "5009" }],
+    otherTemplates: ["template:bugfix"],
+    unresolvedEstimate: { action: "blank", reason: "No Parent Estimate" },
+  };
+  const row = { parent: { id: "1", title: "A" }, tasksCalculated: [], tasksCreated: [], success: true };
+
+  it("keeps every kind of Plan Drift a dry run reports for a Parent Work Item", () => {
+    expect(parseGenerateReport({ report: { results: [{ ...row, planDrift: drift }] } }).results[0]?.planDrift).toEqual(drift);
+  });
+
+  it("tells 'no drift' apart from a Parent Work Item with no Atomize-created Tasks", () => {
+    const empty = { estimate: [], missing: [], notInPlan: [], otherTemplates: [] };
+    const report = parseGenerateReport({ report: { results: [{ ...row, planDrift: empty }, row] } });
+    expect(report.results.map((result) => result.planDrift)).toEqual([empty, undefined]);
+  });
+
+  it("keeps the Plan Drift of Parent Work Items excludeIfHasTasks skipped, and how many drifted", () => {
+    const value = { report: { results: [], parentsWithDrift: 1, skippedPlanDrift: [{ parentId: "7", title: "Login", planDrift: drift }, { parentId: "8", title: "No drift field" }] } };
+    const report = parseGenerateReport(value);
+    expect(report.skippedPlanDrift).toEqual([{ parentId: "7", title: "Login", planDrift: drift }]);
+    expect(report.parentsWithDrift).toBe(1);
   });
 
   it("rejects a response with no report object", () => {
