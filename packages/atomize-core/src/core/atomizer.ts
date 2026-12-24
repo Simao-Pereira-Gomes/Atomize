@@ -495,6 +495,10 @@ export class Atomizer {
       ];
     });
     const sum = (count: (r: ParentAtomizationResult) => number) => results.reduce((total, r) => total + count(r), 0);
+    // Without excludeIfHasTasks, a dry run reads child Tasks only for Plan Drift: keep them off the report's
+    // Parents, so its shape doesn't change.
+    const childrenReadForDrift = options.dryRun && !options.resume && !template.filter.excludeIfHasTasks;
+    const reported = childrenReadForDrift ? results.map((r) => ({ ...r, parent: withoutChildren(r.parent) })) : results;
     const parentsNotStarted = state.parents.filter((_, index) => !state.started.has(index)).map((parent) => parent.id);
 
     return {
@@ -506,7 +510,7 @@ export class Atomizer {
       tasksCalculated: sum((r) => r.tasksCalculated.length),
       tasksCreated: sum((r) => r.tasksCreated.length),
       tasksSkipped: sum((r) => r.tasksSkipped?.length || 0),
-      results,
+      results: reported,
       errors: [...state.errors],
       warnings: [...state.warnings],
       partlyCreated: state.partlyCreated,
@@ -718,6 +722,10 @@ export class Atomizer {
     if (platformFilter.excludeIfHasTasks) Object.assign(platformFilter, taskWorkItemTypes);
     return Object.assign(platformFilter, drift);
   }
+}
+
+function withoutChildren({ children, childCount, ...parent }: WorkItem): WorkItem {
+  return parent;
 }
 
 function countDrifted(entries: Array<{ planDrift?: PlanDrift }>): number {

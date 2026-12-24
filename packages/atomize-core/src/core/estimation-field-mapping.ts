@@ -20,6 +20,8 @@ export interface EstimationFieldMapping {
   parentSource: ParentEstimateSource;
   taskWorkItemType: string;
   taskTarget: TaskEstimateTarget;
+  /** The Task field holding the planned estimate: the adapter's, or the Template's first target field. */
+  plannedEstimateField: string;
   /** Present only when the Task Estimate goes to the adapter's default fields, whose unit it knows. */
   unitLabel?: string;
 }
@@ -40,6 +42,7 @@ export function resolveEstimationFieldMapping(
     parentSource,
     taskWorkItemType: overrides.taskType ?? defaults.taskWorkItemType,
     taskTarget,
+    plannedEstimateField: taskTarget.kind === "override" ? (taskTarget.fields[0] as string) : defaults.plannedEstimateField,
     unitLabel: taskTarget.kind === "default" ? defaults.unitLabel : undefined,
   };
 }

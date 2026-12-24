@@ -9,6 +9,8 @@ export interface EstimationDefaults {
   readonly taskWorkItemType: string;
   /** Task fields that receive the Task Estimate. */
   readonly taskEstimateFields: readonly string[];
+  /** The one of `taskEstimateFields` that keeps a Task's planned estimate as work burns down; Plan Drift compares it. */
+  readonly plannedEstimateField: string;
   /** Unit of the default Task estimate fields, for display. */
   readonly unitLabel?: string;
   /** Fields that never hold effort (rankings, priorities, metadata), so they are offered neither as Parent Estimate sources nor as Task estimate targets. Entries ending in ".*" match a whole namespace. */

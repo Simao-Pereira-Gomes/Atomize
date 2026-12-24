@@ -12,6 +12,7 @@ const defaults: EstimationDefaults = {
   parentEstimateFields: ["Points", "Size"],
   taskWorkItemType: "Task",
   taskEstimateFields: ["Remaining", "Original"],
+  plannedEstimateField: "Original",
   unitLabel: "hours",
 };
 
@@ -25,6 +26,7 @@ describe("resolveEstimationFieldMapping", () => {
       parentSource: { kind: "default", fields: ["Points", "Size"] },
       taskWorkItemType: "Task",
       taskTarget: { kind: "default", fields: ["Remaining", "Original"] },
+      plannedEstimateField: "Original",
       unitLabel: "hours",
     });
   });
@@ -45,6 +47,7 @@ describe("resolveEstimationFieldMapping", () => {
   test("overridden targetFields replace the default fields and drop the unit label", () => {
     const mapping = resolveEstimationFieldMapping(defaults, { targetFields: ["Custom.Effort"] });
     expect(mapping.taskTarget).toEqual({ kind: "override", fields: ["Custom.Effort"] });
+    expect(mapping.plannedEstimateField).toBe("Custom.Effort");
     expect(mapping.unitLabel).toBeUndefined();
   });
 
@@ -64,6 +67,7 @@ describe("resolveEstimationFieldMapping", () => {
       ],
     });
     expect(mapping.taskWorkItemType).toBe("Task");
+    expect(mapping.plannedEstimateField).toBe("Microsoft.VSTS.Scheduling.OriginalEstimate");
     expect(mapping.taskTarget).toEqual({
       kind: "default",
       fields: ["Microsoft.VSTS.Scheduling.RemainingWork", "Microsoft.VSTS.Scheduling.OriginalEstimate"],

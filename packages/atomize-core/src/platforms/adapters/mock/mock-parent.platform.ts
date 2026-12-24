@@ -8,6 +8,7 @@ export const MOCK_ESTIMATION_DEFAULTS: EstimationDefaults = {
   parentEstimateFields: ["estimation"],
   taskWorkItemType: "Task",
   taskEstimateFields: ["estimation"],
+  plannedEstimateField: "estimation",
   unitLabel: "hours",
 };
 

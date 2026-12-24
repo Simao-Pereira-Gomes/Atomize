@@ -193,7 +193,11 @@ describe("AzureDevOpsWorkItemRetrieval.query counting child Tasks by type", () =
         if (requested.includes(201)) childExpands.push(expand);
         return items.map((item) =>
           item.id === 201 && expand === WorkItemExpand.Relations
-            ? { ...item, relations: [{ rel: "System.LinkTypes.Hierarchy-Reverse", url: "https://x/_apis/wit/workItems/2", attributes: { comment: "Atomize 1 · template:x · run ab12cd34" } }] }
+            ? {
+                ...item,
+                fields: { ...item.fields, "Microsoft.VSTS.Scheduling.OriginalEstimate": 6 },
+                relations: [{ rel: "System.LinkTypes.Hierarchy-Reverse", url: "https://x/_apis/wit/workItems/2", attributes: { comment: "Atomize 1 · template:x · run ab12cd34" } }],
+              }
             : item,
         );
       },
@@ -203,6 +207,8 @@ describe("AzureDevOpsWorkItemRetrieval.query counting child Tasks by type", () =
 
     expect(childExpands).toEqual([WorkItemExpand.Relations]);
     expect(parents[0]?.children?.[0]?.parentLinkComment).toBe("Atomize 1 · template:x · run ab12cd34");
+    // The planned-estimate field Plan Drift compares.
+    expect(parents[0]?.children?.[0]?.customFields?.["Microsoft.VSTS.Scheduling.OriginalEstimate"]).toBe(6);
   });
 
   test("gives each child Task its web link, built from the organization and project", async () => {

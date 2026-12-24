@@ -16,6 +16,7 @@ export const AZURE_DEVOPS_ESTIMATION_DEFAULTS: EstimationDefaults = {
     "Microsoft.VSTS.Scheduling.RemainingWork",
     "Microsoft.VSTS.Scheduling.OriginalEstimate",
   ],
+  plannedEstimateField: "Microsoft.VSTS.Scheduling.OriginalEstimate",
   unitLabel: "hours",
   // Process fields that never hold effort (priority, severity, ranking, value area, build and test
   // metadata, ...). Estimates live in Microsoft.VSTS.Scheduling.* or in custom fields.

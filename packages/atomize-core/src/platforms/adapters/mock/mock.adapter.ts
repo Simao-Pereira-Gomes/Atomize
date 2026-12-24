@@ -271,6 +271,8 @@ export class MockPlatformAdapter implements IPlatformAdapter, UndoPlatform {
     // Simulate network delay
     await this.delay(150);
 
+    const { estimation } = task;
+    const estimateFields = task.estimateFields ?? this.getEstimationDefaults().taskEstimateFields;
     const createdTask: WorkItem = {
       id: `TASK-${this.taskIdCounter++}`,
       title: task.title,
@@ -282,6 +284,11 @@ export class MockPlatformAdapter implements IPlatformAdapter, UndoPlatform {
       description: task.description,
       priority: task.priority,
       parentId: parentId,
+      // As a real platform does, keep the Task Estimate readable under each field it was written to.
+      customFields: {
+        ...task.customFields,
+        ...(estimation === undefined ? {} : Object.fromEntries(estimateFields.map((field) => [field, estimation]))),
+      },
       ...(task.parentLinkComment !== undefined ? { parentLinkComment: task.parentLinkComment } : {}),
       createdDate: new Date(),
       updatedDate: new Date(),

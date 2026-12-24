@@ -1,6 +1,7 @@
 import type { WorkItem } from "../platforms/interfaces/work-item.interface";
 import type { TaskTemplate } from "../templates/schema";
 import type { CalculatedTask } from "./estimation-calculator";
+import type { EstimationFieldMapping } from "./estimation-field-mapping";
 import {
   formatProvenanceMarker,
   type ProvenanceTemplate,
@@ -8,7 +9,7 @@ import {
   provenanceTemplateOf,
   type TemplateSource,
 } from "./provenance";
-import { matchExistingTasks } from "./resume-matcher";
+import { type ExistingTaskMatch, matchExistingTasks } from "./resume-matcher";
 import { describeTemplate, sameTemplate } from "./resume-template";
 
 /** A child Task a Plan Drift entry is about; `url` opens it. */
@@ -53,9 +54,9 @@ export function hasPlanDrift(drift: PlanDrift): boolean {
   );
 }
 
-/** The run's Template in the form a marker records it (ADR-0075 sanitises what it writes). */
-function recordedForm(template: ProvenanceTemplate): ProvenanceTemplate {
-  return parseProvenanceMarker(formatProvenanceMarker({ template, runId: "-" }))?.template ?? template;
+/** The run's Template and Revision in the form a marker records it (ADR-0075 sanitises what it writes). */
+function recordedForm(template: ProvenanceTemplate, revision: string | undefined): { template: ProvenanceTemplate; revision?: string } {
+  return parseProvenanceMarker(formatProvenanceMarker({ template, revision, runId: "-" })) ?? { template, revision };
 }
 
 /**
@@ -67,6 +68,8 @@ export function planDriftOf(
   template: TaskTemplate,
   templateSource: TemplateSource | undefined,
   plan: { calculatedTasks: CalculatedTask[]; unresolvedEstimate?: PlanDrift["unresolvedEstimate"] },
+  /** Where a Task's planned estimate is read from; without it, estimates aren't compared. */
+  fieldMapping?: EstimationFieldMapping,
 ): PlanDrift | undefined {
   const marked = (parent.children ?? []).flatMap((child) => {
     const provenance = parseProvenanceMarker(child.parentLinkComment);
@@ -74,23 +77,48 @@ export function planDriftOf(
   });
   if (marked.length === 0) return undefined;
 
-  const current = recordedForm(provenanceTemplateOf(templateSource, template.name));
+  const current = recordedForm(provenanceTemplateOf(templateSource, template.name), template.version);
   const own: WorkItem[] = [];
+  const recordedRevisions = new Set<string | null>();
   const otherTemplates = new Set<string>();
   for (const { child, provenance } of marked) {
-    if (sameTemplate(provenance.template, current)) own.push(child);
-    else otherTemplates.add(describeTemplate(provenance.template));
+    if (sameTemplate(provenance.template, current.template)) {
+      own.push(child);
+      recordedRevisions.add(provenance.revision ?? null);
+    } else otherTemplates.add(describeTemplate(provenance.template));
   }
 
   const { unresolvedEstimate } = plan;
-  const match = own.length > 0 && unresolvedEstimate?.action !== "skip" ? matchExistingTasks(plan.calculatedTasks, own) : undefined;
+  const planned = plan.calculatedTasks;
+  const match = own.length > 0 && unresolvedEstimate?.action !== "skip" ? matchExistingTasks(planned, own) : undefined;
+  // A title a hand-made child also covers isn't missing: Resume wouldn't create it. Marked children go
+  // first, so a hand-made one never takes the place of a marked one.
+  const unmarked = (parent.children ?? []).filter((child) => !parseProvenanceMarker(child.parentLinkComment));
+  const missing = match ? matchExistingTasks(planned, [...own, ...unmarked]).missing : [];
+  const estimate = match && !unresolvedEstimate && fieldMapping ? estimateDriftOf(planned, match, fieldMapping.plannedEstimateField) : [];
+  const older = current.revision === undefined ? [] : [...recordedRevisions].filter((revision) => revision !== current.revision);
+
   return {
-    estimate: [],
-    missing: (match?.missing ?? []).map((task) => ({ title: task.title })),
+    estimate,
+    ...(estimate.length > 0 && fieldMapping?.unitLabel ? { estimateUnit: fieldMapping.unitLabel } : {}),
+    ...(current.revision !== undefined && older.length > 0 ? { revision: { current: current.revision, recorded: older } } : {}),
+    missing: missing.map((task) => ({ title: task.title })),
     notInPlan: (match?.notInPlan ?? []).map(driftedTask),
     otherTemplates: [...otherTemplates],
     ...(unresolvedEstimate && own.length > 0 ? { unresolvedEstimate } : {}),
   };
+}
+
+/** The matched Tasks whose planned estimate differs from today's; ambiguous matches aren't compared. */
+function estimateDriftOf(planned: CalculatedTask[], match: ExistingTaskMatch, field: string): PlanDrift["estimate"] {
+  return planned.flatMap((task, index) => {
+    const child = match.existing[index];
+    if (!child || match.ambiguous.has(index) || task.estimation === undefined) return [];
+    const value = child.customFields?.[field];
+    const current = typeof value === "number" ? value : undefined;
+    if (current !== undefined && Math.abs(current - task.estimation) < 0.005) return [];
+    return [{ ...driftedTask(child), ...(current === undefined ? {} : { current }), planned: task.estimation }];
+  });
 }
 
 function driftedTask(child: WorkItem): DriftedTask {

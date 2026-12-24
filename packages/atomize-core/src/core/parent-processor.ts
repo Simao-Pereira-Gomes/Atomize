@@ -40,7 +40,7 @@ export class ParentProcessor {
     const plan = this.plan(parent, orderedTasks, template, connectUserEmail, options.forceNormalize);
     const planned = plan.calculatedTasks;
     const tasksExisting = planned.length - matchExistingTasks(planned, parent.children ?? []).missing.length;
-    const planDrift = options.dryRun ? planDriftOf(parent, template, options.templateSource, plan) : undefined;
+    const planDrift = options.dryRun ? planDriftOf(parent, template, options.templateSource, plan, this.fieldMapping(template)) : undefined;
     return {
       ...(tasksExisting > 0 && tasksExisting < planned.length ? { partlyCreated: { tasksExisting, tasksPlanned: planned.length } } : {}),
       ...(planDrift ? { planDrift } : {}),
@@ -104,7 +104,7 @@ export class ParentProcessor {
       ...(fieldMapping?.unitLabel ? { estimateUnit: fieldMapping.unitLabel } : {}),
       ...withParentEstimate(estimation.parentEstimate),
     };
-    const planDrift = options.dryRun ? planDriftOf(parent, template, options.templateSource, estimation) : undefined;
+    const planDrift = options.dryRun ? planDriftOf(parent, template, options.templateSource, estimation, fieldMapping) : undefined;
     const drift = planDrift ? { planDrift } : {};
 
     logger.info(

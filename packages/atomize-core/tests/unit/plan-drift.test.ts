@@ -1,6 +1,9 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { Atomizer } from "@sppg2001/atomize-core/core/atomizer";
 import { MockPlatformAdapter } from "@sppg2001/atomize-core/platforms/adapters/mock/mock.adapter";
+import { AZURE_DEVOPS_ESTIMATION_DEFAULTS } from "@sppg2001/atomize-core/platforms/adapters/azure-devops/estimation-defaults";
+import { mockUserStories } from "@sppg2001/atomize-core/platforms/adapters/mock/mock-data";
+import type { WorkItem } from "@sppg2001/atomize-core/platforms/interfaces/work-item.interface";
 import type { TaskTemplate } from "@sppg2001/atomize-core/templates/schema";
 
 const template = (titles = ["Design", "Build"], extra: Partial<TaskTemplate> = {}): TaskTemplate => ({
@@ -58,17 +61,48 @@ describe("Plan Drift in a dry run", () => {
     });
   });
 
-  test("a hand-made child does not stand for a planned Task", async () => {
+  test("a missing Task that a hand-made child covers for Resume is not missing", async () => {
     const created = (await execute()).results[0]?.tasksCreated ?? [];
     await platform.deleteWorkItem(created.find((t) => t.title === "Build")?.id as string);
     await platform.createTask("STORY-001", { title: "Build" });
 
-    expect(await driftOf()).toEqual({ ...none, missing: [{ title: "Build" }] });
+    expect(await driftOf()).toEqual(none);
+    const resumed = await new Atomizer(platform).atomize(template(), { parentIds, resume: true, dryRun: true });
+    expect(resumed.results[0]?.resume?.complete).toBe(true);
+  });
+
+  test("one hand-made child covers only one missing copy", async () => {
+    const tmpl = template(["Design"], { tasks: [{ title: "Design", estimationPercent: 50 }, { title: "Design", estimationPercent: 50 }] });
+    const created = (await execute(tmpl)).results[0]?.tasksCreated ?? [];
+    for (const task of created.slice(1)) await platform.deleteWorkItem(task.id);
+    const three = template(["Design"], { tasks: [...tmpl.tasks, { title: "Design", estimationPercent: 0 }] });
+    await platform.createTask("STORY-001", { title: "Design" });
+
+    expect((await driftOf(three))?.missing).toEqual([{ title: "Design" }]);
+  });
+
+  test("the report's Parent does not gain the child Tasks drift read", async () => {
+    const bare = new (class extends MockPlatformAdapter {
+      override async queryWorkItems(...args: Parameters<MockPlatformAdapter["queryWorkItems"]>) {
+        const parents = await super.queryWorkItems(...args);
+        // Like Azure DevOps: children only come back when the query asks for them.
+        if (args[0].includeTaskChildren || args[0].excludeIfHasTasks) return parents;
+        return parents.map(({ children, childCount, ...parent }) => parent);
+      }
+    })();
+    await bare.authenticate();
+    await new Atomizer(bare).atomize(template(), { parentIds });
+
+    const report = await new Atomizer(bare).atomize(template(["Design"]), { parentIds, dryRun: true });
+
+    expect(report.results[0]?.planDrift?.notInPlan).toHaveLength(1);
+    expect(report.results[0]?.parent).not.toHaveProperty("children");
+    expect(report.results[0]?.parent).not.toHaveProperty("childCount");
   });
 
   test("pre-provenance children are ignored", async () => {
     const report = await new Atomizer(platform).atomize(template(), { parentIds: ["STORY-007"], dryRun: true });
-    expect(report.results[0]?.parent.children?.map((c) => c.title)).toContain("Design export API");
+    expect((await platform.queryWorkItems({ workItemIds: ["STORY-007"] }))[0]?.children?.map((c) => c.title)).toContain("Design export API");
     expect(report.results[0]?.planDrift).toBeUndefined();
   });
 
@@ -88,8 +122,8 @@ describe("Plan Drift in a dry run", () => {
 
     expect(report.parentsProcessed).toBe(0);
     expect(report.results).toEqual([]);
-    expect(report.skippedPlanDrift).toEqual([
-      { parentId: "STORY-001", title: "Implement user authentication API", planDrift: { ...none, missing: [{ title: "Test" }] } },
+    expect(report.skippedPlanDrift).toMatchObject([
+      { parentId: "STORY-001", title: "Implement user authentication API", planDrift: { missing: [{ title: "Test" }], notInPlan: [] } },
     ]);
     expect(report.parentsWithDrift).toBe(1);
   });
@@ -111,7 +145,7 @@ describe("Plan Drift in a dry run", () => {
     await execute(template(["Design"], { name: "Old Template" }));
     await execute(template(["Build"]));
 
-    expect(await driftOf()).toEqual({ ...none, missing: [{ title: "Design" }], otherTemplates: ['file "Old Template"'] });
+    expect(await driftOf()).toMatchObject({ missing: [{ title: "Design" }], notInPlan: [], otherTemplates: ['file "Old Template"'] });
   });
 
   test("a Template name the marker had to sanitise still counts as the same Template", async () => {
@@ -167,6 +201,153 @@ describe("Plan Drift in a dry run", () => {
         notInPlan: [{ title: "Build" }],
         unresolvedEstimate: { action: "blank" },
       });
+    });
+  });
+
+  describe("estimate drift", () => {
+    const story = () => mockUserStories.find((s) => s.id === "STORY-001") as WorkItem;
+    let original: WorkItem["estimation"];
+    beforeEach(() => {
+      original = story().estimation;
+      story().estimation = 8;
+    });
+    afterEach(() => {
+      story().estimation = original;
+    });
+
+    test("a raised Parent Estimate is drift on every Task", async () => {
+      const created = (await execute()).results[0]?.tasksCreated ?? [];
+      story().estimation = 20;
+
+      const report = await dryRun();
+
+      expect(report.results[0]?.planDrift).toEqual({
+        ...none,
+        estimate: [
+          { title: "Design", workItemId: created.find((t) => t.title === "Design")?.id as string, current: 4, planned: 10 },
+          { title: "Build", workItemId: created.find((t) => t.title === "Build")?.id as string, current: 4, planned: 10 },
+        ],
+        estimateUnit: "hours",
+      });
+      expect(report.parentsWithDrift).toBe(1);
+    });
+
+    test("conversion and rounding are applied, so an unchanged Parent Estimate is no drift", async () => {
+      const converted = template(["Design", "Build", "Test"], {
+        estimation: { strategy: "percentage", rounding: "nearest", conversion: { factor: 1.3 } },
+      });
+      await execute(converted);
+      expect(await driftOf(converted)).toEqual(none);
+    });
+
+    test("repeated-Task copies are compared copy by copy", async () => {
+      const tmpl = template(["Review"], { tasks: [{ title: "Review", repeat: 2, estimationPercent: 100 }] });
+      const created = (await execute(tmpl)).results[0]?.tasksCreated ?? [];
+      await platform.updateWorkItem(created[1]?.id as string, { customFields: { estimation: 7 } });
+
+      expect((await driftOf(tmpl))?.estimate).toMatchObject([{ workItemId: created[1]?.id, current: 7, planned: 8 }]);
+    });
+
+    test("a Task with no planned estimate on it is drift with no current value", async () => {
+      const created = (await execute(template(["Design"]))).results[0]?.tasksCreated ?? [];
+      await platform.updateWorkItem(created[0]?.id as string, { customFields: {} });
+
+      expect((await driftOf(template(["Design"])))?.estimate).toEqual([{ title: "Design", workItemId: created[0]?.id as string, planned: 8 }]);
+    });
+
+    test("same-titled Tasks are not compared, since which is which is a guess", async () => {
+      const tmpl = template(["Design"]);
+      await execute(tmpl);
+      await execute(tmpl);
+      story().estimation = 20;
+
+      expect((await driftOf(tmpl))?.estimate).toEqual([]);
+    });
+
+    test("a hand-made child listed first does not take a marked Task's place", async () => {
+      await platform.createTask("STORY-001", { title: "Design", estimation: 1 });
+      const created = (await execute(template(["Design"]))).results[0]?.tasksCreated ?? [];
+      story().estimation = 20;
+
+      expect((await driftOf(template(["Design"])))?.estimate).toMatchObject([{ workItemId: created[0]?.id, current: 8 }]);
+    });
+
+    test("with Azure DevOps fields, burning down Remaining Work is not drift but changing Original Estimate is", async () => {
+      platform = new (class extends MockPlatformAdapter {
+        override getEstimationDefaults() {
+          return AZURE_DEVOPS_ESTIMATION_DEFAULTS;
+        }
+      })();
+      await platform.authenticate();
+      const tmpl = template(["Design"], { estimation: { strategy: "percentage", rounding: "none", source: "Custom.Hours" } });
+      story().customFields = { ...story().customFields, "Custom.Hours": 8 };
+      const created = (await execute(tmpl)).results[0]?.tasksCreated ?? [];
+      const id = created[0]?.id as string;
+      const fields = created[0]?.customFields ?? {};
+
+      await platform.updateWorkItem(id, { customFields: { ...fields, "Microsoft.VSTS.Scheduling.RemainingWork": 1 } });
+      expect(await driftOf(tmpl)).toEqual(none);
+
+      await platform.updateWorkItem(id, { customFields: { ...fields, "Microsoft.VSTS.Scheduling.OriginalEstimate": 3 } });
+      expect((await driftOf(tmpl))?.estimate).toMatchObject([{ current: 3, planned: 8 }]);
+    });
+
+    test("overridden target fields compare the first one, with no unit", async () => {
+      const tmpl = template(["Design"], {
+        estimation: { strategy: "percentage", rounding: "none", targetFields: ["Custom.Effort", "Custom.Left"] },
+      });
+      const created = (await execute(tmpl)).results[0]?.tasksCreated ?? [];
+      const id = created[0]?.id as string;
+
+      await platform.updateWorkItem(id, { customFields: { "Custom.Effort": 8, "Custom.Left": 1 } });
+      expect(await driftOf(tmpl)).toEqual(none);
+
+      story().estimation = 20;
+      const drift = await driftOf(tmpl);
+      expect(drift?.estimate).toMatchObject([{ current: 8, planned: 20 }]);
+      expect(drift?.estimateUnit).toBeUndefined();
+    });
+
+    test("an Unresolvable Parent Estimate is reported instead of an estimate comparison", async () => {
+      const tmpl = (action: "warn" | "skip") =>
+        template(["Design"], {
+          tasks: [{ title: "Design", estimationFixed: 2 }],
+          estimation: { strategy: "percentage", rounding: "none", ifParentHasNoEstimation: action },
+        });
+      const created = (await execute(tmpl("warn"))).results[0]?.tasksCreated ?? [];
+      await platform.updateWorkItem(created[0]?.id as string, { customFields: { estimation: 5 } });
+      story().estimation = undefined;
+
+      expect(await driftOf(tmpl("warn"))).toMatchObject({ estimate: [], unresolvedEstimate: { action: "blank" } });
+      expect(await driftOf(tmpl("skip"))).toMatchObject({ estimate: [], unresolvedEstimate: { action: "skip" } });
+    });
+  });
+
+  describe("revision drift", () => {
+    test("Tasks from an older Revision are reported with both Revisions", async () => {
+      await execute();
+      const report = await dryRun(template(undefined, { version: "2.0" }));
+
+      expect(report.results[0]?.planDrift).toEqual({ ...none, revision: { current: "2.0", recorded: ["1.0"] } });
+      expect(report.parentsWithDrift).toBe(1);
+    });
+
+    test("only the Revisions that differ are listed, after a Resume mixed them", async () => {
+      await execute();
+      const newer = template(["Design", "Build", "Test"], { version: "2.0" });
+      await new Atomizer(platform).atomize(newer, { parentIds, resume: true });
+
+      expect((await driftOf(newer))?.revision).toEqual({ current: "2.0", recorded: ["1.0"] });
+    });
+
+    test("a Task recording no Revision is listed as null", async () => {
+      await execute(template(undefined, { version: undefined }));
+      expect((await driftOf())?.revision).toEqual({ current: "1.0", recorded: [null] });
+    });
+
+    test("a Template without a Revision has no revision drift", async () => {
+      await execute();
+      expect(await driftOf(template(undefined, { version: undefined }))).toEqual(none);
     });
   });
 
