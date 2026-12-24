@@ -23,7 +23,7 @@ const DEFAULT_OPTIONS: Array<{ label: string; value: DefaultKey }> = [
  */
 export async function configureTaskDefaults(
   fieldSchemas: ADoFieldSchema[],
-  storyFieldSchemas: ADoFieldSchema[],
+  parentFieldSchemas: ADoFieldSchema[],
   defaults?: TaskDefaults,
 ): Promise<TaskDefaults | undefined> {
   const wanted = assertNotCancelled(
@@ -91,7 +91,7 @@ export async function configureTaskDefaults(
         }),
       );
     }
-    const added = await configureCustomFields(fieldSchemas, storyFieldSchemas, "every Task");
+    const added = await configureCustomFields(fieldSchemas, parentFieldSchemas, "every Task");
     const customFields = { ...(keep ? kept : {}), ...added };
     if (Object.keys(customFields).length > 0) result.customFields = customFields;
   }

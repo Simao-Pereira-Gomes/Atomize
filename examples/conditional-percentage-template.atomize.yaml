@@ -1,8 +1,8 @@
 formatVersion: "1.0"
-name: "Story-Aware Task Allocation"
+name: "Parent-Aware Task Allocation"
 description: >
   Demonstrates estimationPercentCondition: each task's weight adapts to
-  the story's size and tags. When the conditional frontend-impl task is
+  the Parent's size and tags. When the conditional frontend-impl task is
   skipped, the remaining tasks carry their already-resolved conditional
   percents into normalization, so the final split is always accurate.
 author: "Atomize"
@@ -20,13 +20,13 @@ estimation:
 
 tasks:
   # ── Design ────────────────────────────────────────────────────────────────
-  # Allocation scales with story size.
-  # Small stories (< 5 pts):  10 %  (quick design, no surprises expected)
-  # Medium stories (5–12 pts): 15 %  (moderate up-front work)
-  # Large stories (≥ 13 pts):  20 %  (epic-scale requires thorough design)
+  # Allocation scales with Parent Work Item size.
+  # Small Parent Work Items (< 5 pts):  10 %  (quick design, no surprises expected)
+  # Medium Parent Work Items (5–12 pts): 15 %  (moderate up-front work)
+  # Large Parent Work Items (≥ 13 pts):  20 %  (epic-scale requires thorough design)
   - id: "design"
     title: "Technical Design & Architecture"
-    description: "Define architecture, API contracts, and data models for ${story.title}"
+    description: "Define architecture, API contracts, and data models for ${parent.title}"
     activity: "Design"
     assignTo: "@ParentAssignee"
     estimationPercent: 10
@@ -47,11 +47,11 @@ tasks:
   # Rules evaluated in order; first match wins.
   #
   # • fullstack tag present  → 40 %  (budget shared with the frontend task)
-  # • medium/large story     → 50 %  (more surface area to cover carefully)
-  # • fallback               → 60 %  (small, pure-backend story)
+  # • medium/large Parent Work Item     → 50 %  (more surface area to cover carefully)
+  # • fallback               → 60 %  (small, pure-backend Parent Work Item)
   - id: "backend-impl"
     title: "Backend Implementation"
-    description: "Implement API endpoints and business logic for ${story.title}"
+    description: "Implement API endpoints and business logic for ${parent.title}"
     activity: "Development"
     assignTo: "@ParentAssignee"
     dependsOn: ["design"]
@@ -70,7 +70,7 @@ tasks:
     tags: ["backend"]
 
   # ── Frontend implementation (conditional task) ─────────────────────────────
-  # Only created when the story is tagged "fullstack".
+  # Only created when the Parent Work Item is tagged "fullstack".
   # When this task is SKIPPED, the remaining tasks' resolved conditional
   # percents are used as the baseline for normalization, so Design and
   # Backend get accurate relative weights rather than stale static values.
@@ -78,7 +78,7 @@ tasks:
   # complex-ui tag → extra allocation for non-trivial UIs
   - id: "frontend-impl"
     title: "Frontend Implementation"
-    description: "Build UI components and integrate with the API for ${story.title}"
+    description: "Build UI components and integrate with the API for ${parent.title}"
     activity: "Development"
     assignTo: "@ParentAssignee"
     dependsOn: ["design"]
@@ -96,13 +96,13 @@ tasks:
     tags: ["frontend"]
 
   # ── Testing & QA ──────────────────────────────────────────────────────────
-  # Critical stories need more thorough test coverage.
+  # Critical Parent Work Items need more thorough test coverage.
   # AND-condition is checked first: critical + large ≥ 8 pts → 30 %
-  # If only critical (smaller story)                        → 25 %
+  # If only critical (smaller Parent Work Item)                        → 25 %
   # Otherwise                                               → 20 %
   - id: "testing"
     title: "Testing & QA"
-    description: "Write automated tests and perform QA for ${story.title}"
+    description: "Write automated tests and perform QA for ${parent.title}"
     activity: "Testing"
     assignTo: "@ParentAssignee"
     dependsOn: ["backend-impl"]
@@ -125,11 +125,11 @@ tasks:
     tags: ["testing"]
 
   # ── Code review ────────────────────────────────────────────────────────────
-  # Always 5 %: lightweight overhead regardless of story size or tags.
+  # Always 5 %: lightweight overhead regardless of Parent Work Item size or tags.
   # No estimationPercentCondition needed here.
   - id: "code-review"
     title: "Code Review & Documentation"
-    description: "Peer review and document all changes for ${story.title}"
+    description: "Peer review and document all changes for ${parent.title}"
     activity: "Documentation"
     assignTo: "@ParentAssignee"
     dependsOn: ["testing"]
@@ -142,18 +142,18 @@ metadata:
   estimationGuidelines: |
     Effective resolved percentages by scenario (before normalization):
 
-    Scenario A: small backend-only story (< 5 pts, no "fullstack" tag):
+    Scenario A: small backend-only Parent Work Item (< 5 pts, no "fullstack" tag):
       design=10  backend=60  testing=20  review=5  → total=95 → normalised to 100
-    Scenario B: medium backend-only story (5/12 pts):
+    Scenario B: medium backend-only Parent Work Item (5/12 pts):
       design=15  backend=50  testing=20  review=5  → total=90 → normalised to 100
-    Scenario C: medium fullstack story (5/12 pts, "fullstack" tag):
+    Scenario C: medium fullstack Parent Work Item (5/12 pts, "fullstack" tag):
       design=15  backend=40  frontend=30  testing=20  review=5  → total=110 → normalised
-    Scenario D: large critical fullstack story (≥ 13 pts, "critical" + "fullstack" tags):
+    Scenario D: large critical fullstack Parent Work Item (≥ 13 pts, "critical" + "fullstack" tags):
       design=20  backend=40  frontend=30  testing=30  review=5  → total=125 → normalised
-    Scenario E: medium critical backend-only story (5/12 pts, "critical", no "fullstack"):
+    Scenario E: medium critical backend-only Parent Work Item (5/12 pts, "critical", no "fullstack"):
       design=15  backend=50  testing=25  review=5  → total=95 → normalised to 100
 
     Key behaviour: when frontend-impl is skipped (no "fullstack" tag) the
     remaining tasks already hold their *resolved* conditional percents before
-    normalization runs, so the final ratio reflects the per-story adjustments
+    normalization runs, so the final ratio reflects the per-Parent adjustments
     rather than the static fallback values.

@@ -71,8 +71,8 @@ These options work with any command:
 | `auth remove` | `auth rm` | Remove a profile |
 | `auth test` | - | Test connectivity for a profile |
 | `auth rotate` | - | Replace the PAT for a profile |
-| `generate` | `gen` | Generate tasks from user stories using a template |
-| `preview` | - | Inspect template field requirements or simulate task generation against mock story data |
+| `generate` | `gen` | Generate tasks from Work Items using a template |
+| `preview` | - | Inspect template field requirements or simulate task generation against Mock Parent data |
 | `fields` | - | Browse Azure DevOps work item fields |
 | `fields list` | `fields ls` | List available fields for the current project or work item type |
 | `validate` | - | Validate a template file |
@@ -235,7 +235,7 @@ echo "$NEW_PAT" | atomize auth rotate work-ado --pat-stdin
 
 ### generate
 
-Generate tasks from user stories using a template. By default runs as a dry run (preview only). Use `--execute` to actually create tasks.
+Generate tasks from Work Items using a template. By default runs as a dry run (preview only). Use `--execute` to actually create tasks.
 
 #### Usage
 
@@ -258,11 +258,11 @@ atomize gen [template] [options]  # alias
 | `--profile <name>` | string | - | Named connection profile to use (see `auth add`) |
 | `--execute` | flag | - | Actually create tasks (default is dry-run preview) |
 | `--auto-approve` | flag | - | Skip the live-execution confirmation. Required with `--execute` when there is no terminal (CI) |
-| `--continue-on-error` | flag | - | Keep processing other stories if one fails. Without it, no further Story starts after the first failure, but Stories already under way (up to `--story-concurrency`, 10 by default) still finish, so a run of 10 Stories or fewer processes all of them |
-| `--story <ids...>` | string[] | - | Target specific work items by ID, bypassing the template filter. Separate IDs with commas or spaces (`--story 39,67,68` and `--story 39 67 68` are the same); on Azure DevOps each must be a whole positive number, and repeats are ignored. An ID that doesn't exist (or isn't visible to the account) is skipped with a warning naming it; if none exist, the run fails. `excludeIfHasTasks` still applies. |
-| `--resume` | flag | - | With `--story`: finish Stories a stopped run left partly created, creating only the Tasks whose title isn't already among each Story's child Tasks. `excludeIfHasTasks` is ignored for them. Refused without `--story`. The Template may be omitted when every named Story's Tasks record the same Catalog Template; a named Template that differs from the recorded one still runs, with a warning per Story. When the Tasks were made from a Template *file*, Atomize records only its name (never a path), so it can't tell which file; it refuses, prints the command to run with the file named, and in an interactive session asks `Resume with <path>?` (default no) when exactly one file in the current or project folder has that `name:`. Install the Template into the Catalog (`atomize template install <file>`) to resume without naming it |
-| `--story-concurrency <n>` | number | `10` | Max stories processed in parallel (max: 20) |
-| `--task-concurrency <n>` | number | `5` | Max tasks created in parallel per story (max: 20) |
+| `--continue-on-error` | flag | - | Keep processing other Parent Work Items if one fails. Without it, no further Parent Work Item starts after the first failure, but Parent Work Items already under way (up to `--parent-concurrency`, 10 by default) still finish, so a run of 10 Parent Work Items or fewer processes all of them |
+| `--parent <ids...>` | string[] | - | Target specific work items by ID, bypassing the template filter. Separate IDs with commas or spaces (`--parent 39,67,68` and `--parent 39 67 68` are the same); on Azure DevOps each must be a whole positive number, and repeats are ignored. An ID that doesn't exist (or isn't visible to the account) is skipped with a warning naming it; if none exist, the run fails. `excludeIfHasTasks` still applies. `--story` is its deprecated former name and prints a notice. |
+| `--resume` | flag | - | With `--parent`: finish Parent Work Items a stopped run left partly created, creating only the Tasks whose title isn't already among each Parent's child Tasks. `excludeIfHasTasks` is ignored for them. Refused without `--parent`. The Template may be omitted when every named Parent's Tasks record the same Catalog Template; a named Template that differs from the recorded one still runs, with a warning per Parent. When the Tasks were made from a Template *file*, Atomize records only its name (never a path), so it can't tell which file; it refuses, prints the command to run with the file named, and in an interactive session asks `Resume with <path>?` (default no) when exactly one file in the current or project folder has that `name:`. Install the Template into the Catalog (`atomize template install <file>`) to resume without naming it |
+| `--parent-concurrency <n>` | number | `10` | Max Parent Work Items processed in parallel (max: 20) |
+| `--task-concurrency <n>` | number | `5` | Max tasks created in parallel per Parent (max: 20) |
 | `--dependency-concurrency <n>` | number | `5` | Max dependency links created in parallel (max: 10) |
 | `--limit <n>` | number | - | Cap the number of work items processed (useful for testing before a full `--execute` run) |
 | `-v, --verbose` | flag | - | Show detailed output including per-task breakdown |
@@ -286,28 +286,28 @@ atomize generate template:backend-api
 atomize generate template:backend-api --execute
 ```
 
-**Target specific stories by ID (bypasses filter):**
+**Target specific Parent Work Items by ID (bypasses filter):**
 ```bash
-atomize generate template:backend-api --story STORY-123 STORY-456
+atomize generate template:backend-api --parent STORY-123 STORY-456
 ```
 
-Use `--story` (IDs separated by commas or spaces) to skip the template's `filter` criteria and process explicit work items directly. Useful for:
+Use `--parent` (IDs separated by commas or spaces) to skip the template's `filter` criteria and process explicit work items directly. Useful for:
 - Re-running a generation that failed partway through
-- Processing a one-off story that does not match the template's usual filter
-- Testing the template against a known story before a full run
+- Processing a one-off Parent Work Item that does not match the template's usual filter
+- Testing the template against a known Parent Work Item before a full run
 
-`excludeIfHasTasks` still applies: stories that already have tasks are skipped unless you remove that flag from the template. Only children of the template's `taskType` (`Task` by default) count, so a story whose only children are Bugs is still processed. A skipped story that looks partly created is listed with the command to finish it.
+`excludeIfHasTasks` still applies: Parent Work Items that already have tasks are skipped unless you remove that flag from the template. Only children of the template's `taskType` (`Task` by default) count, so a Parent Work Item whose only children are Bugs is still processed. A skipped Parent Work Item that looks partly created is listed with the command to finish it.
 
-**Finish stories a stopped run left partly created:**
+**Finish Parent Work Items a stopped run left partly created:**
 ```bash
-atomize generate template:backend-api --story STORY-123 --resume            # preview: exists / will create / not in plan
-atomize generate template:backend-api --story STORY-123 --resume --execute  # create only the missing tasks
-atomize generate --story STORY-123 --resume                               # no Template: uses the one recorded on STORY-123's Tasks
+atomize generate template:backend-api --parent STORY-123 --resume            # preview: exists / will create / not in plan
+atomize generate template:backend-api --parent STORY-123 --resume --execute  # create only the missing tasks
+atomize generate --parent STORY-123 --resume                               # no Template: uses the one recorded on STORY-123's Tasks
 ```
 
-A resume plans each story's tasks again and creates only those whose title isn't already among the story's child tasks. It never changes or deletes an existing child, and links new tasks to existing ones where the template's `dependsOn` asks for it. A story with nothing missing is reported as already complete.
+A resume plans each Parent's tasks again and creates only those whose title isn't already among the Parent's child tasks. It never changes or deletes an existing child, and links new tasks to existing ones where the template's `dependsOn` asks for it. A Parent Work Item with nothing missing is reported as already complete.
 
-**Stopping a run:** once task creation has started, the first `Ctrl+C` stops starting new work, waits for the requests already sent, prints the report, and exits `4`. A second `Ctrl+C` quits at once. A stopped report lists the stories left partly created and those never started, with one `To finish:` command that resumes them all: a resume of a story with no tasks creates every planned task.
+**Stopping a run:** once task creation has started, the first `Ctrl+C` stops starting new work, waits for the requests already sent, prints the report, and exits `4`. A second `Ctrl+C` quits at once. A stopped report lists the Parent Work Items left partly created and those never started, with one `To finish:` command that resumes them all: a resume of a Parent Work Item with no tasks creates every planned task.
 
 **Execute for real in CI/non-interactive mode:**
 ```bash
@@ -332,7 +332,7 @@ atomize generate template:backend-api \
   --quiet
 ```
 
-By default the JSON report omits story descriptions, custom field values, and raw platform payloads to avoid accidentally writing sensitive data to disk or log collectors. Pass `--include-sensitive-report-data` to include them:
+By default the JSON report omits parent descriptions, custom field values, and raw platform payloads to avoid accidentally writing sensitive data to disk or log collectors. Pass `--include-sensitive-report-data` to include them:
 
 ```bash
 atomize generate template:backend-api \
@@ -348,17 +348,23 @@ When to use `--include-sensitive-report-data`:
 
 Do not use it in shared CI pipelines where the report artifact may be visible to other users.
 
+#### Plan Drift
+
+A dry run also reports [Plan Drift](./Workflows.md#plan-drift): how the Tasks Atomize already made differ from today's plan. It is printed in its own section and included in the `--json`, `--json-stream` and `--output` reports ([fields](./Workflows.md#machine-readable-output)). It does not change the exit code.
+
 #### Exit Codes
 
 | Code | Meaning |
 |------|---------|
-| `0` | All stories processed successfully, including a dry run |
-| `1` | One or more stories failed, or live execution was refused |
-| `2` | No stories matched the filter or `--story` IDs |
+| `0` | All Parent Work Items processed successfully, including a dry run |
+| `1` | One or more Parent Work Items failed, or live execution was refused |
+| `2` | No Parent Work Items matched the filter or `--parent` IDs |
 | `3` | Authentication failed |
 | `4` | The run was cancelled (`Ctrl+C`) or timed out before it finished; the report has `stopped` |
 
-The exit codes are the same with `--json` and `--json-stream`. A run with no matching stories exits `2` and still prints its report, with `storiesProcessed: 0`.
+The JSON report (`--json`, `--output`) and every `--json-stream` line carry `schemaVersion`, currently `2`. It goes up when a field is renamed, removed or changes meaning. Version 2 replaced the `story` names of earlier releases: `storiesProcessed`, `storiesSuccess` and `storiesFailed` are now `parentsProcessed`, `parentsSuccess` and `parentsFailed`, `storyId` is `parentId`, each result's `story` is `parent`, and the `story_start`, `story_complete` and `story_error` events are `parent_start`, `parent_complete` and `parent_error`.
+
+The exit codes are the same with `--json` and `--json-stream`. A run with no matching Parent Work Items exits `2` and still prints its report, with `parentsProcessed: 0`.
 
 <!-- /atomize:section -->
 
@@ -368,13 +374,13 @@ The exit codes are the same with `--json` and `--json-stream`. A run with no mat
 
 ### preview
 
-Inspect template field requirements or simulate task generation against a mock story. This command does not connect to Azure DevOps and does not create tasks.
+Inspect template field requirements or simulate task generation against a Mock Parent. This command does not connect to Azure DevOps and does not create tasks.
 
 #### Usage
 
 ```bash
 atomize preview <source> --inspect
-atomize preview <source> --mock-story '{"id":"123","title":"Example story","estimation":8}'
+atomize preview <source> --mock-parent '{"id":"123","title":"Example Parent Work Item","estimation":8}'
 ```
 
 #### Arguments
@@ -387,10 +393,10 @@ atomize preview <source> --mock-story '{"id":"123","title":"Example story","esti
 
 | Option | Description |
 |--------|-------------|
-| `--inspect` | Output JSON describing which story fields the template references |
-| `--mock-story <json>` | JSON object of mock story field values to preview against |
+| `--inspect` | Output JSON describing which parent fields the template references |
+| `--mock-parent <json>` | JSON object of Mock Parent field values to preview against. `--mock-story` is its deprecated former name and prints a notice |
 
-`--inspect` and `--mock-story` are mutually exclusive. One of them is required.
+`--inspect` and `--mock-parent` are mutually exclusive. One of them is required.
 
 #### Examples
 
@@ -398,7 +404,7 @@ atomize preview <source> --mock-story '{"id":"123","title":"Example story","esti
 atomize preview template:backend-api --inspect
 
 atomize preview template:backend-api \
-  --mock-story '{"id":"123","title":"Add password reset","estimation":8,"tags":["backend"]}'
+  --mock-parent '{"id":"123","title":"Add password reset","estimation":8,"tags":["backend"]}'
 ```
 
 <!-- /atomize:section -->
@@ -1129,11 +1135,11 @@ atomize template resolve template:my-api
 atomize template resolve template:my-api --validate
 ```
 
-### Target Specific Stories
+### Target Specific Parent Work Items
 
 ```bash
-# Run only against specific story IDs (bypasses filter)
-atomize generate template:backend-api --story STORY-101 STORY-102 STORY-103
+# Run only against specific Parent IDs (bypasses filter)
+atomize generate template:backend-api --parent STORY-101 STORY-102 STORY-103
 ```
 
 ### CI/CD Integration
@@ -1193,7 +1199,7 @@ atomize auth use work-ado
 atomize validate template:my-template --strict
 ```
 
-### "No matching stories found"
+### "No matching Parent Work Items found"
 
 ```bash
 # Test with mock platform first

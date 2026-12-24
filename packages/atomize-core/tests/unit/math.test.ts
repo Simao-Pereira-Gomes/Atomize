@@ -32,7 +32,7 @@ describe("clampConcurrency", () => {
     expect(clampConcurrency(1, 1, 20, 5)).toBe(1);
   });
 
-  test("works correctly for the story-concurrency range (1–10, default 3)", () => {
+  test("works correctly for the parent-concurrency range (1–10, default 3)", () => {
     expect(clampConcurrency(10, 1, 10, 3)).toBe(10);
     expect(clampConcurrency(11, 1, 10, 3)).toBe(3);
     expect(clampConcurrency(0, 1, 10, 3)).toBe(3);

@@ -18,7 +18,7 @@ export interface ExistingTaskMatch {
 }
 
 /**
- * Matches a Story's planned Tasks against its existing child Tasks by title. Each child matches at
+ * Matches a Parent's planned Tasks against its existing child Tasks by title. Each child matches at
  * most one planned Task, so a repeated task with three copies and one existing child leaves two.
  */
 export function matchExistingTasks(planned: CalculatedTask[], children: WorkItem[]): ExistingTaskMatch {

@@ -15,7 +15,7 @@ export type EstimationFieldInfo = {
 
 /** Platform knowledge supplied by the adapter; patterns ending in ".*" match a whole namespace. */
 export type EstimationFieldRules = {
-  storyEstimateFields?: readonly string[];
+  parentEstimateFields?: readonly string[];
   nonEstimateFields?: readonly string[];
 };
 
@@ -30,12 +30,12 @@ function isPlatformExcluded(field: EstimationFieldInfo, rules?: EstimationFieldR
 }
 
 /**
- * Whether a Story field can supply a Story Estimate: the platform's default estimate fields, or any
+ * Whether a Parent field can supply a Parent Estimate: the platform's default estimate fields, or any
  * writable numeric or single-line text field that isn't System.* or a platform non-estimate field.
  */
 export function isEstimateSourceField(field: EstimationFieldInfo, rules?: EstimationFieldRules): boolean {
   if (field.isReadOnly) return false;
-  if (rules?.storyEstimateFields?.includes(field.referenceName)) return true;
+  if (rules?.parentEstimateFields?.includes(field.referenceName)) return true;
   if (isPlatformExcluded(field, rules)) return false;
   return field.type === "integer" || field.type === "decimal" || (field.type === "string" && !field.isMultiline);
 }

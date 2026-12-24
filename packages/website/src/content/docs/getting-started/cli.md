@@ -1,6 +1,6 @@
 ---
 title: Try Atomize from the CLI
-description: Install the CLI and preview a built-in Template with a small Mock Story, without credentials or a platform connection.
+description: Install the CLI and preview a built-in Template with a small Mock Parent, without credentials or a platform connection.
 editUrl: false
 ---
 

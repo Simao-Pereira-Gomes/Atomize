@@ -1,16 +1,18 @@
-// Generate Area's Live Preview + Execute — issue #138. Scope (Story browser or Template filter,
+// Generate Area's Live Preview + Execute — issue #138. Scope (Work Item Browser or Template filter,
 // see ADR-0056) → dry-run Preview → Live Execution Confirmation (gated by the pure FSM in
-// generate/live-execution-confirmation.ts, see ADR-0055) → Execute, with live per-Story progress
+// generate/live-execution-confirmation.ts, see ADR-0055) → Execute, with live per-Parent progress
 // and a final grouped, navigable result list mirroring the VS Code extension's Generate Panel.
+import { planDriftCountLine, resumeTasksNotInPlan } from "@sppg2001/atomize-core/core/plan-drift-view";
 import { createSignal, For, Match, Show, Switch } from "solid-js";
 import type { GenerateReport, GenerateResultRow as GenerateResultRowData, GenerateWorkItem } from "../generate/live";
-import { parseGenerateProgressEvent, parseGenerateReport, parseGenerateStories } from "../generate/live";
+import { parseGenerateParents, parseGenerateProgressEvent, parseGenerateReport } from "../generate/live";
 import type { GenerateScope, LiveExecutionEvent } from "../generate/live-execution-confirmation";
 import { initialLiveExecutionState, transitionLiveExecution } from "../generate/live-execution-confirmation";
 import { formatEstimateAmount, formatTaskEstimate, type PreviewSource, previewSourceValue } from "../generate/preview";
 import { ExternalLink } from "../links/ExternalLink";
-import { cancelGenerate, listenGenerateProgress, queryGenerateStories, runGenerate, SidecarRequestError } from "../sidecar/sidecar-client";
+import { cancelGenerate, listenGenerateProgress, queryGenerateParents, runGenerate, SidecarRequestError } from "../sidecar/sidecar-client";
 import { GenerateResultRow } from "./GenerateResultRow";
+import { PlanDriftDetails } from "./PlanDriftDetails";
 
 type Step = 1 | 2 | 3;
 
@@ -21,9 +23,9 @@ function workItemLink(item: { workItemId: string; url?: string }) {
     : `#${item.workItemId}`;
 }
 
-/** "1 Story", "2 Stories". */
+/** "1 Parent Work Item", "2 Parent Work Items". */
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
-type StoriesState = { kind: "idle" } | { kind: "loading" } | { kind: "ready"; stories: GenerateWorkItem[] } | { kind: "error"; message: string };
+type ParentsState = { kind: "idle" } | { kind: "loading" } | { kind: "ready"; parents: GenerateWorkItem[] } | { kind: "error"; message: string };
 type DryRunState = { kind: "idle" } | { kind: "loading" } | { kind: "ready"; report: GenerateReport } | { kind: "error"; message: string };
 
 export function GenerateLiveArea(props: {
@@ -38,7 +40,7 @@ export function GenerateLiveArea(props: {
   const [step, setStep] = createSignal<Step>(1);
   const [browsing, setBrowsing] = createSignal(false);
   const [search, setSearch] = createSignal("");
-  const [storiesState, setStoriesState] = createSignal<StoriesState>({ kind: "idle" });
+  const [parentsState, setParentsState] = createSignal<ParentsState>({ kind: "idle" });
   const [selectedIds, setSelectedIds] = createSignal<string[]>([]);
   const [resumeSelected, setResumeSelected] = createSignal(false);
   const [scope, setScope] = createSignal<GenerateScope>();
@@ -60,21 +62,21 @@ export function GenerateLiveArea(props: {
   const isRowOpen = (id: string) => !collapsedIds().has(id);
   const toggleRow = (id: string) => setCollapsedIds((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   const expandAll = () => setCollapsedIds(new Set<string>());
-  const collapseAll = (rows: GenerateResultRowData[]) => setCollapsedIds(new Set(rows.map((row) => row.story.id)));
+  const collapseAll = (rows: GenerateResultRowData[]) => setCollapsedIds(new Set(rows.map((row) => row.parent.id)));
 
-  const loadStories = async () => {
-    if (storiesState().kind !== "idle") return;
-    setStoriesState({ kind: "loading" });
+  const loadParents = async () => {
+    if (parentsState().kind !== "idle") return;
+    setParentsState({ kind: "loading" });
     try {
-      const result = await queryGenerateStories(previewSourceValue(props.source), props.profile(), resumeSelected());
-      setStoriesState({ kind: "ready", stories: parseGenerateStories(result) });
+      const result = await queryGenerateParents(previewSourceValue(props.source), props.profile(), resumeSelected());
+      setParentsState({ kind: "ready", parents: parseGenerateParents(result) });
     } catch (error) {
-      setStoriesState({ kind: "error", message: error instanceof SidecarRequestError ? error.message : "We could not fetch Stories from Azure DevOps." });
+      setParentsState({ kind: "error", message: error instanceof SidecarRequestError ? error.message : "We could not fetch Parent Work Items from Azure DevOps." });
     }
   };
-  const filteredStories = () => (storiesState().kind === "ready" ? (storiesState() as Extract<StoriesState, { kind: "ready" }>).stories : [])
-    .filter((story) => story.title.toLowerCase().includes(search().toLowerCase()) || story.id.includes(search()));
-  const toggleStory = (id: string) => setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  const filteredParents = () => (parentsState().kind === "ready" ? (parentsState() as Extract<ParentsState, { kind: "ready" }>).parents : [])
+    .filter((parent) => parent.title.toLowerCase().includes(search().toLowerCase()) || parent.id.includes(search()));
+  const toggleParent = (id: string) => setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
   const advanceToPreview = async (nextScope: GenerateScope) => {
     setScope(nextScope);
@@ -88,7 +90,7 @@ export function GenerateLiveArea(props: {
     }
   };
 
-  // A blank Task Estimate is unknown, so a Story's total is only shown when every planned Task has one.
+  // A blank Task Estimate is unknown, so a Parent's total is only shown when every planned Task has one.
   const plannedTotal = (row: GenerateResultRowData) => row.tasksPlanned.every((task) => task.estimation !== undefined)
     ? row.tasksPlanned.reduce((sum, task) => sum + (task.estimation ?? 0), 0)
     : undefined;
@@ -96,8 +98,8 @@ export function GenerateLiveArea(props: {
   const scopeSummary = () => {
     const s = scope();
     if (!s) return "";
-    if (s.kind === "filter") return "All Stories matching this Template's filter";
-    const count = `${s.storyIds.length} Stor${s.storyIds.length === 1 ? "y" : "ies"}`;
+    if (s.kind === "filter") return "All Parent Work Items matching this Template's filter";
+    const count = plural(s.parentIds.length, "Parent Work Item", "Parent Work Items");
     return s.resume ? `${count} to finish (only the missing Tasks)` : `${count} selected`;
   };
 
@@ -124,28 +126,28 @@ export function GenerateLiveArea(props: {
       if (progress.runId !== runId) return;
       const event = parseGenerateProgressEvent(progress.event);
       if (!event) return;
-      if (event.type === "story_start" && event.story) {
-        const story = event.story;
-        setExecPending((prev) => new Map(prev).set(story.id, { story, tasksCreated: [], tasksPlanned: [], success: false }));
-      } else if (event.type === "task_created" && event.task && event.story) {
-        const story = event.story;
+      if (event.type === "parent_start" && event.parent) {
+        const parent = event.parent;
+        setExecPending((prev) => new Map(prev).set(parent.id, { parent, tasksCreated: [], tasksPlanned: [], success: false }));
+      } else if (event.type === "task_created" && event.task && event.parent) {
+        const parent = event.parent;
         const task = event.task;
         setExecPending((prev) => {
           const next = new Map(prev);
-          const row = next.get(story.id);
-          if (row) next.set(story.id, { ...row, tasksCreated: [...row.tasksCreated, task] });
+          const row = next.get(parent.id);
+          if (row) next.set(parent.id, { ...row, tasksCreated: [...row.tasksCreated, task] });
           return next;
         });
-      } else if (event.type === "story_complete" && event.story) {
-        const story = event.story;
-        const pending = execPending().get(story.id);
-        setExecRows((prev) => [...prev, { story, tasksCreated: pending?.tasksCreated ?? [], tasksPlanned: [], success: true }]);
-        setExecPending((prev) => { const next = new Map(prev); next.delete(story.id); return next; });
-      } else if (event.type === "story_error" && event.story) {
-        const story = event.story;
-        const pending = execPending().get(story.id);
-        setExecRows((prev) => [...prev, { story, tasksCreated: pending?.tasksCreated ?? [], tasksPlanned: [], success: false, error: event.error }]);
-        setExecPending((prev) => { const next = new Map(prev); next.delete(story.id); return next; });
+      } else if (event.type === "parent_complete" && event.parent) {
+        const parent = event.parent;
+        const pending = execPending().get(parent.id);
+        setExecRows((prev) => [...prev, { parent, tasksCreated: pending?.tasksCreated ?? [], tasksPlanned: [], success: true }]);
+        setExecPending((prev) => { const next = new Map(prev); next.delete(parent.id); return next; });
+      } else if (event.type === "parent_error" && event.parent) {
+        const parent = event.parent;
+        const pending = execPending().get(parent.id);
+        setExecRows((prev) => [...prev, { parent, tasksCreated: pending?.tasksCreated ?? [], tasksPlanned: [], success: false, error: event.error }]);
+        setExecPending((prev) => { const next = new Map(prev); next.delete(parent.id); return next; });
       }
     });
 
@@ -176,19 +178,19 @@ export function GenerateLiveArea(props: {
     void cancelGenerate(id);
   };
 
-  /** Starts over at the Preview with these Stories: resumed (only their missing Tasks), or as a plain run. */
-  const rerun = (storyIds: string[], resume: boolean) => {
+  /** Starts over at the Preview with these Parent Work Items: resumed (only their missing Tasks), or as a plain run. */
+  const rerun = (parentIds: string[], resume: boolean) => {
     dispatch({ type: "reset" });
     setUnticked(new Set<string>());
     setIncluded(new Set<string>());
-    void advanceToPreview({ kind: "stories", storyIds, ...(resume ? { resume: true } : {}) });
+    void advanceToPreview({ kind: "parents", parentIds, ...(resume ? { resume: true } : {}) });
   };
 
-  // Stories unticked in a report's "finish" list; the rest are finished.
+  // Parent Work Items unticked in a report's "finish" list; the rest are finished.
   const [unticked, setUnticked] = createSignal<Set<string>>(new Set());
   const toggleTicked = (id: string) => setUnticked((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   const ticked = (ids: string[]) => ids.filter((id) => !unticked().has(id));
-  const selectableStory = (id: string, text: string) => (
+  const selectableParent = (id: string, text: string) => (
     <li>
       <label class="flex cursor-pointer items-center gap-2">
         <input type="checkbox" checked={!unticked().has(id)} onChange={() => toggleTicked(id)} />
@@ -197,19 +199,19 @@ export function GenerateLiveArea(props: {
     </li>
   );
   const finishButton = (ids: string[]) => (
-    <button type="button" class="mt-2 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white !shadow-none disabled:opacity-40" disabled={ticked(ids).length === 0} onClick={() => rerun(ticked(ids), true)}>Finish selected Stories →</button>
+    <button type="button" class="mt-2 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white !shadow-none disabled:opacity-40" disabled={ticked(ids).length === 0} onClick={() => rerun(ticked(ids), true)}>Finish selected Parent Work Items →</button>
   );
 
-  // Partly created Stories ticked to join a previewed run (unticked until chosen).
+  // Partly created Parent Work Items ticked to join a previewed run (unticked until chosen).
   const [included, setIncluded] = createSignal<Set<string>>(new Set());
   const toggleIncluded = (id: string) => setIncluded((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
 
   /**
-   * Stories excludeIfHasTasks skipped that look partly created. When the Preview has other Stories
+   * Parent Work Items excludeIfHasTasks skipped that look partly created. When the Preview has other Parent Work Items
    * (`previewed`), they can be ticked to join it: the run becomes one Resume of both, since a Resume
-   * of a Story with no Tasks creates all of them. Otherwise they are finished on their own.
+   * of a Parent Work Item with no Tasks creates all of them. Otherwise they are finished on their own.
    */
-  /** Resume only: the Stories whose Tasks record a different Template than the one this run used. */
+  /** Resume only: the Parent Work Items whose Tasks record a different Template than the one this run used. */
   const templateWarningsBlock = (report: GenerateReport) => (
     <Show when={(report.templateWarnings ?? []).length > 0}>
       <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
@@ -230,19 +232,19 @@ export function GenerateLiveArea(props: {
           fallback={
             <>
               <ul class="mt-1 space-y-0.5">
-                <For each={report.partlyCreated}>{(story) => selectableStory(story.storyId, `${story.storyId} · ${story.title}: ${story.tasksExisting} of ${story.tasksPlanned} planned Tasks exist`)}</For>
+                <For each={report.partlyCreated}>{(parent) => selectableParent(parent.parentId, `${parent.parentId} · ${parent.title}: ${parent.tasksExisting} of ${parent.tasksPlanned} planned Tasks exist`)}</For>
               </ul>
-              {finishButton(report.partlyCreated.map((story) => story.storyId))}
+              {finishButton(report.partlyCreated.map((parent) => parent.parentId))}
             </>
           }
         >
           <ul class="mt-1 space-y-0.5">
             <For each={report.partlyCreated}>
-              {(story) => (
+              {(parent) => (
                 <li>
                   <label class="flex cursor-pointer items-center gap-2">
-                    <input type="checkbox" checked={included().has(story.storyId)} onChange={() => toggleIncluded(story.storyId)} />
-                    <span>{story.storyId} · {story.title}: {story.tasksExisting} of {story.tasksPlanned} planned Tasks exist</span>
+                    <input type="checkbox" checked={included().has(parent.parentId)} onChange={() => toggleIncluded(parent.parentId)} />
+                    <span>{parent.parentId} · {parent.title}: {parent.tasksExisting} of {parent.tasksPlanned} planned Tasks exist</span>
                   </label>
                 </li>
               )}
@@ -256,8 +258,31 @@ export function GenerateLiveArea(props: {
           >
             Include in this run →
           </button>
-          <p class="mt-1 text-xs">Tick the Stories to finish along with the ones above. The Preview runs again with only the missing Tasks.</p>
+          <p class="mt-1 text-xs">Tick the Parent Work Items to finish along with the ones above. The Preview runs again with only the missing Tasks.</p>
         </Show>
+      </div>
+    </Show>
+  );
+
+  /** The Resume action for a Parent Work Item's missing Tasks; none when the previewed run already creates them. */
+  const resumeAction = (parentId: string) => {
+    const s = scope();
+    return s?.kind === "parents" && s.resume ? undefined : () => rerun([parentId], true);
+  };
+
+  /** Plan Drift of the Parent Work Items excludeIfHasTasks skipped, which have no result row. */
+  const skippedDriftBlock = (report: GenerateReport) => (
+    <Show when={report.skippedPlanDrift.length > 0}>
+      <p class="mt-4 text-sm font-semibold text-slate-700 dark:text-slate-200">Skipped as already having Tasks:</p>
+      <div class="mt-2 overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700">
+        <For each={report.skippedPlanDrift}>
+          {(parent) => (
+            <div class="border-b border-slate-100 p-4 last:border-0 dark:border-slate-800">
+              <p class="truncate font-semibold text-slate-950 dark:text-white">{parent.parentId} · {parent.title}</p>
+              <PlanDriftDetails drift={parent.planDrift} onResume={resumeAction(parent.parentId)} />
+            </div>
+          )}
+        </For>
       </div>
     </Show>
   );
@@ -270,13 +295,13 @@ export function GenerateLiveArea(props: {
       <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
         <p class="font-semibold">{stopped.reason === "timedOut" ? "Run timed out" : "Run cancelled"}: Tasks already created were kept.</p>
         <Show when={stopped.reason === "timedOut"}><p class="mt-1">{stopped.message}</p></Show>
-        {/* One list: a Resume finishes both, since for a Story with no Tasks it creates all of them. */}
-        <Show when={stoppedEarly.length + stopped.storiesNotStarted.length > 0}>
+        {/* One list: a Resume finishes both, since for a Parent Work Item with no Tasks it creates all of them. */}
+        <Show when={stoppedEarly.length + stopped.parentsNotStarted.length > 0}>
           <ul class="mt-2 space-y-0.5">
-            <For each={stoppedEarly}>{(row) => selectableStory(row.story.id, `${row.story.id} · ${row.story.title}: ${row.tasksCreated.length} of ${row.tasksPlanned.length} Tasks created`)}</For>
-            <For each={stopped.storiesNotStarted}>{(id) => selectableStory(id, `${id}: not started`)}</For>
+            <For each={stoppedEarly}>{(row) => selectableParent(row.parent.id, `${row.parent.id} · ${row.parent.title}: ${row.tasksCreated.length} of ${row.tasksPlanned.length} Tasks created`)}</For>
+            <For each={stopped.parentsNotStarted}>{(id) => selectableParent(id, `${id}: not started`)}</For>
           </ul>
-          {finishButton([...stoppedEarly.map((row) => row.story.id), ...stopped.storiesNotStarted])}
+          {finishButton([...stoppedEarly.map((row) => row.parent.id), ...stopped.parentsNotStarted])}
         </Show>
       </div>
     );
@@ -300,7 +325,7 @@ export function GenerateLiveArea(props: {
     setResumeSelected(false);
     setBrowsing(false);
     setSearch("");
-    setStoriesState({ kind: "idle" });
+    setParentsState({ kind: "idle" });
     setUnticked(new Set<string>());
     setIncluded(new Set<string>());
     setStep(1);
@@ -320,7 +345,7 @@ export function GenerateLiveArea(props: {
           <button type="button" class="hover:underline" onClick={() => collapseAll(rows)}>Collapse all</button>
         </div>
       </Show>
-      <For each={rows}>{(row) => <GenerateResultRow row={row} open={isRowOpen(row.story.id)} onToggleOpen={() => toggleRow(row.story.id)} />}</For>
+      <For each={rows}>{(row) => <GenerateResultRow row={row} open={isRowOpen(row.parent.id)} onToggleOpen={() => toggleRow(row.parent.id)} />}</For>
     </div>
   );
 
@@ -341,54 +366,54 @@ export function GenerateLiveArea(props: {
 
       <Show when={step() === 1}>
         <div class="grid grid-cols-2 gap-4">
-          <button type="button" class={`rounded-2xl border-2 p-5 text-left ${browsing() ? "border-indigo-600 bg-indigo-50 dark:bg-indigo-950/30" : "border-slate-200 bg-white hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-900"}`} onClick={() => { setBrowsing(true); void loadStories(); }}>
-            <p class="text-2xl">📋</p><p class="mt-2 font-bold text-slate-950 dark:text-white">Browse Stories</p><p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Pick specific Stories to generate for.</p>
+          <button type="button" class={`rounded-2xl border-2 p-5 text-left ${browsing() ? "border-indigo-600 bg-indigo-50 dark:bg-indigo-950/30" : "border-slate-200 bg-white hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-900"}`} onClick={() => { setBrowsing(true); void loadParents(); }}>
+            <p class="text-2xl">📋</p><p class="mt-2 font-bold text-slate-950 dark:text-white">Browse Parent Work Items</p><p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Pick specific Parent Work Items to generate for.</p>
           </button>
           <button type="button" class="rounded-2xl border-2 border-slate-200 bg-white p-5 text-left hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-900" onClick={() => void advanceToPreview({ kind: "filter" })}>
-            <p class="text-2xl">🔍</p><p class="mt-2 font-bold text-slate-950 dark:text-white">Use Template filter</p><p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Full batch run against every matching Story.</p>
+            <p class="text-2xl">🔍</p><p class="mt-2 font-bold text-slate-950 dark:text-white">Use Template filter</p><p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Full batch run against every matching Parent Work Item.</p>
           </button>
         </div>
 
         <Show when={browsing()}>
           <Switch>
-            <Match when={storiesState().kind === "loading"}>
-              <p class="mt-5 text-sm text-slate-600 dark:text-slate-300">Fetching Stories from Azure DevOps…</p>
+            <Match when={parentsState().kind === "loading"}>
+              <p class="mt-5 text-sm text-slate-600 dark:text-slate-300">Fetching Parent Work Items from Azure DevOps…</p>
             </Match>
-            <Match when={storiesState().kind === "error"}>
-              <p class="mt-5 text-sm text-rose-600">{(storiesState() as Extract<StoriesState, { kind: "error" }>).message}</p>
+            <Match when={parentsState().kind === "error"}>
+              <p class="mt-5 text-sm text-rose-600">{(parentsState() as Extract<ParentsState, { kind: "error" }>).message}</p>
             </Match>
-            <Match when={storiesState().kind === "ready"}>
+            <Match when={parentsState().kind === "ready"}>
               <div class="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
                 <div class="border-b border-slate-100 p-3 dark:border-slate-800">
-                  <input class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white" placeholder="Search Stories…" value={search()} onInput={(e) => setSearch(e.currentTarget.value)} />
+                  <input class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white" placeholder="Search Parent Work Items…" value={search()} onInput={(e) => setSearch(e.currentTarget.value)} />
                 </div>
                 <div class="max-h-72 overflow-y-auto p-2">
-                  <For each={filteredStories()}>
-                    {(story) => (
+                  <For each={filteredParents()}>
+                    {(parent) => (
                       <label class="flex cursor-pointer items-start gap-3 rounded-xl p-3 hover:bg-indigo-50 dark:hover:bg-indigo-950/30">
-                        <input type="checkbox" class="mt-1" checked={selectedIds().includes(story.id)} onChange={() => toggleStory(story.id)} />
-                        <div class="min-w-0"><p class="font-semibold text-slate-950 dark:text-white">{story.id} · {story.title}</p><p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{[story.type, story.state, story.areaPath, story.taskCount === undefined ? "" : plural(story.taskCount, "Task", "Tasks")].filter(Boolean).join(" · ")}</p></div>
+                        <input type="checkbox" class="mt-1" checked={selectedIds().includes(parent.id)} onChange={() => toggleParent(parent.id)} />
+                        <div class="min-w-0"><p class="font-semibold text-slate-950 dark:text-white">{parent.id} · {parent.title}</p><p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{[parent.type, parent.state, parent.areaPath, parent.taskCount === undefined ? "" : plural(parent.taskCount, "Task", "Tasks")].filter(Boolean).join(" · ")}</p></div>
                       </label>
                     )}
                   </For>
                 </div>
                 <div class="flex items-center justify-between gap-4 border-t border-slate-100 px-4 py-3 dark:border-slate-800">
                   <p class="text-sm text-slate-500 dark:text-slate-400">{selectedIds().length} selected</p>
-                  <label class="ml-auto flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300" title="Create only the Tasks each Story is missing, for Stories a stopped run left partly created. Ignores excludeIfHasTasks for them.">
+                  <label class="ml-auto flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300" title="Create only the Tasks each Parent Work Item is missing, for Parent Work Items a stopped run left partly created. Ignores excludeIfHasTasks for them.">
                     <input
                       type="checkbox"
                       checked={resumeSelected()}
                       onChange={(e) => {
-                        // Stories to finish already have Tasks, which the Template's excludeIfHasTasks would hide: list them instead.
+                        // Parent Work Items to finish already have Tasks, which the Template's excludeIfHasTasks would hide: list them instead.
                         setResumeSelected(e.currentTarget.checked);
                         setSelectedIds([]);
-                        setStoriesState({ kind: "idle" });
-                        void loadStories();
+                        setParentsState({ kind: "idle" });
+                        void loadParents();
                       }}
                     />
-                    Finish partly created Stories
+                    Finish partly created Parent Work Items
                   </label>
-                  <button type="button" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white !shadow-none disabled:opacity-40" disabled={selectedIds().length === 0} onClick={() => void advanceToPreview({ kind: "stories", storyIds: selectedIds(), ...(resumeSelected() ? { resume: true } : {}) })}>Continue →</button>
+                  <button type="button" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white !shadow-none disabled:opacity-40" disabled={selectedIds().length === 0} onClick={() => void advanceToPreview({ kind: "parents", parentIds: selectedIds(), ...(resumeSelected() ? { resume: true } : {}) })}>Continue →</button>
                 </div>
               </div>
             </Match>
@@ -406,14 +431,14 @@ export function GenerateLiveArea(props: {
               return (
                 <div>
                   <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
-                    DRY RUN: nothing has been created yet{(() => { const s = scope(); return s?.kind === "stories" && s.resume ? ". Only the Tasks each Story is missing will be created." : ""; })()}
+                    DRY RUN: nothing has been created yet{(() => { const s = scope(); return s?.kind === "parents" && s.resume ? ". Only the Tasks each Parent Work Item is missing will be created." : ""; })()}
                   </div>
-                  <div class="mt-4 overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700">
+                  <div class="mt-4 overflow-hidden rounded-2xl border border-slate-200 empty:hidden dark:border-slate-700">
                     <For each={report.results}>
                       {(row) => (
                         <div class="border-b border-slate-100 p-4 last:border-0 dark:border-slate-800">
                           <div class="flex items-baseline justify-between gap-4">
-                            <p class="min-w-0 truncate font-semibold text-slate-950 dark:text-white">{row.story.id} · {row.story.title}</p>
+                            <p class="min-w-0 truncate font-semibold text-slate-950 dark:text-white">{row.parent.id} · {row.parent.title}</p>
                             <Show when={row.tasksPlanned.length > 0}>
                               <p class="shrink-0 text-xs font-semibold text-slate-500 dark:text-slate-400">
                                 {row.tasksPlanned.length} Task{row.tasksPlanned.length === 1 ? "" : "s"}
@@ -447,10 +472,10 @@ export function GenerateLiveArea(props: {
                               </For>
                             </ul>
                           </Show>
-                          <Show when={(row.resume?.notInPlan.length ?? 0) > 0}>
+                          <Show when={resumeTasksNotInPlan(row.resume, row.planDrift).length > 0}>
                             <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
                               Not in the plan, left as they are:{" "}
-                              <For each={row.resume?.notInPlan}>
+                              <For each={resumeTasksNotInPlan(row.resume, row.planDrift)}>
                                 {(child, i) => (
                                   <>
                                     {i() > 0 ? ", " : ""}
@@ -460,13 +485,15 @@ export function GenerateLiveArea(props: {
                               </For>
                             </p>
                           </Show>
+                          <Show when={row.planDrift}>{(drift) => <PlanDriftDetails drift={drift()} onResume={resumeAction(row.parent.id)} />}</Show>
                         </div>
                       )}
                     </For>
                   </div>
-                  <p class="mt-3 text-sm text-slate-500 dark:text-slate-400">{plural(report.storiesProcessed, "Story", "Stories")} · {plural(report.tasksPlanned, "Task", "Tasks")} {(() => { const s = scope(); return s?.kind === "stories" && s.resume ? "to create" : "total"; })()}</p>
+                  <p class="mt-3 text-sm text-slate-500 dark:text-slate-400">{plural(report.parentsProcessed, "Parent Work Item", "Parent Work Items")} · {plural(report.tasksPlanned, "Task", "Tasks")} {(() => { const s = scope(); return s?.kind === "parents" && s.resume ? "to create" : "total"; })()}{report.parentsWithDrift ? ` · ${planDriftCountLine(report.parentsWithDrift)}` : ""}</p>
+                  {skippedDriftBlock(report)}
                   {templateWarningsBlock(report)}
-                  {partlyCreatedBlock(report, report.results.filter((row) => row.success).map((row) => row.story.id))}
+                  {partlyCreatedBlock(report, report.results.filter((row) => row.success).map((row) => row.parent.id))}
                   <div class="mt-4 flex gap-3">
                     <button type="button" class="text-sm font-semibold text-slate-600 hover:underline dark:text-slate-300" onClick={() => setStep(1)}>← Back</button>
                     <button type="button" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white !shadow-none" onClick={() => { setStep(3); confirmExecution(); }}>Continue to Execute →</button>
@@ -500,13 +527,13 @@ export function GenerateLiveArea(props: {
           </Match>
           <Match when={fsm().kind === "executing"}>
             <div>
-              {/* The status bar, and Cancel run in it, stay in place at the top while finished Stories pile up below. */}
+              {/* The status bar, and Cancel run in it, stay in place at the top while finished Parent Work Items pile up below. */}
               <div class="sticky top-0 z-10 flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-slate-700 dark:bg-slate-900">
                 <span class="size-4 shrink-0 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent" />
                 <span class="min-w-0 flex-1 truncate text-sm text-slate-600 dark:text-slate-300">
                   {stopping()
                     ? "Stopping: no new work will start…"
-                    : execPending().size > 0 ? `Creating tasks for ${[...execPending().values()].map((row) => row.story.id).join(", ")}…` : "Creating tasks…"}
+                    : execPending().size > 0 ? `Creating tasks for ${[...execPending().values()].map((row) => row.parent.id).join(", ")}…` : "Creating tasks…"}
                 </span>
                 <span class="shrink-0 text-xs font-semibold text-slate-500 dark:text-slate-400">{execRows().length} done</span>
                 <button
@@ -528,7 +555,7 @@ export function GenerateLiveArea(props: {
               return (
                 <div>
                   <div class={`rounded-xl border px-4 py-3 text-sm font-semibold ${cancelled ? "border-slate-300 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200" : "border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-100"}`}>
-                    {cancelled ? "Run cancelled. Stories already sent to Azure DevOps were not rolled back." : err.message}
+                    {cancelled ? "Run cancelled. Parent Work Items already sent to Azure DevOps were not rolled back." : err.message}
                   </div>
                   <Show when={execRows().length > 0}>{rowsList(execRows())}</Show>
                   <div class="mt-3 flex items-center gap-4">
@@ -543,7 +570,7 @@ export function GenerateLiveArea(props: {
             {(() => {
               const report = execReport();
               if (!report) return null;
-              const partial = report.storiesFailed > 0;
+              const partial = report.parentsFailed > 0;
               return (
                 <div>
                   <div class="mb-3 flex justify-end">{newRunButton()}</div>
@@ -552,8 +579,8 @@ export function GenerateLiveArea(props: {
                     fallback={
                       <div class={`rounded-xl border px-4 py-3 text-sm font-semibold ${partial ? "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100" : "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-100"}`}>
                         {partial
-                          ? `Partially completed: ${report.storiesFailed} of ${plural(report.storiesProcessed, "Story", "Stories")} failed.`
-                          : `Done: ${plural(report.storiesSuccess, "Story", "Stories")}, ${plural(report.tasksCreated, "Work Item", "Work Items")} created.`}
+                          ? `Partially completed: ${report.parentsFailed} of ${plural(report.parentsProcessed, "Parent Work Item", "Parent Work Items")} failed.`
+                          : `Done: ${plural(report.parentsSuccess, "Parent Work Item", "Parent Work Items")}, ${plural(report.tasksCreated, "Work Item", "Work Items")} created.`}
                       </div>
                     }
                   >

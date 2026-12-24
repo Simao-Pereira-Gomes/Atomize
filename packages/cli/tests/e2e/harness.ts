@@ -126,7 +126,7 @@ export class E2EWorkspace {
   }
 }
 
-/** A Mock Story JSON for `preview --mock-story`. */
-export function mockStory(fields: Record<string, unknown>): string {
+/** A Mock Parent JSON for `preview --mock-parent`. */
+export function mockParent(fields: Record<string, unknown>): string {
   return JSON.stringify({ id: "MOCK-1", title: "Checkout", type: "User Story", state: "New", ...fields });
 }

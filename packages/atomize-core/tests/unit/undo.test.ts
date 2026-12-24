@@ -26,25 +26,25 @@ describe("Undo: listing Generation Runs", () => {
     atomizer = new Atomizer(platform);
   });
 
-  test("groups the current identity's Tasks by run id with the run's story, task count and Template", async () => {
-    const first = await atomizer.atomize(template(), { storyIds: ["STORY-001"], templateSource: { kind: "catalog", ref: "backend-api" } });
-    const second = await atomizer.atomize(template({ name: "Other" }), { storyIds: ["STORY-002", "STORY-003"] });
+  test("groups the current identity's Tasks by run id with the run's Parent Work Item, task count and Template", async () => {
+    const first = await atomizer.atomize(template(), { parentIds: ["STORY-001"], templateSource: { kind: "catalog", ref: "backend-api" } });
+    const second = await atomizer.atomize(template({ name: "Other" }), { parentIds: ["STORY-002", "STORY-003"] });
 
     const runs = await listRuns(platform);
 
     expect(runs.map((run) => run.runId).sort()).toEqual([first.runId, second.runId].sort() as string[]);
     const a = runs.find((run) => run.runId === first.runId);
-    expect(a).toMatchObject({ template: { kind: "catalog", ref: "backend-api" }, revision: "1.2", storyIds: ["STORY-001"], taskCount: 2 });
+    expect(a).toMatchObject({ template: { kind: "catalog", ref: "backend-api" }, revision: "1.2", parentIds: ["STORY-001"], taskCount: 2 });
     const b = runs.find((run) => run.runId === second.runId);
     expect(b).toMatchObject({ template: { kind: "file", name: "Other" }, taskCount: 4 });
-    expect(b?.storyIds.sort()).toEqual(["STORY-002", "STORY-003"]);
+    expect(b?.parentIds.sort()).toEqual(["STORY-002", "STORY-003"]);
     expect(a?.firstCreatedAt.getTime()).toBeLessThanOrEqual(a?.lastCreatedAt.getTime() as number);
   });
 
   test("lists runs of the last 30 days, older ones only since an explicit date, newest first", async () => {
-    const old = await atomizer.atomize(template(), { storyIds: ["STORY-001"] });
+    const old = await atomizer.atomize(template(), { parentIds: ["STORY-001"] });
     for (const task of await platform.getChildren("STORY-001")) platform.backdateTask(task.id, new Date(Date.now() - 45 * DAY));
-    const recent = await atomizer.atomize(template(), { storyIds: ["STORY-002"] });
+    const recent = await atomizer.atomize(template(), { parentIds: ["STORY-002"] });
 
     expect((await listRuns(platform)).map((run) => run.runId)).toEqual([recent.runId as string]);
     const since = await listRuns(platform, { since: new Date(Date.now() - 60 * DAY) });
@@ -53,7 +53,7 @@ describe("Undo: listing Generation Runs", () => {
 
   test("ignores Tasks by another identity, hand-made children and Tasks without a marker", async () => {
     platform.asIdentity("colleague@example.com");
-    await atomizer.atomize(template(), { storyIds: ["STORY-001"] });
+    await atomizer.atomize(template(), { parentIds: ["STORY-001"] });
     platform.asIdentity("me@example.com");
     await platform.createTask("STORY-002", { title: "hand made" });
     await platform.createTask("STORY-002", { title: "old marker", parentLinkComment: "Parent link" });
@@ -70,7 +70,7 @@ describe("Undo: planning a run", () => {
     platform = new MockPlatformAdapter();
     await platform.authenticate();
     atomizer = new Atomizer(platform);
-    runId = (await atomizer.atomize(template(), { storyIds: ["STORY-001"] })).runId as string;
+    runId = (await atomizer.atomize(template(), { parentIds: ["STORY-001"] })).runId as string;
   });
   const ids = (tasks: Array<{ id: string }>) => tasks.map((t) => t.id).sort();
 
@@ -118,7 +118,7 @@ describe("Undo: planning a run", () => {
 
   test("hand-made children and Tasks of other runs are never part of the plan", async () => {
     await platform.createTask("STORY-001", { title: "hand made" });
-    await atomizer.atomize(template(), { storyIds: ["STORY-002"] });
+    await atomizer.atomize(template(), { parentIds: ["STORY-002"] });
 
     const plan = await planUndo(platform, runId);
 
@@ -142,13 +142,13 @@ describe("Undo: executing a plan", () => {
     platform = new MockPlatformAdapter();
     await platform.authenticate();
     atomizer = new Atomizer(platform);
-    runId = (await atomizer.atomize(template(), { storyIds: ["STORY-001", "STORY-002"] })).runId as string;
+    runId = (await atomizer.atomize(template(), { parentIds: ["STORY-001", "STORY-002"] })).runId as string;
   });
 
   test("removes the run's Tasks to the recycle bin and a rerun with excludeIfHasTasks works again", async () => {
     const guarded = template({ filter: { workItemTypes: ["User Story"], excludeIfHasTasks: true } });
-    const storiesOf = async () => (await atomizer.atomize(guarded, { dryRun: true })).results.map((r) => r.story.id);
-    expect(await storiesOf()).not.toContain("STORY-001");
+    const parentsOf = async () => (await atomizer.atomize(guarded, { dryRun: true })).results.map((r) => r.parent.id);
+    expect(await parentsOf()).not.toContain("STORY-001");
 
     const result = await executeUndo(platform, await planUndo(platform, runId));
 
@@ -159,7 +159,7 @@ describe("Undo: executing a plan", () => {
     expect(platform.getRecycleBin().map((t) => t.id).sort()).toEqual(result.removed.map((t) => t.id).sort());
     expect(await platform.getChildren("STORY-001")).toEqual([]);
     expect(await listRuns(platform)).toEqual([]);
-    expect(await storiesOf()).toContain("STORY-001");
+    expect(await parentsOf()).toContain("STORY-001");
   });
 
   test("re-checks each Task just before deleting: one edited after the plan is kept", async () => {
@@ -171,7 +171,7 @@ describe("Undo: executing a plan", () => {
 
     expect(result.removed).toHaveLength(3);
     expect(result.kept).toEqual([expect.objectContaining({ id: first?.id, reason: expect.objectContaining({ kind: "changed", by: "colleague@example.com" }) })]);
-    expect((await platform.getChildren(first?.storyId as string)).map((t) => t.id)).toContain(first?.id as string);
+    expect((await platform.getChildren(first?.parentId as string)).map((t) => t.id)).toContain(first?.id as string);
   });
 
   test("carries the plan's kept Tasks into the result and never deletes them", async () => {

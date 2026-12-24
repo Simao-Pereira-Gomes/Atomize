@@ -16,13 +16,13 @@ async function inspectFile(fileUri: vscode.Uri): Promise<InspectField[]> {
 	return inspectTemplate(template).fields;
 }
 
-async function previewFile(fileUri: vscode.Uri, mockStory: string) {
+async function previewFile(fileUri: vscode.Uri, mockParent: string) {
 	const { template } = await createTemplateLibrary().loadSource(resolveDocumentPath(fileUri));
-	return runPreview(template, mockStory);
+	return runPreview(template, mockParent);
 }
 
-function buildMockStory(fields: InspectField[], values: Record<string, unknown>): string {
-	const story: Record<string, unknown> = {};
+function buildMockParent(fields: InspectField[], values: Record<string, unknown>): string {
+	const parent: Record<string, unknown> = {};
 	const customFields: Record<string, unknown> = {};
 	for (const field of fields) {
 		const value = values[field.name];
@@ -30,11 +30,11 @@ function buildMockStory(fields: InspectField[], values: Record<string, unknown>)
 		if (field.type === 'unknown') {
 			customFields[field.name] = value;
 		} else {
-			story[field.name] = value;
+			parent[field.name] = value;
 		}
 	}
-	if (Object.keys(customFields).length > 0) story.customFields = customFields;
-	return JSON.stringify(story);
+	if (Object.keys(customFields).length > 0) parent.customFields = customFields;
+	return JSON.stringify(parent);
 }
 
 interface SubmitMessage { type: 'submit'; values: Record<string, unknown>; }
@@ -122,9 +122,9 @@ export class PreviewPanel {
 
 		if (message.type === 'submit') {
 			PreviewPanel._storedValues.set(this._fileUri.toString(), message.values as StoredValues);
-			const mockStory = buildMockStory(this._fields, message.values);
+			const mockParent = buildMockParent(this._fields, message.values);
 			try {
-				const result = await previewFile(this._fileUri, mockStory);
+				const result = await previewFile(this._fileUri, mockParent);
 				this._showResults(result);
 			} catch (err) {
 				this._showForm(err instanceof Error ? err.message : String(err));

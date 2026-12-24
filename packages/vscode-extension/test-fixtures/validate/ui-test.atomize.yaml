@@ -24,16 +24,16 @@ filter:
   # Warning: savedQuery + structured filter fields are both set.
   # The structured fields above will be ignored.
   savedQuery:
-    path: "Shared Queries/Active Stories"
+    path: "Shared Queries/Active Work Items"
 
 tasks:
   - id: "design"
-    title: "Design: ${story.title}"
+    title: "Design: ${parent.title}"
     estimationPercent: 15
     activity: "Design"
 
   - id: "implement"
-    title: "Implement: ${story.title}"
+    title: "Implement: ${parent.title}"
     estimationPercent: 55
     activity: "Development"
     dependsOn:

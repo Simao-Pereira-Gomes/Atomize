@@ -58,7 +58,7 @@ function setup(panel: FakePanel): void {
 	}));
 }
 
-const task = (id: string) => ({ id, title: `Task ${id}`, storyId: '1', createdAt: new Date(0) });
+const task = (id: string) => ({ id, title: `Task ${id}`, parentId: '1', createdAt: new Date(0) });
 const plan = {
 	runId: 'run-1', template: { kind: 'file' as const, name: 'my.atomize.yaml' },
 	removable: [task('10'), task('11')],
@@ -80,7 +80,7 @@ describe('UndoPanel', () => {
 		expect(html).toContain('Run <code>run-1</code>');
 		expect(html).toContain('aria-label="Will be removed"');
 		expect(html).toContain('aria-label="Will be kept"');
-		expect(html).toContain('Story #1');
+		expect(html).toContain('Parent Work Item #1');
 		expect(html).toContain('<span class="tag warn">changed by Ana on 2026-01-02</span>');
 		expect(html).toContain('class="action-bar"');
 		expect(html).toContain('id="btn-cancel"');
@@ -191,7 +191,7 @@ describe('UndoPanel', () => {
 describe('Undo a Generation Run command', () => {
 	afterEach(() => mock.restore());
 
-	const runs = [{ runId: 'run-1', template: { kind: 'file', name: 't.yaml' }, firstCreatedAt: new Date(), lastCreatedAt: new Date(), storyIds: ['1'], taskCount: 2 }];
+	const runs = [{ runId: 'run-1', template: { kind: 'file', name: 't.yaml' }, firstCreatedAt: new Date(), lastCreatedAt: new Date(), parentIds: ['1'], taskCount: 2 }];
 	const store = { getByName: () => ({ organizationUrl: 'https://dev.azure.com/o/', project: 'P Q' }) };
 
 	function mockPicker(panel: FakePanel, supported: boolean): void {
@@ -250,7 +250,7 @@ describe('Undo a Generation Run command', () => {
 });
 
 describe('Generate result "Undo this run"', () => {
-	const report = { templateName: 't', storiesProcessed: 1, storiesSuccess: 1, storiesFailed: 0, tasksCalculated: 1, tasksCreated: 1, tasksSkipped: 0, dryRun: false, results: [], errors: [], warnings: [], executionTime: 1, runId: 'run-1' };
+	const report = { templateName: 't', parentsProcessed: 1, parentsSuccess: 1, parentsFailed: 0, tasksCalculated: 1, tasksCreated: 1, tasksSkipped: 0, dryRun: false, results: [], errors: [], warnings: [], executionTime: 1, runId: 'run-1' };
 	it('is offered only when the adapter supports Undo', () => {
 		expect(renderGenerateLiveSuccess(report, report, 'default', 'a.yaml', 'work', undefined, { canUndo: true })).toContain('>Undo this run<');
 		expect(renderGenerateLiveSuccess(report, report, 'default', 'a.yaml', 'work')).not.toContain('>Undo this run<');

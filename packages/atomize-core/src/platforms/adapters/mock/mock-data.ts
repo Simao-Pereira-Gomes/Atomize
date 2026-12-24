@@ -1,7 +1,7 @@
 import type { WorkItem } from "../../interfaces/work-item.interface";
 
 /**
- * Mock user stories for testing
+ * Mock Work Items for testing
  */
 export const mockUserStories: WorkItem[] = [
 	{
@@ -151,8 +151,8 @@ export const mockUserStories: WorkItem[] = [
 ];
 
 /**
- * Get mock story by ID
+ * Get a sample Work Item by ID
  */
-export function getMockStoryById(id: string): WorkItem | undefined {
-	return mockUserStories.find((story) => story.id === id);
+export function getMockParentById(id: string): WorkItem | undefined {
+	return mockUserStories.find((parent) => parent.id === id);
 }

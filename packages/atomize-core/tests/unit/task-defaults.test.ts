@@ -3,12 +3,12 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MOCK_ESTIMATION_DEFAULTS } from "../../src/platforms/adapters/mock/mock.adapter";
-import { verifyTemplate } from "../../src/templates/template-verification";
 import { applyTaskDefaults } from "../../src/templates/task-defaults";
 import { runPreview } from "../../src/templates/template-inspector";
 import { TemplateLibrary } from "../../src/templates/template-library";
+import { verifyTemplate } from "../../src/templates/template-verification";
 
-const story = JSON.stringify({
+const parent = JSON.stringify({
   id: 1,
   title: "Checkout",
   assignedTo: "owner@x.com",
@@ -55,7 +55,7 @@ describe("Task Defaults through Mock Preview of a composed Template", () => {
 
   async function preview(raw: object) {
     const composed = await library.composeTemplate(raw, join(dir, "child.yaml"));
-    return runPreview(composed, story);
+    return runPreview(composed, parent);
   }
 
   const child = {
@@ -67,7 +67,7 @@ describe("Task Defaults through Mock Preview of a composed Template", () => {
       tags: ["child", "team"],
       assignTo: "@ParentAssignee",
       priority: 2,
-      customFields: { "Custom.Origin": "child", "Custom.Release": "{{ story.customFields['Custom.Release'] }}" },
+      customFields: { "Custom.Origin": "child", "Custom.Release": "{{ parent.customFields['Custom.Release'] }}" },
     },
     tasks: [
       { id: "own", title: "Own", estimationPercent: 20, tags: ["mine"], priority: 1, customFields: { "Custom.Tier": "Silver" } },
@@ -123,7 +123,7 @@ describe("Task Defaults through Mock Preview of a composed Template", () => {
       customFields: {
         "Custom.Tier": "Gold",
         "Custom.Origin": "child",
-        "Custom.Release": "{{ story.customFields['Custom.Release'] }}",
+        "Custom.Release": "{{ parent.customFields['Custom.Release'] }}",
       },
     });
     // The Mixin's block is not carried; its values are in its own Tasks.
@@ -131,9 +131,9 @@ describe("Task Defaults through Mock Preview of a composed Template", () => {
     expect(scan).toMatchObject({ activity: "Testing", tags: ["security"] });
     expect(composed.tasks.find((task) => task.id === "replaced")?.tags).toBeUndefined();
 
-    const preview = await runPreview(composed, story);
+    const preview = await runPreview(composed, parent);
     const effective = applyTaskDefaults(composed).tasks;
-    const viaPreview = await runPreview({ ...applyTaskDefaults(composed), tasks: effective }, story);
+    const viaPreview = await runPreview({ ...applyTaskDefaults(composed), tasks: effective }, parent);
     expect(viaPreview.tasks).toEqual(preview.tasks);
   });
 });

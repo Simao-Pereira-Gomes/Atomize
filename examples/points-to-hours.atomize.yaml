@@ -1,11 +1,11 @@
 # Story points → Task hours with a single conversion factor.
 #
-# The Story Estimate is read from the platform default (on Azure DevOps:
+# The Parent Estimate is read from the platform default (on Azure DevOps:
 # Story Points, then Effort, then Size), multiplied by the factor, and then
 # split across the tasks by percentage. Rounding and the minimum apply to each
 # task afterwards.
 #
-#   5-point Story × 4 = 20 hours → Implement 60% = 12 h, Test 25% = 5 h, ...
+#   5-point Parent Work Item × 4 = 20 hours → Implement 60% = 12 h, Test 25% = 5 h, ...
 formatVersion: "1.0"
 name: "Points to Hours"
 description: "Converts story points to task hours with a fixed factor (1 point = 4 hours)."
@@ -18,18 +18,18 @@ filter:
 
 tasks:
   - id: "design"
-    title: "Design: ${story.title}"
+    title: "Design: ${parent.title}"
     estimationPercent: 10
     activity: "Design"
 
   - id: "implement"
-    title: "Implement: ${story.title}"
+    title: "Implement: ${parent.title}"
     estimationPercent: 60
     activity: "Development"
     dependsOn: ["design"]
 
   - id: "test"
-    title: "Test: ${story.title}"
+    title: "Test: ${parent.title}"
     estimationPercent: 25
     activity: "Testing"
     dependsOn: ["implement"]
@@ -46,4 +46,4 @@ estimation:
     factor: 4                    # 1 story point = 4 hours
   rounding: "nearest"            # each task rounded to the nearest half hour
   minimumTaskEstimate: 0.5       # no task gets less than half an hour
-  ifParentHasNoEstimation: "skip" # Stories without points get no tasks
+  ifParentHasNoEstimation: "skip" # Parent Work Items without points get no tasks

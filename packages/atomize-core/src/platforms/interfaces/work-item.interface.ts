@@ -22,7 +22,7 @@ export interface WorkItem {
   assignedTo?: string;
 
   /** Estimate in the work item's own unit, read through the platform's estimation field chain */
-  estimation?: StoryEstimate;
+  estimation?: ParentEstimate;
 
   /** Tags/labels */
   tags?: string[];
@@ -81,9 +81,9 @@ export interface WorkItem {
 export type WorkItemType = string;
 
 /**
- * A Story Estimate in the Story's own unit: points, hours, or a category such as a t-shirt size.
+ * A Parent Estimate in the Parent's own unit: points, hours, or a category such as a t-shirt size.
  */
-export type StoryEstimate = number | string;
+export type ParentEstimate = number | string;
 
 /**
  * Task definition for creation

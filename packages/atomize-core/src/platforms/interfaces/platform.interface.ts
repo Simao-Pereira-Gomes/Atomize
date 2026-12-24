@@ -1,8 +1,8 @@
 import type { EstimationDefaults } from "./estimation-defaults.interface";
 import type { ADoFieldSchema } from "./field-schema.interface";
 import type { FilterCriteria, QueryResult } from "./filter.interface";
-import type { StorySearch } from "./story-search.interface";
 import type { TaskDefinition, WorkItem } from "./work-item.interface";
+import type { WorkItemSearch } from "./work-item-search.interface";
 
 /**
  * A single Azure DevOps saved query returned by listSavedQueries
@@ -77,9 +77,9 @@ export interface IPlatformAdapter {
   getWorkItem?(id: string): Promise<WorkItem | null>;
 
   /**
-   * Run a Story Search, returning matching work items newest first
+   * Run a Work Item Search, returning matching work items newest first
    */
-  searchStories?(search: StorySearch): Promise<WorkItem[]>;
+  searchWorkItems?(search: WorkItemSearch): Promise<WorkItem[]>;
 
   /**
    * Create a single task

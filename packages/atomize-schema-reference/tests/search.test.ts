@@ -29,7 +29,7 @@ describe("Tree Search", () => {
 	const tree = [
 		field("estimation", [
 			field("strategy"),
-			field("conversion", [], "Translate the Story Estimate"),
+			field("conversion", [], "Translate the Parent Estimate"),
 		]),
 		field("name"),
 	];
@@ -41,7 +41,7 @@ describe("Tree Search", () => {
 	});
 	it("matches descriptions", () => {
 		expect(
-			searchSchemaTree(tree, "story estimate")[0].children.map(
+			searchSchemaTree(tree, "parent estimate")[0].children.map(
 				(node) => node.name,
 			),
 		).toEqual(["conversion"]);

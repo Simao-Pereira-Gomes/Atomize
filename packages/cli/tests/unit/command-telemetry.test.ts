@@ -122,7 +122,7 @@ describe("commands report exactly one command_finished", () => {
 
 	test("preview with conflicting flags fails with exit 1", async () => {
 		const stderr = spyOn(process.stderr, "write").mockImplementation((() => true) as never);
-		await previewCommand.parseAsync(["node", "preview", "x.yaml", "--inspect", "--mock-story", "{}"]);
+		await previewCommand.parseAsync(["node", "preview", "x.yaml", "--inspect", "--mock-parent", "{}"]);
 		stderr.mockRestore();
 		expect(finished()[0]).toMatchObject({ action: "preview", outcome: "failure" });
 		expect(exit).toHaveBeenCalledWith(ExitCode.Failure);

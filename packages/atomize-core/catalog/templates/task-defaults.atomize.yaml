@@ -22,18 +22,18 @@ taskDefaults:
   # customFields are combined by reference name. A Task's own value for the same
   # field wins. Replace this with a custom field that exists in your project.
   customFields:
-    Custom.Example: "${story.title}"
+    Custom.Example: "${parent.title}"
 
 tasks:
   # Receives every default above.
   - id: "implement"
-    title: "Implement: ${story.title}"
+    title: "Implement: ${parent.title}"
     estimationPercent: 50
 
   # Keeps its own assignment and adds its own tag; priority, activity and the
   # custom field still come from taskDefaults, and the tags are combined.
   - id: "review"
-    title: "Review: ${story.title}"
+    title: "Review: ${parent.title}"
     estimationPercent: 30
     assignTo: "@Me"
     tags: ["review"]
@@ -42,7 +42,7 @@ tasks:
   # Opts out of the default assignment with @Unassigned and overrides the
   # default custom field for this Task only.
   - id: "document"
-    title: "Document: ${story.title}"
+    title: "Document: ${parent.title}"
     estimationPercent: 20
     assignTo: "@Unassigned"
     customFields:

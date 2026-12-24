@@ -28,7 +28,7 @@ Atomize Studio does not require the Atomize CLI to be installed. It bundles its 
 2. Choose a Starting Path: start from scratch, clone a Catalog Template, open a local Atomize YAML File, or draft one with AI from a prose description.
 3. Work through the authoring sections and confirm every section validates in **Review**.
 4. Export a downloadable Atomize YAML File, or use **Catalog Install** to add it directly to your Catalog.
-5. Switch to the **Generate** area and choose its independent Preview Source. Run a Mock Preview offline, or review the connected dry run before confirming Task creation against real Stories.
+5. Switch to the **Generate** area and choose its independent Preview Source. Run a Mock Preview offline, or review the connected dry run before confirming Task creation against real Parent Work Items.
 
 ## First Mock Preview
 
@@ -38,11 +38,11 @@ Atomize Studio does not require the Atomize CLI to be installed. It bundles its 
 
 1. Launch Studio and open **Generate** from the sidebar. You do not need a Connection Profile or Copilot sign-in for a Mock Preview.
 2. Under **Preview source**, keep **Catalog** selected and choose **Backend API Development** (`template:backend-api`), the built-in Template supplied with Studio.
-3. Keep **Mock** selected for Mock Preview. The **Mock Story inputs** form is generated from the fields that the selected Template uses.
+3. Keep **Mock** selected for Mock Preview. The **Mock Parent inputs** form is generated from the fields that the selected Template uses.
 
 Preview Source is independent of the Template in the Templates Area. Editing or cloning a Template there does not change what Generate runs. To preview your own changes, save or export the Template first, then choose that file as the Preview Source, or install it to Catalog and select that Catalog item. Use **Change** beside the current source to select another one.
 
-### Enter a small Mock Story
+### Enter a small Mock Parent
 
 Use these values for the built-in Backend API Development Template:
 
@@ -51,20 +51,20 @@ Use these values for the built-in Backend API Development Template:
 | `estimation` | `8` |
 | `type` | `User Story` |
 
-Studio's inputs are individual fields, not a JSON editor. Leave other optional inputs empty. Fields such as the Mock Story's title that this form does not expose use their default values; the title defaults to `Mock Story`.
+Studio's inputs are individual fields, not a JSON editor. Leave other optional inputs empty. Fields such as the Mock Parent's title that this form does not expose use their default values; the title defaults to `Mock Parent`.
 
-Choose **Run Mock Preview**. The Template converts the input estimate of 8 to a 32-hour budget using its example factor of 4. Under **Resolved Tasks**, expect **3 Tasks**, no skipped Tasks, a converted Story budget and Task total of **32 hours**, and 100% allocated. The first Task is **Define API Behavior: Mock Story**. The Task Estimates are 6.5, 16, and 9.5 hours after rounding to half-hour increments. Change the estimate and run again to see the breakdown update.
+Choose **Run Mock Preview**. The Template converts the input estimate of 8 to a 32-hour budget using its example factor of 4. Under **Resolved Tasks**, expect **3 Tasks**, no skipped Tasks, a converted Parent Work Item budget and Task total of **32 hours**, and 100% allocated. The first Task is **Define API Behavior: Mock Parent**. The Task Estimates are 6.5, 16, and 9.5 hours after rounding to half-hour increments. Change the estimate and run again to see the breakdown update.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../packages/website/public/studio/mock-preview-dark.png">
-  <img alt="Studio Generate Area with Backend API Development selected independently as the Preview Source, Mock Story inputs on the left, and three resolved Tasks on the right." src="../packages/website/public/studio/mock-preview-light.png">
+  <img alt="Studio Generate Area with Backend API Development selected independently as the Preview Source, Mock Parent inputs on the left, and three resolved Tasks on the right." src="../packages/website/public/studio/mock-preview-light.png">
 </picture>
 
 Mock Preview uses the bundled companion process to evaluate the Template offline. It does not query Azure DevOps or create Work Items. No separate CLI installation is needed.
 
 ### Continue from your first preview
 
-To create or adapt a Template, use the [Starting Paths](#starting-paths). To work with real Stories, add a Connection Profile in [Global Settings](#global-settings) (see [Studio profile setup](./Auth-Guide.md#atomize-studio) and [required permissions](./Auth-Guide.md#required-permissions)), choose its Work Project, and follow the [Generate Area](#generate-area) guide. Studio shows a Live Preview of the connected dry run, then Live Execution Confirmation, before creating any Tasks.
+To create or adapt a Template, use the [Starting Paths](#starting-paths). To work with real Parent Work Items, add a Connection Profile in [Global Settings](#global-settings) (see [Studio profile setup](./Auth-Guide.md#atomize-studio) and [required permissions](./Auth-Guide.md#required-permissions)), choose its Work Project, and follow the [Generate Area](#generate-area) guide. Studio shows a Live Preview of the connected dry run, then Live Execution Confirmation, before creating any Tasks.
 
 <!-- /atomize:section -->
 
@@ -141,23 +141,23 @@ The authoring surface is organised into sections: Basic Info, Filter, Tasks, Est
 | Section | What to edit |
 | --- | --- |
 | Basic Info | Name, description, category, author, tags, and Version. Version is the author's Revision, distinct from the Format Version. |
-| Filter | Which Stories the Template selects: Work Item Types, States, paths, tags, assignment, or a saved query. Enter values manually when working offline. |
+| Filter | Which Parent Work Items the Template selects: Work Item Types, States, paths, tags, assignment, or a saved query. Enter values manually when working offline. |
 | Tasks | Add task definitions, select one to edit its title, description, estimate, conditions, dependencies, and fields, or drag its handle to change generation order. |
-| Estimation | How a Story Estimate becomes Task Estimates, including conversion and allocation. |
+| Estimation | How a Parent Estimate becomes Task Estimates, including conversion and allocation. |
 | Validation | The Template's validation policy, including percentage totals and Task count constraints. |
 | Metadata | Estimation guidelines and Template Notes for the team maintaining the Template. |
 | Review | The complete YAML and actions to copy, export, save, or install it. |
 
 Use the field's **ⓘ** button for exact requirements in the Schema Reference, then **Back** to resume editing. Section status indicators show what still needs attention; you can revisit sections before Review. See the [Schema Reference](https://atomize-docs.pages.dev/schema) for field shapes and defaults rather than copying them into this guide.
 
-The **Estimation** section follows the estimate in four steps, with a live preview that splits a sample Story Estimate across your tasks:
+The **Estimation** section follows the estimate in four steps, with a live preview that splits a sample Parent Estimate across your tasks:
 
-1. **Read the Story Estimate:** use the platform default fields, or pick the Story field that holds the size.
+1. **Read the Parent Estimate:** use the platform default fields, or pick the Parent field that holds the size.
 2. **Convert it to Task hours:** one-to-one, a factor, or a table. A table can also accept fractional sizes such as `0.3XL`. This step also sets rounding, the minimum Task Estimate, and what happens when the tasks don't add up to 100% (`normalize`).
 3. **Write the Task Estimates:** use the platform defaults, or set a custom task type and target fields.
-4. **When a Story's estimate can't be used:** leave the estimates blank (the default), skip the Story, or use a default Story Estimate.
+4. **When a Parent's estimate can't be used:** leave the estimates blank (the default), skip the Parent Work Item, or use a default Parent Estimate.
 
-With a Connection Profile selected, the field choices are searchable lists from your project. They are filtered to fields that can hold an estimate, using the same rules as the CLI. When the Story field is a picklist, its values seed the conversion table, and any row that isn't one of them is flagged. "Enter a reference name instead" lets you type a field that isn't listed. In the Filter section, a saved query asks which work item types it returns. Those types are used for field lookups only, and saving isn't blocked without them.
+With a Connection Profile selected, the field choices are searchable lists from your project. They are filtered to fields that can hold an estimate, using the same rules as the CLI. When the Parent field is a picklist, its values seed the conversion table, and any row that isn't one of them is flagged. "Enter a reference name instead" lets you type a field that isn't listed. In the Filter section, a saved query asks which work item types it returns. Those types are used for field lookups only, and saving isn't blocked without them.
 
 In the **Tasks** section, a task's **Copies** field sets its [`repeat`](https://atomize-docs.pages.dev/schema#template.tasks[].repeat): the task creates that many identical Tasks, and the outline shows a ×N badge. A repeated task can't have dependencies, so Studio removes its own and flags any task that depends on it. The percentage total counts every copy. **Maximum copies per task**, under Task count in the **Validation** section, raises the limit of 20.
 
@@ -283,20 +283,20 @@ The Catalog Area is the single place to browse the Catalog: Templates and Mixins
 
 <!-- atomize:section studio-generate -->
 
-The Generate Area runs a Template against a Mock Story or real Stories. Its toggle switches between **🧪 Mock** and **🚀 Live**.
+The Generate Area runs a Template against a Mock Parent or real Parent Work Items. Its toggle switches between **🧪 Mock** and **🚀 Live**.
 
 - **Preview Source**: the Template a Generate run uses: a Catalog Template (browsed the same way as Catalog Clone; Mixins are excluded since they can't stand alone) or a local Atomize YAML File. It's independent of whatever you're currently authoring in the Templates area: picking a Preview Source never loads it into the authoring surface, and editing your in-progress Template has no effect on it.
-- **Generate Scope**: which Stories a run processes. You either pick specific Stories that match the Preview Source Template's filter, fetched through the current Work Project Setting, or run against the Template's whole filter as a full batch. This is chosen fresh for each run.
-- **Mock Preview**: runs offline against a Mock Story you supply, with no platform connection and no Task creation.
-- **Live Preview**: a dry run against the real Stories in the Generate Scope. It reads Azure DevOps and creates nothing.
+- **Generate Scope**: which Parent Work Items a run processes. You either pick specific Parent Work Items that match the Preview Source Template's filter, fetched through the current Work Project Setting, or run against the Template's whole filter as a full batch. This is chosen fresh for each run.
+- **Mock Preview**: runs offline against a Mock Parent you supply, with no platform connection and no Task creation.
+- **Live Preview**: a dry run against the real Parent Work Items in the Generate Scope. It reads Azure DevOps and creates nothing.
 - **Live Execution Confirmation**: shown before every execution that would create Tasks. It defaults to not proceeding, and there is no way to bypass it for the rest of the session: this mirrors the CLI's per-invocation `LIVE MODE` confirmation.
 
-### Generate Tasks from real Stories
+### Generate Tasks from real Parent Work Items
 
 1. Choose a Connection Profile as your Work project in [Global Settings](#global-settings). See [Work Project Setting](#work-project-setting).
 2. In the Generate Area, choose a Preview Source, then switch the toggle to **🚀 Live**. Live runs move through three steps: **Scope**, **Preview**, and **Execute**.
-3. **Scope**: choose **Browse Stories** to pick specific Stories, or **Use Template filter** to run against every Story the Template's filter matches. Browse Stories lists the Stories that match the Template's filter; search by title or ID, tick the ones you want, and choose **Continue →**.
-4. **Preview**: Studio runs the Live Preview and marks it **DRY RUN: nothing has been created yet**. It lists each Story in scope with the Tasks it will get and their estimates, shows any Story that can't be generated and why, and totals the Stories and Tasks. Choose **← Back** to change the scope, or **Continue to Execute →**.
+3. **Scope**: choose **Browse Parent Work Items** to pick specific Parent Work Items, or **Use Template filter** to run against every Parent Work Item the Template's filter matches. Browse Parent Work Items lists the Parent Work Items that match the Template's filter; search by title or ID, tick the ones you want, and choose **Continue →**.
+4. **Preview**: Studio runs the Live Preview and marks it **DRY RUN: nothing has been created yet**. It lists each Parent Work Item in scope with the Tasks it will get and their estimates, shows any Parent Work Item that can't be generated and why, and totals the Parent Work Items and Tasks. Parent Work Items with Atomize-created Tasks also show their [Plan Drift](./Workflows.md#plan-drift), including those `excludeIfHasTasks` skipped, which are listed separately. Choose **← Back** to change the scope, or **Continue to Execute →**.
 5. **Execute**: Live Execution Confirmation shows the scope, the platform and Work project, and the number of Tasks to create. Tick the acknowledgement that this creates real Work Items in Azure DevOps, then choose **Execute: create Work Items**. **Cancel** returns to the Preview step without creating anything.
 
 Tasks are created only after step 5.
@@ -308,17 +308,17 @@ Tasks are created only after step 5.
 
 ### Follow progress or cancel
 
-While Tasks are created, Studio shows which Stories are in progress and how many are done, and lists each finished Story as it completes. **Cancel run**, at the top of the progress, stops starting new work: Studio shows **Stopping** until the requests already sent come back, then the result. A run that makes no progress for six minutes stops the same way. A Story that was being processed when the run stopped keeps the Tasks it already has. The result lists it with how many of its Tasks were created, and the Stories that weren't started, all ticked: **Finish selected Stories** resumes them in one run. Anything already created in Azure DevOps is not rolled back. See [A Run Stopped Part-Way](./Workflows.md#a-run-stopped-part-way).
+While Tasks are created, Studio shows which Parent Work Items are in progress and how many are done, and lists each finished Parent Work Item as it completes. **Cancel run**, at the top of the progress, stops starting new work: Studio shows **Stopping** until the requests already sent come back, then the result. A run that makes no progress for six minutes stops the same way. A Parent Work Item that was being processed when the run stopped keeps the Tasks it already has. The result lists it with how many of its Tasks were created, and the Parent Work Items that weren't started, all ticked: **Finish selected Parent Work Items** resumes them in one run. Anything already created in Azure DevOps is not rolled back. See [A Run Stopped Part-Way](./Workflows.md#a-run-stopped-part-way).
 
 ### Review results and recover
 
-The result lists each Story with the Tasks created for it; Story and Task numbers link to the Work Items in Azure DevOps. A failed Story shows its error.
+The result lists each Parent Work Item with the Tasks created for it; Parent Work Item and Task numbers link to the Work Items in Azure DevOps. A failed Parent Work Item shows its error.
 
-Studio stops at the first failing Story: Stories already being processed (up to 10 at once) still finish, but no further Story is started, and the result reads **Partially completed**. A run that fails or is cancelled shows what was created before it stopped. When `excludeIfHasTasks` skips a Story that looks partly created, the Preview lists it unticked: tick it and choose **Include in this run** to preview it with the other Stories, creating only its missing Tasks. To finish Stories yourself, tick **Finish partly created Stories** in the Story browser, which then lists Stories with or without Tasks: the Preview shows each Story's Tasks that already exist and creates only the missing ones. **Try again** returns to the Preview step, and **← New run** goes back to the Scope step to start another run. Story and Task numbers open in your browser. Check the result first. To remove a run's Tasks, see [Undo a Generation Run](#undo-a-generation-run).
+Studio stops at the first failing Parent Work Item: Parent Work Items already being processed (up to 10 at once) still finish, but no further Parent Work Item is started, and the result reads **Partially completed**. A run that fails or is cancelled shows what was created before it stopped. When `excludeIfHasTasks` skips a Parent Work Item that looks partly created, the Preview lists it unticked: tick it and choose **Include in this run** to preview it with the other Parent Work Items, creating only its missing Tasks. To finish Parent Work Items yourself, tick **Finish partly created Parent Work Items** in the Work Item Browser, which then lists Parent Work Items with or without Tasks: the Preview shows each Parent's Tasks that already exist and creates only the missing ones. **Try again** returns to the Preview step, and **← New run** goes back to the Scope step to start another run. Parent Work Item and Task numbers open in your browser. Check the result first. To remove a run's Tasks, see [Undo a Generation Run](#undo-a-generation-run).
 
 ### Undo a Generation Run
 
-The **Runs** area in the sidebar (beside Generate and Catalog) shows **Recent Generation Runs**: it lists the runs the Work project's account made in the last 30 days, newest first, each with its Template, Stories, Task count and an Undo button. **Refresh** reloads it and **Look further back** widens it to 3 months, then a year. The result of a Live run offers the same Undo without leaving Generate. Runs is always in the sidebar; if no Work project is connected, or its platform doesn't support Undo, the area says so and offers a button to connect or switch Work project.
+The **Runs** area in the sidebar (beside Generate and Catalog) shows **Recent Generation Runs**: it lists the runs the Work project's account made in the last 30 days, newest first, each with its Template, Parent Work Items, Task count and an Undo button. **Refresh** reloads it and **Look further back** widens it to 3 months, then a year. The result of a Live run offers the same Undo without leaving Generate. Runs is always in the sidebar; if no Work project is connected, or its platform doesn't support Undo, the area says so and offers a button to connect or switch Work project.
 
 Undo opens a preview of the Tasks that will be removed and the Tasks that will be kept, each kept Task with the reason (someone else created it, or it changed after creation). Nothing is removed until you choose **Remove *N* Tasks**. **Cancel** while removing stops starting new deletes, and the Tasks it didn't reach are listed as **Not reached**. Removed Tasks go to the Azure DevOps Recycle Bin, and Undo needs the **Delete and restore work items** permission. See [Undo A Generation Run](./Workflows.md#undo-a-generation-run) for the rules and the marker on each Task.
 

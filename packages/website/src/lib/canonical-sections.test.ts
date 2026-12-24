@@ -72,7 +72,7 @@ describe("canonical guide rendering", () => {
     expect(code).toContain("<strong>Cancel run</strong> beside the spinner");
     expect(document.querySelector('img.themed-screenshot-light[src="/vscode/generate-dry-run-light.png"]')).not.toBeNull();
     expect(document.querySelector('img.themed-screenshot-dark[src="/vscode/generate-confirmation-dark.png"]')?.getAttribute("alt")).toContain("confirmation dialog");
-    expect(document.querySelector('a[href="/vscode/generate/#choose-stories"]')).not.toBeNull();
+    expect(document.querySelector('a[href="/vscode/generate/#choose-parent-work-items"]')).not.toBeNull();
     expect(document.querySelectorAll("ol").length).toBe(2);
   });
 
@@ -109,7 +109,7 @@ describe("canonical guide rendering", () => {
     const renderer = await createMarkdownProcessor({ remarkPlugins: [canonicalSections] });
     const { code } = await renderer.render("<!-- atomize:include template-estimation -->");
     const { document } = parseHTML(code);
-    for (const term of ["Story Estimate", "Task Estimate", "Estimation Conversion", "Unresolvable Story Estimate", "Estimation Field Mapping"]) expect(code).toContain(term);
+    for (const term of ["Parent Estimate", "Task Estimate", "Estimation Conversion", "Unresolvable Parent Estimate", "Estimation Field Mapping"]) expect(code).toContain(term);
     for (const policy of ["warn", "skip", "use-default"]) expect([...document.querySelectorAll("td code")].some(cell => cell.textContent === policy)).toBe(true);
     expect(document.querySelector('a[href="/reference/templates/estimation/#task-creation"]')).not.toBeNull();
     expect(canonicalGuideUrl("docs/Template-Reference.md", "repeated-tasks")).toBe("/reference/templates/tasks/#repeated-tasks");
@@ -129,7 +129,7 @@ describe("canonical guide rendering", () => {
     for (const text of ["Offline Validation", "Online Validation", "doesn't make validation stricter", "Could not validate project references against ADO"]) expect(code).toContain(text);
     expect(parseHTML(code).document.querySelector('a[href="/validation/"]')).not.toBeNull();
     expect(canonicalGuideUrl("docs/Common-Validation-Errors.md")).toBe("/validation/errors/");
-    expect(canonicalGuideUrl("docs/Workflows.md", "no-stories-found")).toBe("/troubleshooting/#no-stories-found");
+    expect(canonicalGuideUrl("docs/Workflows.md", "no-parent-work-items-found")).toBe("/troubleshooting/#no-parent-work-items-found");
   });
 
   test("a sub-anchor of a section published at a fragment route keeps one fragment", () => {

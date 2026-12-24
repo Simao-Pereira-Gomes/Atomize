@@ -59,7 +59,7 @@ export interface TaskWriter {
   readonly createsDependencyLinksWithTasks?: boolean;
   /** How many Tasks the platform creates at once; generation uses it when it schedules Tasks itself (default 5). */
   readonly taskConcurrency?: number;
-  /** True when generation should create each Story's Tasks with createTasksInBatch. */
+  /** True when generation should create each Parent's Tasks with createTasksInBatch. */
   readonly createsTasksInBatch?: boolean;
   /**
    * Creates the Tasks in as few requests as the platform allows, each with its parent link and its

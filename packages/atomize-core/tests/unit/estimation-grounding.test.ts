@@ -33,7 +33,7 @@ describe("buildEstimationGrounding", () => {
 
   test("carries the platform's default estimation mapping", () => {
     expect(grounding.defaults).toEqual({
-      storyEstimateFields: [...AZURE_DEVOPS_ESTIMATION_DEFAULTS.storyEstimateFields],
+      parentEstimateFields: [...AZURE_DEVOPS_ESTIMATION_DEFAULTS.parentEstimateFields],
       taskWorkItemType: "Task",
       taskEstimateFields: [...AZURE_DEVOPS_ESTIMATION_DEFAULTS.taskEstimateFields],
       unitLabel: "hours",
@@ -41,14 +41,14 @@ describe("buildEstimationGrounding", () => {
     });
   });
 
-  test("lists writable numeric and single-line text Story fields, custom first, excluding System.*, read-only and multi-line", () => {
-    expect(grounding.storyEstimateFieldsByWorkItemType["User Story"]?.map((f) => f.referenceName)).toEqual([
+  test("lists writable numeric and single-line text Parent fields, custom first, excluding System.*, read-only and multi-line", () => {
+    expect(grounding.parentEstimateFieldsByWorkItemType["User Story"]?.map((f) => f.referenceName)).toEqual([
       "Custom.Points",
       "Custom.SizeText",
       "Custom.TShirtSize",
       "Microsoft.VSTS.Scheduling.StoryPoints",
     ]);
-    expect(grounding.storyEstimateFieldsByWorkItemType["User Story"]?.find((f) => f.referenceName === "Custom.TShirtSize")).toEqual({
+    expect(grounding.parentEstimateFieldsByWorkItemType["User Story"]?.find((f) => f.referenceName === "Custom.TShirtSize")).toEqual({
       referenceName: "Custom.TShirtSize",
       name: "Custom.TShirtSize",
       type: "string",
@@ -61,11 +61,11 @@ describe("buildEstimationGrounding", () => {
     const process = buildEstimationGrounding(AZURE_DEVOPS_ESTIMATION_DEFAULTS, {
       "User Story": [field("MyCompany.TShirtSize", { isCustom: false, isPicklist: true, allowedValues: ["S", "L"] })],
     });
-    expect(process.storyEstimateFieldsByWorkItemType["User Story"]?.map((f) => f.referenceName)).toEqual(["MyCompany.TShirtSize"]);
+    expect(process.parentEstimateFieldsByWorkItemType["User Story"]?.map((f) => f.referenceName)).toEqual(["MyCompany.TShirtSize"]);
   });
 
   test("leaves out the child Task type and types with no estimate-capable fields", () => {
-    expect(Object.keys(grounding.storyEstimateFieldsByWorkItemType)).toEqual(["User Story"]);
+    expect(Object.keys(grounding.parentEstimateFieldsByWorkItemType)).toEqual(["User Story"]);
   });
 });
 

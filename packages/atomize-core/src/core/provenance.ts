@@ -33,6 +33,11 @@ export function templateSourceOf(source: string): TemplateSource {
   return source.startsWith(CATALOG_PREFIX) ? { kind: "catalog", ref: source.slice(CATALOG_PREFIX.length) } : { kind: "file" };
 }
 
+/** The Template a run records on its Tasks: its Catalog ref, or the Template's name when it came from a file. */
+export function provenanceTemplateOf(source: TemplateSource | undefined, templateName: string): ProvenanceTemplate {
+  return source?.kind === "catalog" ? { kind: "catalog", ref: source.ref } : { kind: "file", name: templateName };
+}
+
 const SEPARATOR = " · ";
 const PREFIX = "Atomize ";
 

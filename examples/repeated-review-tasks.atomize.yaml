@@ -20,12 +20,12 @@ filter:
 
 tasks:
   - id: "design"
-    title: "Design: ${story.title}"
+    title: "Design: ${parent.title}"
     estimationPercent: 10
     activity: "Design"
 
   - id: "implement"
-    title: "Implement: ${story.title}"
+    title: "Implement: ${parent.title}"
     estimationPercent: 50
     activity: "Development"
     dependsOn: ["design"]

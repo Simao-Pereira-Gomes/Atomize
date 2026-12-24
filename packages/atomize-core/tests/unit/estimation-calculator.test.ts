@@ -7,7 +7,7 @@ import type { EstimationConfig, TaskDefinition, TaskTemplate } from "@sppg2001/a
 
 /** The calculator's estimate, called with the arguments these tests were written around. */
 function calculateTasks(
-  story: WorkItem,
+  parent: WorkItem,
   connectUserEmail: string,
   tasks: TaskDefinition[],
   estimation?: EstimationConfig,
@@ -15,14 +15,14 @@ function calculateTasks(
   fieldMapping?: Parameters<EstimationCalculator["estimate"]>[1]["fieldMapping"],
   taskEstimationRange?: NonNullable<TaskTemplate["validation"]>["taskEstimationRange"],
 ) {
-  return new EstimationCalculator().estimate(story, { tasks, connectUserEmail, estimation, forceNormalize, fieldMapping, taskEstimationRange });
+  return new EstimationCalculator().estimate(parent, { tasks, connectUserEmail, estimation, forceNormalize, fieldMapping, taskEstimationRange });
 }
 
 describe("EstimationCalculator", () => {
 
-  const mockStory: WorkItem = {
+  const mockParent: WorkItem = {
     id: "STORY-001",
-    title: "Test Story",
+    title: "Test Parent Work Item",
     type: "User Story",
     state: "New",
     estimation: 10,
@@ -38,8 +38,8 @@ describe("EstimationCalculator", () => {
       ];
 
       const { calculatedTasks: calculated } = calculateTasks(
-        mockStory,
-        mockStory.assignedTo ?? "",
+        mockParent,
+        mockParent.assignedTo ?? "",
         tasks
       );
 
@@ -56,8 +56,8 @@ describe("EstimationCalculator", () => {
       ];
 
       const { calculatedTasks: calculated } = calculateTasks(
-        mockStory,
-        mockStory.assignedTo ?? "",
+        mockParent,
+        mockParent.assignedTo ?? "",
         tasks
       );
 
@@ -66,7 +66,7 @@ describe("EstimationCalculator", () => {
     });
 
     test("should round estimations according to strategy (half-point precision)", () => {
-      const story = { ...mockStory, estimation: 10 };
+      const parent = { ...mockParent, estimation: 10 };
       const tasks: TaskDefinition[] = [
         { title: "Task", estimationPercent: 33 }, // 3.3
         { title: "Filler", estimationPercent: 67 },
@@ -78,8 +78,8 @@ describe("EstimationCalculator", () => {
         rounding: "nearest",
       };
       const { calculatedTasks: nearest } = calculateTasks(
-        story,
-        mockStory.assignedTo ?? "",
+        parent,
+        mockParent.assignedTo ?? "",
         tasks,
         nearestConfig
       );
@@ -91,8 +91,8 @@ describe("EstimationCalculator", () => {
         rounding: "up",
       };
       const { calculatedTasks: up } = calculateTasks(
-        story,
-        mockStory.assignedTo ?? "",
+        parent,
+        mockParent.assignedTo ?? "",
         tasks,
         upConfig
       );
@@ -104,8 +104,8 @@ describe("EstimationCalculator", () => {
         rounding: "down",
       };
       const { calculatedTasks: down } = calculateTasks(
-        story,
-        mockStory.assignedTo ?? "",
+        parent,
+        mockParent.assignedTo ?? "",
         tasks,
         downConfig
       );
@@ -115,7 +115,7 @@ describe("EstimationCalculator", () => {
     test("should preserve small percentage values with half-point rounding", () => {
       // This test verifies the fix for the issue where small percentages
       // resulted in 0 estimation (e.g., 2 story points * 5% = 0.1 -> 0)
-      const story = { ...mockStory, estimation: 2 };
+      const parent = { ...mockParent, estimation: 2 };
       const tasks: TaskDefinition[] = [
         { title: "Wiki Task", estimationPercent: 5 }, // 2 * 0.05 = 0.1
         { title: "Filler", estimationPercent: 95 },
@@ -126,8 +126,8 @@ describe("EstimationCalculator", () => {
         rounding: "nearest",
       };
       const { calculatedTasks: calculated } = calculateTasks(
-        story,
-        mockStory.assignedTo ?? "",
+        parent,
+        mockParent.assignedTo ?? "",
         tasks,
         config
       );
@@ -142,8 +142,8 @@ describe("EstimationCalculator", () => {
         minimumTaskEstimate: 0.5,
       };
       const { calculatedTasks: calculatedWithMin } = calculateTasks(
-        story,
-        mockStory.assignedTo ?? "",
+        parent,
+        mockParent.assignedTo ?? "",
         tasks,
         configWithMin
       );
@@ -151,7 +151,7 @@ describe("EstimationCalculator", () => {
     });
 
     test("should apply minimum task points", () => {
-      const story = { ...mockStory, estimation: 10 };
+      const parent = { ...mockParent, estimation: 10 };
       const tasks: TaskDefinition[] = [
         { title: "Small Task", estimationPercent: 3 }, // 0.3 points
         { title: "Filler", estimationPercent: 97 },
@@ -166,8 +166,8 @@ describe("EstimationCalculator", () => {
       };
 
       const { calculatedTasks: calculated } = calculateTasks(
-        story,
-        mockStory.assignedTo ?? "",
+        parent,
+        mockParent.assignedTo ?? "",
         tasks,
         config
       );
@@ -176,12 +176,12 @@ describe("EstimationCalculator", () => {
     });
 
     test("should honour the deprecated minimumTaskPoints when minimumTaskEstimate is absent", () => {
-      const story = { ...mockStory, estimation: 10 };
+      const parent = { ...mockParent, estimation: 10 };
       const tasks: TaskDefinition[] = [
         { title: "Small Task", estimationPercent: 3 },
         { title: "Filler", estimationPercent: 97 },
       ];
-      const { calculatedTasks } = calculateTasks(story, "", tasks, {
+      const { calculatedTasks } = calculateTasks(parent, "", tasks, {
         strategy: "percentage",
         rounding: "nearest",
         minimumTaskPoints: 0.5,
@@ -190,12 +190,12 @@ describe("EstimationCalculator", () => {
     });
 
     test("should prefer minimumTaskEstimate over the deprecated minimumTaskPoints", () => {
-      const story = { ...mockStory, estimation: 10 };
+      const parent = { ...mockParent, estimation: 10 };
       const tasks: TaskDefinition[] = [
         { title: "Small Task", estimationPercent: 3 },
         { title: "Filler", estimationPercent: 97 },
       ];
-      const { calculatedTasks } = calculateTasks(story, "", tasks, {
+      const { calculatedTasks } = calculateTasks(parent, "", tasks, {
         strategy: "percentage",
         rounding: "nearest",
         minimumTaskEstimate: 1,
@@ -216,19 +216,19 @@ describe("EstimationCalculator", () => {
       ];
 
       const { calculatedTasks: calculated } = calculateTasks(
-        mockStory,
-        mockStory.assignedTo ?? "",
+        mockParent,
+        mockParent.assignedTo ?? "",
         tasks
       );
 
-      // Should only calculate non-conditional tasks (story has no "frontend" tag)
+      // Should only calculate non-conditional tasks (Parent Work Item has no "frontend" tag)
       expect(calculated).toHaveLength(2);
       expect(calculated[0]?.title).toBe("Task 1");
       expect(calculated[1]?.title).toBe("Task 2");
     });
 
     test("should include conditional tasks when condition is met", () => {
-      const story = { ...mockStory, estimation: 1 };
+      const parent = { ...mockParent, estimation: 1 };
       const tasks: TaskDefinition[] = [
         { title: "Task 1", estimationPercent: 50 },
         {
@@ -244,12 +244,12 @@ describe("EstimationCalculator", () => {
       ];
 
       const { calculatedTasks: calculated } = calculateTasks(
-        story,
-        story.assignedTo ?? "",
+        parent,
+        parent.assignedTo ?? "",
         tasks
       );
 
-      // story.estimation = 1, so only "Low Estimation Task" condition passes
+      // parent.estimation = 1, so only "Low Estimation Task" condition passes
       expect(calculated).toHaveLength(2);
       expect(calculated[0]?.title).toBe("Task 1");
       expect(calculated[1]?.title).toBe("Low Estimation Task");
@@ -268,8 +268,8 @@ describe("EstimationCalculator", () => {
       ];
 
       const { calculatedTasks: calculated } = calculateTasks(
-        mockStory,
-        mockStory.assignedTo ?? "",
+        mockParent,
+        mockParent.assignedTo ?? "",
         tasks
       );
 
@@ -281,8 +281,8 @@ describe("EstimationCalculator", () => {
     });
 
     test("should inherit iteration from parent", () => {
-      const storyWithIteration: WorkItem = {
-        ...mockStory,
+      const parentWithIteration: WorkItem = {
+        ...mockParent,
         iteration: "Project\\Sprint 1",
       };
 
@@ -294,8 +294,8 @@ describe("EstimationCalculator", () => {
       ];
 
       const { calculatedTasks: calculated } = calculateTasks(
-        storyWithIteration,
-        storyWithIteration.assignedTo ?? "",
+        parentWithIteration,
+        parentWithIteration.assignedTo ?? "",
         tasks
       );
 
@@ -308,23 +308,23 @@ describe("EstimationCalculator", () => {
       ];
 
       const { calculatedTasks: calculated } = calculateTasks(
-        mockStory,
-        mockStory.assignedTo ?? "",
+        mockParent,
+        mockParent.assignedTo ?? "",
         tasks
       );
 
       expect(calculated[0]?.assignTo).toBe("john@example.com");
     });
 
-    test("should handle story with no estimation", () => {
-      const storyNoEstimation = { ...mockStory, estimation: 0 };
+    test("should handle Parent Work Item with no estimation", () => {
+      const parentNoEstimation = { ...mockParent, estimation: 0 };
       const tasks: TaskDefinition[] = [
         { title: "Task", estimationPercent: 50 },
       ];
 
       const { calculatedTasks: calculated } = calculateTasks(
-        storyNoEstimation,
-        storyNoEstimation.assignedTo ?? "",
+        parentNoEstimation,
+        parentNoEstimation.assignedTo ?? "",
         tasks
       );
 
@@ -333,33 +333,33 @@ describe("EstimationCalculator", () => {
   });
 
   describe("estimation summary", () => {
-    const summaryOf = (story: WorkItem, tasks: TaskDefinition[]) => calculateTasks(story, "", tasks).summary;
+    const summaryOf = (parent: WorkItem, tasks: TaskDefinition[]) => calculateTasks(parent, "", tasks).summary;
 
-    test("sums the Task Estimates and compares them with the Story Estimate", () => {
-      const summary = summaryOf({ ...mockStory, estimation: 10 }, [{ title: "T1", estimationFixed: 3 }, { title: "T2", estimationFixed: 5 }, { title: "T3", estimationFixed: 2 }]);
-      expect(summary).toEqual({ storyEstimation: 10, totalTaskEstimation: 10, difference: 0, percentageUsed: 100 });
+    test("sums the Task Estimates and compares them with the Parent Estimate", () => {
+      const summary = summaryOf({ ...mockParent, estimation: 10 }, [{ title: "T1", estimationFixed: 3 }, { title: "T2", estimationFixed: 5 }, { title: "T3", estimationFixed: 2 }]);
+      expect(summary).toEqual({ parentEstimation: 10, totalTaskEstimation: 10, difference: 0, percentageUsed: 100 });
     });
 
     test("reports the difference and the share used", () => {
-      const summary = summaryOf({ ...mockStory, estimation: 10 }, [{ title: "T1", estimationFixed: 3 }, { title: "T2", estimationFixed: 4 }]);
+      const summary = summaryOf({ ...mockParent, estimation: 10 }, [{ title: "T1", estimationFixed: 3 }, { title: "T2", estimationFixed: 4 }]);
       expect(summary.totalTaskEstimation).toBe(7);
       expect(summary.difference).toBe(3);
       expect(summary.percentageUsed).toBe(70);
     });
 
     test("counts a Task with no estimate as zero", () => {
-      expect(summaryOf({ ...mockStory, estimation: undefined }, [{ title: "T1", estimationFixed: 3 }, { title: "T2", estimationPercent: 50 }]).totalTaskEstimation).toBe(3);
+      expect(summaryOf({ ...mockParent, estimation: undefined }, [{ title: "T1", estimationFixed: 3 }, { title: "T2", estimationPercent: 50 }]).totalTaskEstimation).toBe(3);
     });
 
-    test("uses nothing of a Story with no estimation", () => {
-      expect(summaryOf({ ...mockStory, estimation: 0 }, [{ title: "T1", estimationFixed: 3 }]).percentageUsed).toBe(0);
+    test("uses nothing of a Parent Work Item with no estimation", () => {
+      expect(summaryOf({ ...mockParent, estimation: 0 }, [{ title: "T1", estimationFixed: 3 }]).percentageUsed).toBe(0);
     });
   });
 
   describe("distribution warnings", () => {
-    const warningsOf = (tasks: TaskDefinition[]) => calculateTasks({ ...mockStory, estimation: 10 }, "", tasks).warnings;
+    const warningsOf = (tasks: TaskDefinition[]) => calculateTasks({ ...mockParent, estimation: 10 }, "", tasks).warnings;
 
-    test("none when the Task Estimates add up to the Story Estimate", () => {
+    test("none when the Task Estimates add up to the Parent Estimate", () => {
       expect(warningsOf([{ title: "T1", estimationFixed: 5 }, { title: "T2", estimationFixed: 5 }])).toEqual([]);
     });
 
@@ -378,8 +378,8 @@ describe("EstimationCalculator", () => {
 
   describe("calculateTasksWithSkipped - normalization after filtering", () => {
     test("should normalize estimations when tasks are filtered out by conditions", () => {
-      const storyWithTags: WorkItem = {
-        ...mockStory,
+      const parentWithTags: WorkItem = {
+        ...mockParent,
         estimation: 10,
         tags: ["frontend"],
       };
@@ -396,8 +396,8 @@ describe("EstimationCalculator", () => {
       ];
 
       const result = calculateTasks(
-        storyWithTags,
-        storyWithTags.assignedTo ?? "",
+        parentWithTags,
+        parentWithTags.assignedTo ?? "",
         tasks
       );
 
@@ -427,8 +427,8 @@ describe("EstimationCalculator", () => {
     });
 
     test("should normalize to 100% when multiple tasks are filtered out", () => {
-      const storyWithoutBackend: WorkItem = {
-        ...mockStory,
+      const parentWithoutBackend: WorkItem = {
+        ...mockParent,
         estimation: 8,
         tags: ["frontend"],
       };
@@ -449,8 +449,8 @@ describe("EstimationCalculator", () => {
       ];
 
       const result = calculateTasks(
-        storyWithoutBackend,
-        storyWithoutBackend.assignedTo ?? "",
+        parentWithoutBackend,
+        parentWithoutBackend.assignedTo ?? "",
         tasks
       );
 
@@ -473,8 +473,8 @@ describe("EstimationCalculator", () => {
     });
 
     test("should not normalize if no tasks are skipped", () => {
-      const story: WorkItem = {
-        ...mockStory,
+      const parent: WorkItem = {
+        ...mockParent,
         estimation: 10,
       };
 
@@ -484,8 +484,8 @@ describe("EstimationCalculator", () => {
       ];
 
       const result = calculateTasks(
-        story,
-        story.assignedTo ?? "",
+        parent,
+        parent.assignedTo ?? "",
         tasks
       );
 
@@ -497,8 +497,8 @@ describe("EstimationCalculator", () => {
     });
 
     test("should handle when all but one task is filtered out", () => {
-      const storyWithoutBackend: WorkItem = {
-        ...mockStory,
+      const parentWithoutBackend: WorkItem = {
+        ...mockParent,
         estimation: 5,
         tags: ["frontend"],
       };
@@ -518,8 +518,8 @@ describe("EstimationCalculator", () => {
       ];
 
       const result = calculateTasks(
-        storyWithoutBackend,
-        storyWithoutBackend.assignedTo ?? "",
+        parentWithoutBackend,
+        parentWithoutBackend.assignedTo ?? "",
         tasks
       );
 
@@ -530,8 +530,8 @@ describe("EstimationCalculator", () => {
     });
 
     test("should distribute equally if remaining tasks have zero estimation", () => {
-      const story: WorkItem = {
-        ...mockStory,
+      const parent: WorkItem = {
+        ...mockParent,
         estimation: 9,
         tags: ["test"],
       };
@@ -547,8 +547,8 @@ describe("EstimationCalculator", () => {
       ];
 
       const result = calculateTasks(
-        story,
-        story.assignedTo ?? "",
+        parent,
+        parent.assignedTo ?? "",
         tasks
       );
 
@@ -565,8 +565,8 @@ describe("EstimationCalculator", () => {
     });
 
     test("should handle complex condition scenarios with proper normalization", () => {
-      const story: WorkItem = {
-        ...mockStory,
+      const parent: WorkItem = {
+        ...mockParent,
         estimation: 13,
         tags: ["frontend", "api"],
         customFields: {
@@ -591,8 +591,8 @@ describe("EstimationCalculator", () => {
       ];
 
       const result = calculateTasks(
-        story,
-        story.assignedTo ?? "",
+        parent,
+        parent.assignedTo ?? "",
         tasks
       );
 
@@ -615,7 +615,7 @@ describe("EstimationCalculator", () => {
 
   describe("estimationPercentCondition", () => {
     test("should use the first matching condition's percent", () => {
-      const story = { ...mockStory, estimation: 10 };
+      const parent = { ...mockParent, estimation: 10 };
       const tasks: TaskDefinition[] = [
         {
           title: "Task",
@@ -627,14 +627,14 @@ describe("EstimationCalculator", () => {
         { title: "Filler", estimationPercent: 40 },
       ];
 
-      const { calculatedTasks: calculated } = calculateTasks(story, "", tasks);
+      const { calculatedTasks: calculated } = calculateTasks(parent, "", tasks);
 
       expect(calculated[0]?.estimationPercent).toBe(60);
       expect(calculated[0]?.estimation).toBe(6); // 60% of 10
     });
 
     test("should fall back to estimationPercent when no condition matches", () => {
-      const story = { ...mockStory, estimation: 10 };
+      const parent = { ...mockParent, estimation: 10 };
       const tasks: TaskDefinition[] = [
         {
           title: "Task",
@@ -646,7 +646,7 @@ describe("EstimationCalculator", () => {
         { title: "Filler", estimationPercent: 60 },
       ];
 
-      const { calculatedTasks: calculated } = calculateTasks(story, "", tasks);
+      const { calculatedTasks: calculated } = calculateTasks(parent, "", tasks);
 
       expect(calculated[0]?.estimationPercent).toBe(40);
       expect(calculated[0]?.estimation).toBe(4); // 40% of 10
@@ -666,17 +666,17 @@ describe("EstimationCalculator", () => {
       ];
 
       const { calculatedTasks: small } = calculateTasks(
-        { ...mockStory, estimation: 3 },
+        { ...mockParent, estimation: 3 },
         "",
         tasks,
       );
       const { calculatedTasks: medium } = calculateTasks(
-        { ...mockStory, estimation: 8 },
+        { ...mockParent, estimation: 8 },
         "",
         tasks,
       );
       const { calculatedTasks: large } = calculateTasks(
-        { ...mockStory, estimation: 13 },
+        { ...mockParent, estimation: 13 },
         "",
         tasks,
       );
@@ -702,12 +702,12 @@ describe("EstimationCalculator", () => {
       ];
 
       const { calculatedTasks: backendOnly } = calculateTasks(
-        { ...mockStory, estimation: 10, tags: ["backend"] },
+        { ...mockParent, estimation: 10, tags: ["backend"] },
         "",
         tasks,
       );
       const { calculatedTasks: fullstack } = calculateTasks(
-        { ...mockStory, estimation: 10, tags: ["fullstack"] },
+        { ...mockParent, estimation: 10, tags: ["fullstack"] },
         "",
         tasks,
       );
@@ -718,7 +718,7 @@ describe("EstimationCalculator", () => {
 
     test("should resolve conditional percents before normalization in calculateTasksWithSkipped", () => {
       // Task A and C resolve to 30% and 70% → sum=100, normalization skipped.
-      const story: WorkItem = { ...mockStory, estimation: 10, tags: ["backend"] };
+      const parent: WorkItem = { ...mockParent, estimation: 10, tags: ["backend"] };
       const tasks: TaskDefinition[] = [
         {
           title: "Task A",
@@ -741,7 +741,7 @@ describe("EstimationCalculator", () => {
         },
       ];
 
-      const result = calculateTasks(story, "", tasks);
+      const result = calculateTasks(parent, "", tasks);
 
       expect(result.calculatedTasks).toHaveLength(2);
       expect(result.skippedTasks).toHaveLength(1);
@@ -755,7 +755,7 @@ describe("EstimationCalculator", () => {
 
     test("should normalize resolved conditional percents when they sum below 100", () => {
       // Design resolves to 20%, Frontend resolves to 50% → total=70 → normalised.
-      const story: WorkItem = { ...mockStory, estimation: 10, tags: ["frontend"] };
+      const parent: WorkItem = { ...mockParent, estimation: 10, tags: ["frontend"] };
       const tasks: TaskDefinition[] = [
         {
           title: "Design",
@@ -778,7 +778,7 @@ describe("EstimationCalculator", () => {
         },
       ];
 
-      const result = calculateTasks(story, "", tasks);
+      const result = calculateTasks(parent, "", tasks);
 
       expect(result.calculatedTasks).toHaveLength(2);
       expect(result.skippedTasks).toHaveLength(1);
@@ -802,21 +802,21 @@ describe("EstimationCalculator", () => {
   });
 
   describe("factor conversion", () => {
-    const story: WorkItem = { ...mockStory, estimation: 5 };
+    const parent: WorkItem = { ...mockParent, estimation: 5 };
     const tasks: TaskDefinition[] = [
       { title: "Build", estimationPercent: 80 },
       { title: "Review", estimationPercent: 20 },
     ];
     const config: EstimationConfig = { strategy: "percentage", rounding: "none", conversion: { factor: 4 } };
 
-    test("converts the Story Estimate before splitting it", () => {
-      const { calculatedTasks } = calculateTasks(story, "", tasks, config);
+    test("converts the Parent Estimate before splitting it", () => {
+      const { calculatedTasks } = calculateTasks(parent, "", tasks, config);
       expect(calculatedTasks.map((t) => t.estimation)).toEqual([16, 4]);
     });
 
     test("applies rounding and the minimum after conversion", () => {
       const { calculatedTasks } = calculateTasks(
-        { ...story, estimation: 1 },
+        { ...parent, estimation: 1 },
         "",
         [
           { title: "Tiny", estimationPercent: 5 },
@@ -829,27 +829,27 @@ describe("EstimationCalculator", () => {
     });
 
     test("Templates without a conversion are unchanged", () => {
-      const { calculatedTasks } = calculateTasks(story, "", tasks, {
+      const { calculatedTasks } = calculateTasks(parent, "", tasks, {
         strategy: "percentage",
         rounding: "none",
       });
       expect(calculatedTasks.map((t) => t.estimation)).toEqual([4, 1]);
     });
 
-    test("the estimation summary reports the converted Story total", () => {
-      const { summary } = calculateTasks(story, "", tasks, config);
-      expect(summary.storyEstimation).toBe(20);
+    test("the estimation summary reports the converted Parent Work Item total", () => {
+      const { summary } = calculateTasks(parent, "", tasks, config);
+      expect(summary.parentEstimation).toBe(20);
       expect(summary.totalTaskEstimation).toBe(20);
       expect(summary.percentageUsed).toBe(100);
     });
 
     test("validation compares Task Estimates with the converted total, not the raw points", () => {
-      expect(calculateTasks(story, "", tasks, config).warnings).toEqual([]);
+      expect(calculateTasks(parent, "", tasks, config).warnings).toEqual([]);
     });
   });
 
-  describe("Unresolvable Story Estimate", () => {
-    const unestimated: WorkItem = { ...mockStory, estimation: undefined };
+  describe("Unresolvable Parent Estimate", () => {
+    const unestimated: WorkItem = { ...mockParent, estimation: undefined };
     const tasks: TaskDefinition[] = [
       { title: "Build", estimationPercent: 60 },
       { title: "Review", estimationPercent: 40 },
@@ -859,10 +859,10 @@ describe("EstimationCalculator", () => {
       const result = calculateTasks(unestimated, "", tasks);
       expect(result.calculatedTasks).toHaveLength(2);
       expect(result.calculatedTasks.every((t) => t.estimation === undefined)).toBe(true);
-      expect(result.unresolvedEstimate).toEqual({ action: "blank", reason: "Story has no estimate" });
+      expect(result.unresolvedEstimate).toEqual({ action: "blank", reason: "Parent Work Item has no estimate" });
     });
 
-    test("a fixed Task Estimate is kept when the Story Estimate is unresolvable", () => {
+    test("a fixed Task Estimate is kept when the Parent Estimate is unresolvable", () => {
       const result = calculateTasks(unestimated, "", [
         { title: "Fixed", estimationFixed: 2 },
         { title: "Share", estimationPercent: 100 },
@@ -880,7 +880,7 @@ describe("EstimationCalculator", () => {
       expect(result.unresolvedEstimate?.action).toBe("skip");
     });
 
-    test("use-default splits the converted default Story Estimate", () => {
+    test("use-default splits the converted default Parent Estimate", () => {
       const config: EstimationConfig = {
         strategy: "percentage",
         rounding: "none",
@@ -890,8 +890,8 @@ describe("EstimationCalculator", () => {
       };
       const result = calculateTasks(unestimated, "", tasks, config);
       expect(result.calculatedTasks.map((t) => t.estimation)).toEqual([6, 4]);
-      expect(result.defaultEstimateReason).toBe("Story has no estimate");
-      expect(result.summary.storyEstimation).toBe(10);
+      expect(result.defaultEstimateReason).toBe("Parent Work Item has no estimate");
+      expect(result.summary.parentEstimation).toBe(10);
     });
 
     test("blank estimates do not trigger the zero-estimation or difference warnings", () => {
@@ -913,12 +913,12 @@ describe("EstimationCalculator", () => {
       { title: "Review", estimationPercent: 20 },
     ];
     const sized = (size?: string): WorkItem => ({
-      ...mockStory,
+      ...mockParent,
       estimation: 8,
       customFields: size === undefined ? {} : { "Custom.TShirtSize": size },
     });
 
-    test("a multiplier Story Estimate is split like any other total", () => {
+    test("a multiplier Parent Estimate is split like any other total", () => {
       const multiplied: EstimationConfig = {
         ...config,
         rounding: "nearest",
@@ -927,10 +927,10 @@ describe("EstimationCalculator", () => {
       // 0.3 × 5 = 1.5 hours; 80% = 1.2 → 1, 20% = 0.3 → 0.5 at half-hour rounding
       const result = calculateTasks(sized("0.3XL"), "", tasks, multiplied, false, mapping);
       expect(result.calculatedTasks.map((t) => t.estimation)).toEqual([1, 0.5]);
-      expect(result.summary.storyEstimation).toBe(1.5);
+      expect(result.summary.parentEstimation).toBe(1.5);
     });
 
-    test("an L Story's 20% task gets 1 hour", () => {
+    test("an L Parent's 20% task gets 1 hour", () => {
       const result = calculateTasks(sized("L"), "", tasks, config, false, mapping);
       expect(result.calculatedTasks.map((t) => t.estimation)).toEqual([4, 1]);
     });
@@ -957,7 +957,7 @@ describe("EstimationCalculator", () => {
       expect(result.skippedTasks[0]?.reason).toContain("Condition evaluation error");
     });
 
-    test("a size condition selects Tasks for large Stories", () => {
+    test("a size condition selects Tasks for large Parent Work Items", () => {
       const conditional: TaskDefinition[] = [
         { title: "Build", estimationPercent: 100 },
         {
@@ -972,7 +972,7 @@ describe("EstimationCalculator", () => {
       expect(small.calculatedTasks.map((t) => t.title)).not.toContain("Architecture review");
     });
 
-    test("an estimationPercentCondition that cannot be evaluated skips that Task instead of failing the Story", () => {
+    test("an estimationPercentCondition that cannot be evaluated skips that Task instead of failing the Parent Work Item", () => {
       const result = calculateTasks(
         sized("L"),
         "",
@@ -995,12 +995,12 @@ describe("EstimationCalculator", () => {
     test("a blank source field never falls back to the default estimation", () => {
       const result = calculateTasks(sized(), "", tasks, config, false, mapping);
       expect(result.calculatedTasks.every((t) => t.estimation === undefined)).toBe(true);
-      expect(result.unresolvedEstimate?.reason).toBe("Story has no estimate");
+      expect(result.unresolvedEstimate?.reason).toBe("Parent Work Item has no estimate");
     });
   });
 
   describe("estimation.normalize", () => {
-    const story: WorkItem = { ...mockStory, estimation: 10, tags: [] };
+    const parent: WorkItem = { ...mockParent, estimation: 10, tags: [] };
     const withSkippedTask: TaskDefinition[] = [
       { title: "Build", estimationPercent: 60 },
       { title: "Test", estimationPercent: 20 },
@@ -1011,7 +1011,7 @@ describe("EstimationCalculator", () => {
       { title: "QA", estimationPercent: 60 },
     ];
     const run = (tasks: TaskDefinition[], normalize?: EstimationConfig["normalize"]) =>
-      calculateTasks(story, "", tasks, { strategy: "percentage", rounding: "none", ...(normalize ? { normalize } : {}) })
+      calculateTasks(parent, "", tasks, { strategy: "percentage", rounding: "none", ...(normalize ? { normalize } : {}) })
         .calculatedTasks.map((t) => t.estimation);
 
     test("auto (default) scales a skipped task's share up and keeps over-allocation", () => {
@@ -1030,14 +1030,14 @@ describe("EstimationCalculator", () => {
     });
 
     test("an explicit never wins over a forced normalisation", () => {
-      const result = calculateTasks(story, "", overAllocated, { strategy: "percentage", rounding: "none", normalize: "never" }, true);
+      const result = calculateTasks(parent, "", overAllocated, { strategy: "percentage", rounding: "none", normalize: "never" }, true);
       expect(result.calculatedTasks.map((t) => t.estimation)).toEqual([9, 6]);
     });
   });
 });
 
 describe("EstimationCalculator repeated tasks", () => {
-  const story: WorkItem = {
+  const parent: WorkItem = {
     id: "STORY-R",
     title: "Checkout",
     type: "User Story",
@@ -1049,12 +1049,12 @@ describe("EstimationCalculator repeated tasks", () => {
   test("produces one Task per copy, each with an ordinal title and the full percentage", () => {
     // biome-ignore-start lint/suspicious/noTemplateCurlyInString: testing that the ordinal follows interpolation
     const tasks: TaskDefinition[] = [
-      { title: "Design ${story.title}", estimationPercent: 70 },
-      { id: "review", title: "Review ${story.title}", estimationPercent: 10, repeat: 3 },
+      { title: "Design ${parent.title}", estimationPercent: 70 },
+      { id: "review", title: "Review ${parent.title}", estimationPercent: 10, repeat: 3 },
     ];
     // biome-ignore-end lint/suspicious/noTemplateCurlyInString: testing that the ordinal follows interpolation
 
-    const { calculatedTasks } = calculateTasks(story, "", tasks);
+    const { calculatedTasks } = calculateTasks(parent, "", tasks);
 
     expect(calculatedTasks.map((t) => [t.title, t.estimationPercent, t.estimation, t.templateId])).toEqual([
       ["Design Checkout", 70, 7, undefined],
@@ -1065,7 +1065,7 @@ describe("EstimationCalculator repeated tasks", () => {
   });
 
   test("a task without repeat keeps its title unsuffixed", () => {
-    const { calculatedTasks } = calculateTasks(story, "", [
+    const { calculatedTasks } = calculateTasks(parent, "", [
       { title: "Review", estimationPercent: 100, repeat: 1 },
     ]);
 
@@ -1080,7 +1080,7 @@ describe("EstimationCalculator repeated tasks", () => {
 
     // 50% + 3 × 50% = 200%; forced normalisation halves every copy, not just the definition.
     const { calculatedTasks } = calculateTasks(
-      story,
+      parent,
       "",
       tasks,
       { strategy: "percentage", rounding: "none" },
@@ -1100,7 +1100,7 @@ describe("EstimationCalculator repeated tasks", () => {
       },
     ];
 
-    const { calculatedTasks, skippedTasks } = calculateTasks(story, "", tasks);
+    const { calculatedTasks, skippedTasks } = calculateTasks(parent, "", tasks);
 
     expect(calculatedTasks).toHaveLength(4);
     expect(skippedTasks).toEqual([]);
@@ -1117,7 +1117,7 @@ describe("EstimationCalculator repeated tasks", () => {
       },
     ];
 
-    const { calculatedTasks, skippedTasks } = calculateTasks(story, "", tasks);
+    const { calculatedTasks, skippedTasks } = calculateTasks(parent, "", tasks);
 
     expect(calculatedTasks.map((t) => t.title)).toEqual(["Build"]);
     expect(skippedTasks.map((s) => s.templateTask.title)).toEqual(["Review"]);
@@ -1125,9 +1125,9 @@ describe("EstimationCalculator repeated tasks", () => {
 });
 
 describe("EstimationCalculator.estimate", () => {
-  test("reads the Story Estimate once per Story", () => {
+  test("reads the Parent Estimate once per Parent", () => {
     let reads = 0;
-    const story = {
+    const parent = {
       id: "STORY-ONCE",
       title: "Once",
       type: "User Story",
@@ -1138,15 +1138,15 @@ describe("EstimationCalculator.estimate", () => {
       },
     } as WorkItem;
 
-    const result = new EstimationCalculator().estimate(story, { tasks: [{ title: "A", estimationPercent: 60 }, { title: "B", estimationPercent: 40 }] });
+    const result = new EstimationCalculator().estimate(parent, { tasks: [{ title: "A", estimationPercent: 60 }, { title: "B", estimationPercent: 40 }] });
 
     expect(result.calculatedTasks.map((t) => t.estimation)).toEqual([6, 4]);
-    expect(result.summary.storyEstimation).toBe(10);
+    expect(result.summary.parentEstimation).toBe(10);
     expect(reads).toBe(1);
   });
 
-  test("returns the Story Estimate as read", () => {
+  test("returns the Parent Estimate as read", () => {
     const result = new EstimationCalculator().estimate({ id: "S", title: "S", type: "User Story", state: "New", estimation: 5 }, { tasks: [] });
-    expect(result.storyEstimate).toBe(5);
+    expect(result.parentEstimate).toBe(5);
   });
 });

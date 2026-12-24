@@ -1,6 +1,6 @@
 ---
 title: Define Tasks
-description: Write the Tasks a Template creates, with Story data in titles, assignment patterns, custom fields, dependencies, and repeated tasks.
+description: Write the Tasks a Template creates, with Parent data in titles, assignment patterns, custom fields, dependencies, and repeated tasks.
 editUrl: false
 ---
 
@@ -13,4 +13,4 @@ editUrl: false
 - [`tasks`](/reference/templates/schema/#template.tasks): every task field, with types and constraints.
 - [`tasks[].assignTo`](/reference/templates/schema/#template.tasks[].assignTo), [`tasks[].customFields`](/reference/templates/schema/#template.tasks[].customFields), [`tasks[].dependsOn`](/reference/templates/schema/#template.tasks[].dependsOn), and [`tasks[].repeat`](/reference/templates/schema/#template.tasks[].repeat).
 
-To create a task only for some Stories, [add a condition](/reference/templates/conditions/). To size each task, see [Estimate Tasks](/reference/templates/estimation/).
+To create a task only for some Parent Work Items, [add a condition](/reference/templates/conditions/). To size each task, see [Estimate Tasks](/reference/templates/estimation/).

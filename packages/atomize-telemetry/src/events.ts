@@ -83,9 +83,9 @@ const generateProps = {
 	mode: z.enum(["dry-run", "execute"]),
 	output: z.enum(["human", "json", "json-stream"]),
 	continueOnError: z.boolean(),
-	storyCount: count,
+	parentCount: count,
 	taskCount: count,
-	failedStoryCount: count,
+	failedParentCount: count,
 };
 
 const referenceProps = { grounded: z.boolean(), referenceDocCount: count };
@@ -100,7 +100,7 @@ const scope = { scope: z.enum(["user", "project"]) };
 export const commandFinishedSchema = z.discriminatedUnion("action", [
 	command("generate", generateProps),
 	command("generate.resume", generateProps),
-	command("preview", { variant: z.enum(["render", "inspect", "mock-story", "live", "resolved"]) }),
+	command("preview", { variant: z.enum(["render", "inspect", "mock-parent", "live", "resolved"]) }),
 	command("validate", { mode: z.enum(["offline", "online"]), valid: z.boolean(), issueCount: count }),
 	command("template.create", { mode: z.enum(["scratch", "from-existing", "ai"]), ...referenceProps }),
 	command("template.improve", referenceProps),

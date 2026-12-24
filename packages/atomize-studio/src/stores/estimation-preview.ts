@@ -38,7 +38,7 @@ function normalizedShares(tasks: PreviewTask[], mode: "auto" | "always" | "never
   return tasks.map((task) => (scale ? Math.round((task.percent / total) * 10000) / 100 : task.percent));
 }
 
-/** What a Story with the given Story Estimate would produce for these tasks under this configuration. */
+/** What a Parent Work Item with the given Parent Estimate would produce for these tasks under this configuration. */
 export function previewEstimation(sample: string, tasks: PreviewTask[], config: PreviewConfig): EstimationPreview {
   let total = convert(sample, config.conversion);
   let usedDefault = false;

@@ -20,7 +20,7 @@ h3{font-size:.95em;margin:0;display:flex;align-items:center;gap:8px;padding:7px 
 .card{padding:6px 10px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:3px;margin-bottom:3px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .card.kept{border-style:dashed;color:var(--vscode-descriptionForeground)}
 .card .title{font-size:.88em;font-weight:600;flex:1;min-width:10em}
-.card .story{font-size:.78em;color:var(--vscode-descriptionForeground)}
+.card .parent{font-size:.78em;color:var(--vscode-descriptionForeground)}
 .tag.err{color:var(--vscode-errorForeground,#f48771);border-color:var(--vscode-errorForeground,#f48771)}
 .tag.warn{color:var(--vscode-editorWarning-foreground,#cca700)}
 .empty{font-size:.84em;color:var(--vscode-descriptionForeground)}
@@ -82,9 +82,9 @@ const day = (date: Date): string => date.toISOString().slice(0, 10);
 
 const chip = (text: string, kind = ''): string => `<span class="tag${kind ? ` ${kind}` : ''}">${esc(text)}</span>`;
 
-/** One Task: its link, title, Story and, when given, a chip for why it is kept or failed. */
+/** One Task: its link, title, Parent Work Item and, when given, a chip for why it is kept or failed. */
 function taskCard(task: UndoTask, link: TaskLink, chips = '', kept = false): string {
-	return `<div class="card${kept ? ' kept' : ''}"><span>${taskLink(task, link)}</span><span class="title">${esc(task.title)}</span><span class="story">Story #${esc(task.storyId)}</span>${chips}</div>`;
+	return `<div class="card${kept ? ' kept' : ''}"><span>${taskLink(task, link)}</span><span class="title">${esc(task.title)}</span><span class="parent">Parent Work Item #${esc(task.parentId)}</span>${chips}</div>`;
 }
 
 /** A titled group of Task cards; an empty group still says so. */

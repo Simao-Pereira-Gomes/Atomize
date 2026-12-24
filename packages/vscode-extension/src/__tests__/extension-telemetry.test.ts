@@ -134,11 +134,11 @@ describe('events', () => {
 		pkg.setConsent(true, { path: consentPath });
 		const t = make();
 		t.sessionStarted();
-		await t.instrument('preview', { variant: 'mock-story' }, async () => {})();
+		await t.instrument('preview', { variant: 'mock-parent' }, async () => {})();
 		await t.flush(100);
 		const events = sentEvents();
 		expect(events.map(e => e.event)).toEqual(['session_started', 'command_finished']);
-		expect(events[1].properties).toMatchObject({ surface: 'vscode', action: 'preview', outcome: 'success', variant: 'mock-story' });
+		expect(events[1].properties).toMatchObject({ surface: 'vscode', action: 'preview', outcome: 'success', variant: 'mock-parent' });
 	});
 
 	test('a throw is a failure with its category, rethrown', async () => {

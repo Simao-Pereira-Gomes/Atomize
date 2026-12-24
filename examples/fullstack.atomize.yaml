@@ -153,6 +153,6 @@ validation:
 metadata:
   category: "Fullstack Development"
   estimationGuidelines: |
-    Best for stories sized 5-13 points.
+    Best for Parent Work Items sized 5-13 points.
     This template covers both frontend and backend.
     Adjust tasks based on complexity.

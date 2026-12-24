@@ -19,7 +19,7 @@ import type { EstimationWizardContext, FilterWizardContext } from "./template-wi
 export interface TemplateWizardContext {
   filterCtx: FilterWizardContext;
   fieldSchemas: ADoFieldSchema[];
-  storyFieldSchemas: ADoFieldSchema[];
+  parentFieldSchemas: ADoFieldSchema[];
   workItemType: string | undefined;
   /** Connected project data for the estimation step; absent means typed input only. */
   estimationCtx?: EstimationWizardContext;
@@ -334,7 +334,7 @@ async function editTemplate(template: TaskTemplate, ctx: TemplateWizardContext):
       template.tasks = await editTasksInteractively(
         template.tasks,
         ctx.fieldSchemas,
-        ctx.storyFieldSchemas,
+        ctx.parentFieldSchemas,
         template.taskDefaults,
       );
     })
@@ -343,7 +343,7 @@ async function editTemplate(template: TaskTemplate, ctx: TemplateWizardContext):
       const { configureTaskDefaults } = await import("./task-defaults-wizard");
       template.taskDefaults = await configureTaskDefaults(
         ctx.fieldSchemas,
-        ctx.storyFieldSchemas,
+        ctx.parentFieldSchemas,
         template.taskDefaults,
       );
     })
@@ -354,7 +354,7 @@ async function editTemplate(template: TaskTemplate, ctx: TemplateWizardContext):
       );
       const { estimation, taskType } = await configureEstimation(
         template.estimation,
-        ctx.estimationCtx ?? { storyFields: ctx.storyFieldSchemas, workItemTypes: ctx.filterCtx.workItemTypes },
+        ctx.estimationCtx ?? { parentFields: ctx.parentFieldSchemas, workItemTypes: ctx.filterCtx.workItemTypes },
         template.taskType,
       );
       template.estimation = estimation;
@@ -451,7 +451,7 @@ export function showStepHint(stepName: string): void {
       "Tip: Use filters to select which work items this template applies to",
     tasks:
       "Tip: Break work into clear, actionable tasks. Estimation percentages will be normalized to 100%. If you plan on set dependencies, please set task IDs.",
-    estimation: "Tip: Choose how Story Estimates turn into Task hours and where they are written",
+    estimation: "Tip: Choose how Parent Estimates turn into Task hours and where they are written",
     validation: "Tip: Add constraints to ensure templates are used correctly",
     metadata: "Tip: Metadata helps others understand when to use this template",
   };
@@ -470,7 +470,7 @@ export function showStepHint(stepName: string): void {
  */
 export async function configureTasksWithValidation(
   fieldSchemas: ADoFieldSchema[],
-  storyFieldSchemas: ADoFieldSchema[],
+  parentFieldSchemas: ADoFieldSchema[],
   defaults?: TaskDefinition[],
   taskDefaults?: TaskDefaults,
 ): Promise<TaskDefinition[]> {
@@ -485,7 +485,7 @@ export async function configureTasksWithValidation(
 
   while (true) {
     try {
-      const tasks = await collectTasks(fieldSchemas, storyFieldSchemas, taskDefaults);
+      const tasks = await collectTasks(fieldSchemas, parentFieldSchemas, taskDefaults);
       await handleEstimationNormalization(tasks);
       return tasks;
     } catch (error) {
@@ -503,7 +503,7 @@ export async function configureTasksWithValidation(
  */
 async function collectTasks(
   fieldSchemas: ADoFieldSchema[],
-  storyFieldSchemas: ADoFieldSchema[],
+  parentFieldSchemas: ADoFieldSchema[],
   taskDefaults?: TaskDefaults,
 ): Promise<TaskDefinition[]> {
   showStepHint("tasks");
@@ -516,7 +516,7 @@ async function collectTasks(
     output.print(chalk.gray(`\nTask #${taskCounter}:`));
 
     const wantsAdvanced = await promptForAdvancedOptions();
-    const task = await buildTaskDefinition(taskCounter === 1, wantsAdvanced, fieldSchemas, storyFieldSchemas, undefined, taskDefaults);
+    const task = await buildTaskDefinition(taskCounter === 1, wantsAdvanced, fieldSchemas, parentFieldSchemas, undefined, taskDefaults);
 
     tasks.push(task);
     taskCounter++;
@@ -645,7 +645,7 @@ async function promptRetry(error: unknown): Promise<boolean> {
 export async function editTasksInteractively(
   tasks: TaskDefinition[],
   fieldSchemas: ADoFieldSchema[],
-  storyFieldSchemas: ADoFieldSchema[],
+  parentFieldSchemas: ADoFieldSchema[],
   taskDefaults?: TaskDefaults,
 ): Promise<TaskDefinition[]> {
   let currentTasks = [...tasks];
@@ -700,7 +700,7 @@ export async function editTasksInteractively(
           false,
           wantsAdvanced,
           fieldSchemas,
-          storyFieldSchemas,
+          parentFieldSchemas,
           currentTasks[idx],
           taskDefaults,
         );
@@ -715,7 +715,7 @@ export async function editTasksInteractively(
             currentTasks.length === 0,
             wantsAdvanced,
             fieldSchemas,
-            storyFieldSchemas,
+            parentFieldSchemas,
             undefined,
             taskDefaults,
           ),
@@ -743,7 +743,7 @@ export async function editTasksInteractively(
           }),
         );
         if (confirmed) {
-          currentTasks = await configureTasksWithValidation(fieldSchemas, storyFieldSchemas, undefined, taskDefaults);
+          currentTasks = await configureTasksWithValidation(fieldSchemas, parentFieldSchemas, undefined, taskDefaults);
           editing = false;
         }
         break;

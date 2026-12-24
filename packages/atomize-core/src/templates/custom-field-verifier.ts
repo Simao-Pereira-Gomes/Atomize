@@ -241,15 +241,15 @@ async function verifyConditionFieldReferences(
     return;
   }
 
-  const storySchemasByWit = new Map<string, Map<string, ADoFieldSchema>>();
+  const parentSchemasByWit = new Map<string, Map<string, ADoFieldSchema>>();
   for (const wit of workItemTypes) {
     const witSchemas = await getSchemas(wit);
-    storySchemasByWit.set(wit, new Map(witSchemas.map((field) => [field.referenceName, field])));
+    parentSchemasByWit.set(wit, new Map(witSchemas.map((field) => [field.referenceName, field])));
   }
 
   for (const ref of conditionRefs) {
     for (const wit of workItemTypes) {
-      const witSchemaMap = storySchemasByWit.get(wit);
+      const witSchemaMap = parentSchemasByWit.get(wit);
       if (witSchemaMap && !witSchemaMap.has(ref)) {
         errors.push({
           path: "tasks[*].condition",

@@ -12,7 +12,7 @@ export interface TaskMaterializationOptions {
   signal?: AbortSignal;
   onTaskCreated?: (task: WorkItem) => void;
   /**
-   * Resuming a Partly Created Story: indexed like the calculated Tasks, the child Task that already
+   * Resuming a Partly Created Parent: indexed like the calculated Tasks, the child Task that already
    * stands for each one. Those are not created again; links are made only where one side is new.
    */
   existing?: ReadonlyArray<WorkItem | undefined>;

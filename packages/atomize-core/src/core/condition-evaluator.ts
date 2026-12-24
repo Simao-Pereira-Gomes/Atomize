@@ -1,7 +1,7 @@
 import { logger } from "../logger.js";
 import type { WorkItem } from "../platforms/interfaces/work-item.interface.js";
 import type { Condition, ConditionOperator } from "../templates/schema.js";
-import { numericStoryEstimate, readStoryEstimate, type StoryEstimateSource } from "./estimation-field-mapping.js";
+import { numericParentEstimate, type ParentEstimateSource, readParentEstimate } from "./estimation-field-mapping.js";
 
 const NUMERIC_OPERATORS = new Set<ConditionOperator>(["gt", "lt", "gte", "lte"]);
 
@@ -48,7 +48,7 @@ export function extractCustomFieldRefs(condition: Condition): string[] {
 }
 
 /**
- * Evaluates structured task conditions against a parent work item (story).
+ * Evaluates structured task conditions against a parent work item (Parent Work Item).
  */
 export class ConditionEvaluator {
   /**
@@ -56,49 +56,49 @@ export class ConditionEvaluator {
    * @returns true if the condition passes (or condition is absent), false otherwise.
    */
   /**
-   * @param storyEstimateSource where `field: estimation` reads the raw Story Estimate from;
-   * defaults to the adapter-resolved `story.estimation`.
-   * @throws when a numeric operator is applied to a non-numeric Story Estimate.
+   * @param parentEstimateSource where `field: estimation` reads the raw Parent Estimate from;
+   * defaults to the adapter-resolved `parent.estimation`.
+   * @throws when a numeric operator is applied to a non-numeric Parent Estimate.
    */
   public evaluateCondition(
     condition: Condition | undefined | null,
-    story: WorkItem,
-    storyEstimateSource?: StoryEstimateSource,
+    parent: WorkItem,
+    parentEstimateSource?: ParentEstimateSource,
   ): boolean {
     if (!condition) return true;
-    return this.evaluate(condition, story, storyEstimateSource);
+    return this.evaluate(condition, parent, parentEstimateSource);
   }
 
-  private evaluate(condition: Condition, story: WorkItem, source?: StoryEstimateSource): boolean {
+  private evaluate(condition: Condition, parent: WorkItem, source?: ParentEstimateSource): boolean {
     if ("all" in condition) {
-      return condition.all.every((c) => this.evaluate(c, story, source));
+      return condition.all.every((c) => this.evaluate(c, parent, source));
     }
     if ("any" in condition) {
-      return condition.any.some((c) => this.evaluate(c, story, source));
+      return condition.any.some((c) => this.evaluate(c, parent, source));
     }
     if ("customField" in condition) {
-      const fieldValue = story.customFields?.[condition.customField];
+      const fieldValue = parent.customFields?.[condition.customField];
       return this.applyOperator(fieldValue, condition.operator, condition.value);
     }
     if (condition.field === "estimation") {
-      const estimate = readStoryEstimate(story, source ?? { kind: "default", fields: [] });
-      if (estimate !== undefined && NUMERIC_OPERATORS.has(condition.operator) && numericStoryEstimate(estimate) === undefined) {
+      const estimate = readParentEstimate(parent, source ?? { kind: "default", fields: [] });
+      if (estimate !== undefined && NUMERIC_OPERATORS.has(condition.operator) && numericParentEstimate(estimate) === undefined) {
         throw new Error(
-          `cannot compare the Story Estimate "${estimate}" with "${condition.operator}" because it is not numeric; use equals or not-equals for categories`,
+          `cannot compare the Parent Estimate "${estimate}" with "${condition.operator}" because it is not numeric; use equals or not-equals for categories`,
         );
       }
       return this.applyOperator(estimate, condition.operator, condition.value);
     }
-    const fieldValue = this.resolveField(condition.field, story);
+    const fieldValue = this.resolveField(condition.field, parent);
     return this.applyOperator(fieldValue, condition.operator, condition.value);
   }
 
   /**
-   * Resolves a dot-notation field path against a story (e.g. "tags", "customFields.Foo").
+   * Resolves a dot-notation field path against a Parent Work Item (e.g. "tags", "customFields.Foo").
    */
-  private resolveField(field: string, story: WorkItem): unknown {
+  private resolveField(field: string, parent: WorkItem): unknown {
     const parts = field.split(".");
-    let value: unknown = story;
+    let value: unknown = parent;
     for (const part of parts) {
       if (value === null || value === undefined) return undefined;
       if (typeof value === "object" && part in (value as object)) {

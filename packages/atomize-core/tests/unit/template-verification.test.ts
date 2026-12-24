@@ -185,7 +185,7 @@ describe("verifyTemplate", () => {
     expect(result.project?.errors.map((e) => e.code)).toEqual(["CUSTOM_FIELD_INVALID_PICKLIST_VALUE"]);
   });
 
-  test("Online Validation flags a condition on a custom field the Story types lack", async () => {
+  test("Online Validation flags a condition on a custom field the Parent types lack", async () => {
     const result = await verifyTemplate(makeTemplate({
       tasks: [{ title: "Build", estimationPercent: 100, condition: { customField: "Custom.ClientTier", operator: "equals", value: "Enterprise" } }],
     } as Partial<TaskTemplate>), {

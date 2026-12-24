@@ -208,14 +208,14 @@ To publish Studio, set `ATOMIZE_PUBLISH_STUDIO: "true"` for production in
 
 The authoring and Mock Preview images were captured from the current Studio UI
 on 2026-10-22 at 1440 × 1000 in light and dark mode. They show the built-in Backend API
-Development Template and an offline Mock Story with estimate 8 and type User Story.
+Development Template and an offline Mock Parent with estimate 8 and type User Story.
 The Template converts that estimate to 32 hours and splits it across three Tasks
 (6.5, 16, and 9.5 hours). There are no
 Connection Profiles, credentials, or customer data in the authoring and preview
 captures. The Connection Profile capture shows the real Manage work projects
 dialog with two fictional `contoso` connections returned by the substituted IPC
 boundary; no token is involved. The Live Execution Confirmation capture chooses one of
-those connections as the Work project, browses three fictional Stories, picks
+those connections as the Work project, browses three fictional Parent Work Items, picks
 two, and stops at confirmation. The substituted boundary returns a dry-run
 report in atomize-core's shape, with planned Tasks as `tasksCalculated` and none
 created, built from the built-in Template's preview and rejects anything other
@@ -250,7 +250,7 @@ machine. If port 9230 is taken, start Chrome on another port and set
 The script drives the real Starting Paths, Catalog Clone, Tasks, and Generate
 components. It substitutes only the native IPC boundary, using the current
 built-in Template and inspection/preview results from `atomize-core`. It asserts
-the documented Mock Story inputs and result, and the fictional connection details, before capturing. It does not test
+the documented Mock Parent inputs and result, and the fictional connection details, before capturing. It does not test
 the native installer or companion-process transport. Use a dedicated browser
 profile because the capture clears its local storage. Close it after capture.
 
@@ -266,9 +266,9 @@ Shared Studio Markdown changes and these media files trigger CI and deployment.
 VS Code pages reuse marked sections in `docs/VS-Code-Extension.md`. The images
 under `public/vscode/` were captured on 2026-10-22 from a real Extension
 Development Host running this checkout, with the built-in Backend API Development
-Template and the documented offline Mock Story. No platform credentials or AI
+Template and the documented offline Mock Parent. No platform credentials or AI
 sign-in are used. The native editor and extension engine are not mocked; only
-the Generate captures use Mock Stories, through the capture-only build below.
+the Generate captures use Mock Parents, through the capture-only build below.
 
 Build the current extension, then the capture-only copy:
 
@@ -281,7 +281,7 @@ The capture copy, written to `/tmp/atomize-vscode-docs/extension` (override with
 `ATOMIZE_VSCODE_CAPTURE_BUILD`), is the same extension except that Connection
 Profiles resolve to atomize-core's Mock platform through
 `scripts/vscode-capture/credential-resolver.ts`. That lets the Generate captures
-run the real Story Browser, dry run, and confirmation against Mock Stories
+run the real Work Item Browser, dry run, and confirmation against Mock Parents
 without credentials. It is never packaged or published.
 
 Use a dedicated empty workspace, user-data directory, and extensions directory
@@ -349,7 +349,7 @@ submit the actual form. It then adds two fictional `contoso` profiles through
 the real **Atomize: Manage Profiles** inputs, with a placeholder token that is
 never tested or sent anywhere, and captures one profile's actions cropped to the
 Quick Pick. It skips profiles that already exist in the isolated host. Finally it runs Atomize: Generate with the
-`contoso-web` profile, ticks the two Mock Stories estimated at 8 in the Story
+`contoso-web` profile, ticks the two Mock Parents estimated at 8 in the Parent Work Item
 Browser, captures the dry run (six Tasks and 64 hours) and VS Code's confirmation dialog, and cancels it. The captures omit the host title bar and status bar;
 their content is otherwise the unmodified editor UI. Review all ten images, alt
 text, and adjacent instructions after changes to the Catalog, authoring,

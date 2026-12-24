@@ -1,5 +1,5 @@
 ---
-title: Turn Stories into repeatable Tasks
+title: Turn Parent Work Items into repeatable Tasks
 description: Capture your team's task breakdown in a Template, then preview and reuse it from the Atomize tool that fits how you work.
 editUrl: false
 ---
@@ -33,9 +33,9 @@ VS Code and the CLI both use Atomize YAML Files. Start with the workflow that fi
 
 ## Preview before creating Tasks
 
-Start with a Mock Preview to see a task breakdown without credentials. When you connect Azure DevOps, a Live Preview reads a real Story without creating Work Items. Review the plan before confirming Task creation. [Connect Azure DevOps](/connections/) lists the permissions a Connection Profile needs.
+Start with a Mock Preview to see a task breakdown without credentials. When you connect Azure DevOps, a Live Preview reads a real Parent Work Item without creating Work Items. Review the plan before confirming Task creation. [Connect Azure DevOps](/connections/) lists the permissions a Connection Profile needs.
 
-[Run your first CLI Mock Preview](/getting-started/cli/) using a built-in Template and a small Mock Story.
+[Run your first CLI Mock Preview](/getting-started/cli/) using a built-in Template and a small Mock Parent.
 
 ## Make the breakdown your team's own
 

@@ -27,10 +27,10 @@ export function hasProjectMetadataReader(
   );
 }
 
-export function hasStorySearch(
+export function hasWorkItemSearch(
   platform: IPlatformAdapter,
-): platform is IPlatformAdapter & Required<Pick<IPlatformAdapter, "searchStories">> {
-  return hasPlatformMethod(platform, "searchStories");
+): platform is IPlatformAdapter & Required<Pick<IPlatformAdapter, "searchWorkItems">> {
+  return hasPlatformMethod(platform, "searchWorkItems");
 }
 
 export function hasWikiReader(

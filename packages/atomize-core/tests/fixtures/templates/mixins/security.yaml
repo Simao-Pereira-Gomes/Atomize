@@ -2,7 +2,7 @@ name: "Security Tasks"
 description: "Common security review tasks"
 tasks:
   - id: "security-review"
-    title: "Security Review: ${story.title}"
+    title: "Security Review: ${parent.title}"
     description: "Review for security vulnerabilities"
     estimationPercent: 10
 

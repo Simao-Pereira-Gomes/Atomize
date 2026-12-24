@@ -2,8 +2,8 @@ import { distributeEstimationPercentages, taskEstimationRangeViolations } from "
 import { match } from "ts-pattern";
 import { logger } from "../logger";
 import type {
+  ParentEstimate,
   TaskDefinition as PlatformTaskDefinition,
-  StoryEstimate,
   WorkItem,
 } from "../platforms/interfaces/work-item.interface";
 import type {
@@ -13,8 +13,8 @@ import type {
 } from "../templates/schema";
 import { getErrorMessage, TemplateValidationError } from "../utils/errors";
 import { ConditionEvaluator } from "./condition-evaluator.js";
-import { resolveStoryEstimate, type StoryEstimateResolution } from "./estimation-conversion";
-import { type EstimationFieldMapping, readStoryEstimate } from "./estimation-field-mapping";
+import { type ParentEstimateResolution, resolveParentEstimate } from "./estimation-conversion";
+import { type EstimationFieldMapping, readParentEstimate } from "./estimation-field-mapping";
 import { repeatTasks, withOrdinal } from "./task-repeater";
 import { interpolateValue } from "./template-interpolator.js";
 
@@ -36,22 +36,22 @@ export interface TaskCalculationResult {
     templateTask: TemplateTaskDefinition;
     reason: string;
   }>;
-  /** Set when the Story Estimate could not be resolved and the policy left estimates blank or skipped the Story. */
+  /** Set when the Parent Estimate could not be resolved and the policy left estimates blank or skipped the Parent Work Item. */
   unresolvedEstimate?: { action: "blank" | "skip"; reason: string };
-  /** Set when the Story Estimate could not be resolved and defaultParentEstimation was used instead. */
+  /** Set when the Parent Estimate could not be resolved and defaultParentEstimation was used instead. */
   defaultEstimateReason?: string;
 }
 
 export interface EstimationSummary {
-  /** The Story Estimate in the Task's unit; 0 when it could not be resolved. */
-  storyEstimation: number;
+  /** The Parent Estimate in the Task's unit; 0 when it could not be resolved. */
+  parentEstimation: number;
   totalTaskEstimation: number;
   difference: number;
   percentageUsed: number;
 }
 
-/** What one Story's Tasks are estimated with. */
-export interface StoryEstimationInput {
+/** What one Parent's Tasks are estimated with. */
+export interface ParentEstimationInput {
   /** The Template's Task definitions, in dependency order. */
   tasks: TemplateTaskDefinition[];
   /** Who `@Me` assigns to. */
@@ -59,50 +59,50 @@ export interface StoryEstimationInput {
   estimation?: EstimationConfig;
   /** Normalise the active percentages to 100% even when they add up to more. */
   forceNormalize?: boolean;
-  /** Which Story field supplies the Story Estimate and where Task Estimates go; the platform default when omitted. */
+  /** Which Parent field supplies the Parent Estimate and where Task Estimates go; the platform default when omitted. */
   fieldMapping?: EstimationFieldMapping;
   taskEstimationRange?: NonNullable<TaskTemplate["validation"]>["taskEstimationRange"];
 }
 
-/** One Story's Task Estimates, worked out from a single reading of its Story Estimate. */
-export interface StoryEstimation extends TaskCalculationResult {
+/** One Parent's Task Estimates, worked out from a single reading of its Parent Estimate. */
+export interface ParentEstimation extends TaskCalculationResult {
   summary: EstimationSummary;
-  /** Where the Task Estimates don't add up to the Story Estimate, or some are zero; empty when it was unresolvable. */
+  /** Where the Task Estimates don't add up to the Parent Estimate, or some are zero; empty when it was unresolvable. */
   warnings: string[];
-  /** The Story Estimate as read, before conversion; absent when the Story has none. */
-  storyEstimate?: StoryEstimate;
+  /** The Parent Estimate as read, before conversion; absent when the Parent Work Item has none. */
+  parentEstimate?: ParentEstimate;
 }
 
 /**
- * Estimation Calculator: turns a Story Estimate into Task Estimates by converting it to the Task's
+ * Estimation Calculator: turns a Parent Estimate into Task Estimates by converting it to the Task's
  * unit and distributing it across the active Tasks by percentage.
  */
 export class EstimationCalculator {
   private readonly conditionEvaluator = new ConditionEvaluator();
 
   /**
-   * Estimates one Story's Tasks. The Story Estimate is read and converted once, and the
-   * Unresolvable Story Estimate policy (blank, skip or use-default) is applied once; a skipped
-   * Story has no Tasks. Throws a TemplateValidationError when the active allocation breaks
+   * Estimates one Parent's Tasks. The Parent Estimate is read and converted once, and the
+   * Unresolvable Parent Estimate policy (blank, skip or use-default) is applied once; a skipped
+   * Parent Work Item has no Tasks. Throws a TemplateValidationError when the active allocation breaks
    * `taskEstimationRange`.
    */
-  estimate(story: WorkItem, input: StoryEstimationInput): StoryEstimation {
-    const storyEstimate = readStoryEstimate(story, input.fieldMapping?.storySource ?? { kind: "default", fields: [] });
-    const resolution = resolveStoryEstimate(storyEstimate, input.estimation);
-    const calculation = this.calculateTasks(story, input, resolution);
+  estimate(parent: WorkItem, input: ParentEstimationInput): ParentEstimation {
+    const parentEstimate = readParentEstimate(parent, input.fieldMapping?.parentSource ?? { kind: "default", fields: [] });
+    const resolution = resolveParentEstimate(parentEstimate, input.estimation);
+    const calculation = this.calculateTasks(parent, input, resolution);
     const summary = this.summarize(resolution, calculation.calculatedTasks);
     return {
       ...calculation,
       summary,
       warnings: resolution.kind === "resolved" ? distributionWarnings(summary, calculation.calculatedTasks) : [],
-      ...(storyEstimate === undefined ? {} : { storyEstimate }),
+      ...(parentEstimate === undefined ? {} : { parentEstimate }),
     };
   }
 
   private calculateTasks(
-    story: WorkItem,
-    input: StoryEstimationInput,
-    resolution: StoryEstimateResolution,
+    parent: WorkItem,
+    input: ParentEstimationInput,
+    resolution: ParentEstimateResolution,
   ): TaskCalculationResult {
     const connectUserEmail = input.connectUserEmail ?? "";
     const templateTasks = input.tasks;
@@ -111,11 +111,11 @@ export class EstimationCalculator {
     const fieldMapping = input.fieldMapping;
     const taskEstimationRange = input.taskEstimationRange;
     logger.debug(
-      `EstimationCalculator: Calculating tasks for story ${story.id}`
+      `EstimationCalculator: Calculating tasks for Parent Work Item ${parent.id}`
     );
 
     if (resolution.kind === "skip") {
-      logger.warn(`Story ${story.id}: ${resolution.reason}. Skipping the Story.`);
+      logger.warn(`Parent Work Item ${parent.id}: ${resolution.reason}. Skipping the Parent Work Item.`);
       return {
         calculatedTasks: [],
         skippedTasks: [],
@@ -123,7 +123,7 @@ export class EstimationCalculator {
       };
     }
     if (resolution.kind === "blank") {
-      logger.warn(`Story ${story.id}: ${resolution.reason}. Task Estimates will be left blank.`);
+      logger.warn(`Parent Work Item ${parent.id}: ${resolution.reason}. Task Estimates will be left blank.`);
     }
 
     const skippedTasks: Array<{
@@ -146,8 +146,8 @@ export class EstimationCalculator {
         try {
           conditionMet = this.conditionEvaluator.evaluateCondition(
             templateTask.condition,
-            story,
-            fieldMapping?.storySource,
+            parent,
+            fieldMapping?.parentSource,
           );
         } catch (error) {
           const reason = `Condition evaluation error: ${getErrorMessage(error)}`;
@@ -170,7 +170,7 @@ export class EstimationCalculator {
 
       let resolvedPercent: number | undefined;
       try {
-        resolvedPercent = this.resolveEffectivePercent(templateTask, story, fieldMapping);
+        resolvedPercent = this.resolveEffectivePercent(templateTask, parent, fieldMapping);
       } catch (error) {
         const reason = `Condition evaluation error: ${getErrorMessage(error)}`;
         logger.error(`Skipping task "${templateTask.title}" - ${reason}`);
@@ -184,7 +184,7 @@ export class EstimationCalculator {
     const calculatedTasks: CalculatedTask[] = repeatTasks(activeTasks).map((copy) => {
       const calculatedTask = this.buildCalculatedTask(
         copy.task,
-        story,
+        parent,
         connectUserEmail,
         0,
         resolvedPercents.get(copy.task),
@@ -232,7 +232,7 @@ export class EstimationCalculator {
     }
 
     logger.info(
-      `EstimationCalculator: Calculated ${calculatedTasks.length} tasks, skipped ${skippedTasks.length} tasks for story ${story.id}`
+      `EstimationCalculator: Calculated ${calculatedTasks.length} tasks, skipped ${skippedTasks.length} tasks for Parent Work Item ${parent.id}`
     );
 
     return {
@@ -248,17 +248,17 @@ export class EstimationCalculator {
   }
 
   /**
-   * Resolve the effective estimation percent for a task given a story.
+   * Resolve the effective estimation percent for a task given a parent.
    * Returns the first matching conditional percent, or falls back to estimationPercent.
    */
   private resolveEffectivePercent(
     task: TemplateTaskDefinition,
-    story: WorkItem,
+    parent: WorkItem,
     fieldMapping?: EstimationFieldMapping,
   ): number | undefined {
     if (task.estimationPercentCondition?.length) {
       for (const rule of task.estimationPercentCondition) {
-        if (this.conditionEvaluator.evaluateCondition(rule.condition, story, fieldMapping?.storySource)) {
+        if (this.conditionEvaluator.evaluateCondition(rule.condition, parent, fieldMapping?.parentSource)) {
           logger.debug(
             `Task "${task.title}": conditional percent → ${rule.percent}%`,
           );
@@ -271,28 +271,28 @@ export class EstimationCalculator {
 
   private buildCalculatedTask(
     templateTask: TemplateTaskDefinition,
-    story: WorkItem,
+    parent: WorkItem,
     connectUserEmail: string,
     estimation: number,
     resolvedPercent: number | undefined,
   ): CalculatedTask {
     return {
-      title: interpolateValue(templateTask.title, story),
+      title: interpolateValue(templateTask.title, parent),
       description: templateTask.description
-        ? interpolateValue(templateTask.description, story)
+        ? interpolateValue(templateTask.description, parent)
         : undefined,
       estimation,
       tags: templateTask.tags,
       assignTo: this.resolveAssignment(
         templateTask.assignTo,
-        story,
+        parent,
         connectUserEmail,
       ),
       priority: templateTask.priority,
       activity: templateTask.activity,
-      iteration: story.iteration,
-      areaPath: story.areaPath,
-      customFields: this.interpolateCustomFields(templateTask.customFields, story),
+      iteration: parent.iteration,
+      areaPath: parent.areaPath,
+      customFields: this.interpolateCustomFields(templateTask.customFields, parent),
       templateId: templateTask.id,
       estimationPercent: resolvedPercent ?? templateTask.estimationPercent,
       estimationFixed: templateTask.estimationFixed,
@@ -350,16 +350,16 @@ export class EstimationCalculator {
 
   private interpolateCustomFields(
     fields: Record<string, string | number | boolean> | undefined,
-    story: WorkItem,
+    parent: WorkItem,
   ): Record<string, string | number | boolean> | undefined {
     if (!fields || Object.keys(fields).length === 0) return undefined;
 
     const resolved: Record<string, string | number | boolean> = {};
     for (const [key, value] of Object.entries(fields)) {
       if (typeof value === "string") {
-        resolved[key] = interpolateValue(value, story, (referenceName) => {
+        resolved[key] = interpolateValue(value, parent, (referenceName) => {
           logger.warn(
-            `Story ${story.id}: custom field "${referenceName}" referenced in task template was not found on the parent story, so the value will be empty.`,
+            `Parent Work Item ${parent.id}: custom field "${referenceName}" referenced in task template was not found on the Parent Work Item, so the value will be empty.`,
           );
         });
       } else {
@@ -374,14 +374,14 @@ export class EstimationCalculator {
    */
   private resolveAssignment(
     assignTo: string | undefined,
-    story: WorkItem,
+    parent: WorkItem,
     connectUserEmail: string
   ) {
     if (!assignTo) return undefined;
 
     return match<string | string, string | undefined>(assignTo)
       .with("@ParentAssignee", "@Inherit", () => {
-        return story.assignedTo;
+        return parent.assignedTo;
       })
       .with("@Me", () => {
         return connectUserEmail;
@@ -394,24 +394,24 @@ export class EstimationCalculator {
       });
   }
 
-  private summarize(resolution: StoryEstimateResolution, tasks: CalculatedTask[]): EstimationSummary {
-    const storyEstimation = resolution.kind === "resolved" ? resolution.total : 0;
+  private summarize(resolution: ParentEstimateResolution, tasks: CalculatedTask[]): EstimationSummary {
+    const parentEstimation = resolution.kind === "resolved" ? resolution.total : 0;
     const totalTaskEstimation = tasks.reduce((sum, task) => sum + (task.estimation || 0), 0);
     return {
-      storyEstimation,
+      parentEstimation,
       totalTaskEstimation,
-      difference: storyEstimation - totalTaskEstimation,
-      percentageUsed: storyEstimation > 0 ? (totalTaskEstimation / storyEstimation) * 100 : 0,
+      difference: parentEstimation - totalTaskEstimation,
+      percentageUsed: parentEstimation > 0 ? (totalTaskEstimation / parentEstimation) * 100 : 0,
     };
   }
 }
 
-/** Task Estimates that don't add up to the Story Estimate (beyond half a unit), or that are zero. */
+/** Task Estimates that don't add up to the Parent Estimate (beyond half a unit), or that are zero. */
 function distributionWarnings(summary: EstimationSummary, tasks: CalculatedTask[]): string[] {
   const warnings: string[] = [];
   if (Math.abs(summary.difference) > 0.5) {
     warnings.push(
-      `Total task estimation (${summary.totalTaskEstimation}) differs from story estimation (${summary.storyEstimation}) by ${summary.difference}`,
+      `Total task estimation (${summary.totalTaskEstimation}) differs from parent estimation (${summary.parentEstimation}) by ${summary.difference}`,
     );
   }
   const zero = tasks.filter((task) => task.estimation === 0);

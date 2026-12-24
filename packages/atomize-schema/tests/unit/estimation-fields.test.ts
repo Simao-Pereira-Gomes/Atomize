@@ -15,7 +15,7 @@ const field = (referenceName: string, overrides: Partial<EstimationFieldInfo> = 
 });
 
 const ado = {
-  storyEstimateFields: ["Microsoft.VSTS.Scheduling.StoryPoints", "Microsoft.VSTS.Scheduling.Effort"],
+  parentEstimateFields: ["Microsoft.VSTS.Scheduling.StoryPoints", "Microsoft.VSTS.Scheduling.Effort"],
   nonEstimateFields: ["Microsoft.VSTS.Common.*", "Microsoft.VSTS.TCM.*"],
 };
 

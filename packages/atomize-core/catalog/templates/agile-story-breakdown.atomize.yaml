@@ -1,5 +1,5 @@
 formatVersion: "1.0"
-name: "Agile Story Breakdown"
+name: "Agile User Story Breakdown"
 description: "Example of conditional tasks and estimates. Adapt the tasks and illustrative tag to your team's workflow."
 author: "Atomize"
 
@@ -7,7 +7,7 @@ filter:
   # Change this to the Work Item type used by your project.
   workItemTypes: ["User Story"]
   excludeIfHasTasks: true
-  # Alternative: let an existing Azure DevOps query select the Stories.
+  # Alternative: let an existing Azure DevOps query select the Parent Work Items.
   # Uncomment savedQuery and replace its path with a query in your project.
   # workItemTypes then declares the types returned; it does not filter the query.
   # savedQuery:
@@ -15,7 +15,7 @@ filter:
 
 tasks:
   - id: "implement"
-    title: "Implement: ${story.title}"
+    title: "Implement: ${parent.title}"
     description: "Make the changes needed to meet the acceptance criteria."
     estimationPercent: 60
     activity: "Development"
@@ -27,7 +27,7 @@ tasks:
       value: verification-only
 
   - id: "verify"
-    title: "Verify: ${story.title}"
+    title: "Verify: ${parent.title}"
     description: "Check the outcome against the acceptance criteria."
     estimationPercent: 40
     activity: "Testing"
@@ -53,8 +53,8 @@ validation:
 metadata:
   category: "Examples"
   estimationGuidelines: |
-    The 60/40 split is illustrative. A Story tagged verification-only generates
-    just the verification Task with 100% of the converted Story Estimate.
+    The 60/40 split is illustrative. A Parent Work Item tagged verification-only generates
+    just the verification Task with 100% of the converted Parent Estimate.
     Replace the tag and percentages to suit your own work.
   notes: |
     This example demonstrates conditions, not a required delivery process.

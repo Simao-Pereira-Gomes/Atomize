@@ -10,17 +10,17 @@ filter:
 
 tasks:
   - id: "design"
-    title: "Design: ${story.title}"
+    title: "Design: ${parent.title}"
     description: "Design phase"
     estimationPercent: 20
 
   - id: "implement"
-    title: "Implement: ${story.title}"
+    title: "Implement: ${parent.title}"
     description: "Implementation phase"
     estimationPercent: 50
 
   - id: "test"
-    title: "Test: ${story.title}"
+    title: "Test: ${parent.title}"
     description: "Testing phase"
     estimationPercent: 30
 

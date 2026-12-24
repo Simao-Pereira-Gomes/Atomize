@@ -1,6 +1,6 @@
 # Template Creation
 
-Atomize templates define which stories match and which child tasks should be generated. This guide covers the main ways to create or customize templates.
+Atomize templates define which Parent Work Items match and which child tasks should be generated. This guide covers the main ways to create or customize templates.
 
 For YAML field semantics, see [Template Reference](./Template-Reference.md).
 
@@ -99,12 +99,12 @@ Built-in Templates and Mixins are examples of task breakdowns and Atomize featur
 | Built-in Template | Demonstrates |
 | --- | --- |
 | `feature-development` | Percentage estimates, dependencies, activities, parent-assignee and unassigned tokens, and percentage-total validation |
-| `bug-fix` | Fixed Task Estimates independent of the Story Estimate, and Task Estimate range validation |
+| `bug-fix` | Fixed Task Estimates independent of the Parent Estimate, and Task Estimate range validation |
 | `agile-story-breakdown` | Conditional tasks and percentages, with a commented saved-query selection alternative |
 | `backend-api` | Factor conversion before percentage distribution and rounding, with a commented non-linear table alternative |
 | `task-defaults` | Declaring tags, assignment, priority, activity and custom fields once with `taskDefaults`, a Task keeping its own value, and opting out of the default assignment with `@Unassigned` |
 
-The schema supports `strategy: percentage`; fixed Task Estimates use `estimationFixed` on individual tasks. Conversion factors and tables translate the Story Estimate before its percentage distribution. Replace the saved-query path before enabling that alternative.
+The schema supports `strategy: percentage`; fixed Task Estimates use `estimationFixed` on individual tasks. Conversion factors and tables translate the Parent Estimate before its percentage distribution. Replace the saved-query path before enabling that alternative.
 
 Personal and project-scoped templates can also be used as sources.
 
@@ -122,7 +122,7 @@ The wizard walks through:
 2. Filter configuration: work item types, states, tags, paths, saved queries, and custom fields. With a saved query, the wizard still asks which work item types the query returns. It uses them only to look up fields, not to filter.
 3. Task Defaults (optional): [tags, assignee, priority, activity and custom fields](./Template-Reference.md#task-defaults) declared once for every Task. Asked before the Tasks, so a Task's advanced options offer the default assignee instead of overriding it, and don't write an activity that matches the default
 4. Task configuration: titles, descriptions, estimation, assignments, dependencies, and conditions. The advanced options ask how many identical Tasks to create; a [repeated task](./Template-Reference.md#repeated-tasks) skips the dependency question, and if it goes over the limit of 20, the preview offers to raise `validation.maxRepeat`
-5. Estimation settings: the Story field that holds the estimate, how it converts to hours (one-to-one, a factor, or a table of values such as T-shirt sizes), the task type and target fields, what to do when a Story has no usable estimate, what happens when the percentages don't add up to 100%, rounding, and the minimum Task Estimate. With a Connection Profile, field and value choices come from your project instead of typed input.
+5. Estimation settings: the Parent field that holds the estimate, how it converts to hours (one-to-one, a factor, or a table of values such as T-shirt sizes), the task type and target fields, what to do when a Parent Work Item has no usable estimate, what happens when the percentages don't add up to 100%, rounding, and the minimum Task Estimate. With a Connection Profile, field and value choices come from your project instead of typed input.
 6. Validation rules: task count and total-estimation expectations
 7. Metadata: category, guidelines, and notes
 
@@ -145,19 +145,19 @@ filter:
   states: ["New", "Active"]
 
 tasks:
-  - title: "Design: ${story.title}"
+  - title: "Design: ${parent.title}"
     estimationPercent: 20
-  - title: "Build: ${story.title}"
+  - title: "Build: ${parent.title}"
     estimationPercent: 60
-  - title: "Validate: ${story.title}"
+  - title: "Validate: ${parent.title}"
     estimationPercent: 20
 ```
 
-When a Story needs several identical Tasks, such as one review per developer, use `repeat` instead of copying the task (the `atm-task-repeat` snippet inserts one):
+When a Parent Work Item needs several identical Tasks, such as one review per developer, use `repeat` instead of copying the task (the `atm-task-repeat` snippet inserts one):
 
 ```yaml
 tasks:
-  - title: "Build: ${story.title}"
+  - title: "Build: ${parent.title}"
     estimationPercent: 60
   - title: "Add review conclusions"
     estimationPercent: 10
@@ -383,7 +383,7 @@ Before sharing a template with a team:
 
 1. Validate strictly.
 2. Preview with mock data.
-3. Preview live against one known story.
+3. Preview live against one known Parent Work Item.
 4. Confirm estimation distribution.
 5. Confirm custom field names with `atomize fields list --type Task`.
 6. Confirm saved query references with `atomize queries list`.
@@ -394,7 +394,7 @@ Useful commands:
 ```bash
 atomize validate template:<name> --strict
 atomize generate template:<name> --platform mock
-atomize generate template:<name> --profile work-ado --story 123
+atomize generate template:<name> --profile work-ado --parent 123
 atomize template install ./templates/my-template.atomize.yaml --scope project
 ```
 

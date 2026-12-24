@@ -1,21 +1,23 @@
 import { logger } from "../logger";
 import type { EstimationDefaults } from "../platforms/interfaces/estimation-defaults.interface";
 import type { GenerationPlatform } from "../platforms/interfaces/platform-capabilities";
-import type { StoryEstimate, WorkItem } from "../platforms/interfaces/work-item.interface";
+import type { ParentEstimate, WorkItem } from "../platforms/interfaces/work-item.interface";
 import type { TaskTemplate, TaskDefinition as TemplateTaskDefinition } from "../templates/schema";
-import type { AtomizationOptions, StoryAtomizationResult } from "./atomizer";
+import type { AtomizationOptions, ParentAtomizationResult } from "./atomizer";
 import { type CalculatedTask, EstimationCalculator } from "./estimation-calculator";
 import { type EstimationFieldMapping, resolveEstimationFieldMapping } from "./estimation-field-mapping";
+import { type PlanDrift, planDriftOf } from "./plan-drift";
+import { parseProvenanceMarker } from "./provenance";
 import { type ExistingTaskMatch, matchExistingTasks } from "./resume-matcher";
 import { TaskMaterializer } from "./task-materializer";
 
 /**
- * Handles the per-story transformation: condition evaluation → estimation calculation →
+ * Handles the per-Parent transformation: condition evaluation → estimation calculation →
  * task creation → dependency linking.
  *
- * Atomizer owns batching and concurrency; StoryProcessor owns what happens to one Story.
+ * Atomizer owns batching and concurrency; ParentProcessor owns what happens to one Parent Work Item.
  */
-export class StoryProcessor {
+export class ParentProcessor {
   private readonly estimationCalculator = new EstimationCalculator();
   private readonly taskMaterializer: TaskMaterializer;
   private readonly estimationDefaults: EstimationDefaults | undefined;
@@ -26,21 +28,24 @@ export class StoryProcessor {
   }
 
   /**
-   * How a Story already skipped by excludeIfHasTasks compares with its plan, or undefined when it
-   * doesn't look partly created: none of its child Tasks match a planned Task, or none is missing.
+   * What a Parent Work Item already skipped by excludeIfHasTasks says about its plan. `partlyCreated` is set
+   * when some child Tasks match planned Tasks and some planned Tasks are missing; `planDrift` only on a dry run.
    */
-  partlyCreated(
-    story: WorkItem,
+  describeExcluded(
+    parent: WorkItem,
     orderedTasks: TemplateTaskDefinition[],
     template: TaskTemplate,
     connectUserEmail: string,
-    forceNormalize?: boolean,
-  ): { tasksExisting: number; tasksPlanned: number } | undefined {
-    const planned = this.plan(story, orderedTasks, template, connectUserEmail, forceNormalize).calculatedTasks;
-    const match = matchExistingTasks(planned, story.children ?? []);
-    const tasksExisting = planned.length - match.missing.length;
-    if (tasksExisting === 0 || match.missing.length === 0) return undefined;
-    return { tasksExisting, tasksPlanned: planned.length };
+    options: Pick<AtomizationOptions, "dryRun" | "forceNormalize" | "templateSource">,
+  ): { partlyCreated?: { tasksExisting: number; tasksPlanned: number }; planDrift?: PlanDrift } {
+    const plan = this.plan(parent, orderedTasks, template, connectUserEmail, options.forceNormalize);
+    const planned = plan.calculatedTasks;
+    const tasksExisting = planned.length - matchExistingTasks(planned, parent.children ?? []).missing.length;
+    const planDrift = options.dryRun ? planDriftOf(parent, template, options.templateSource, plan, this.fieldMapping(template)) : undefined;
+    return {
+      ...(tasksExisting > 0 && tasksExisting < planned.length ? { partlyCreated: { tasksExisting, tasksPlanned: planned.length } } : {}),
+      ...(planDrift ? { planDrift } : {}),
+    };
   }
 
   private fieldMapping(template: TaskTemplate): EstimationFieldMapping | undefined {
@@ -54,13 +59,13 @@ export class StoryProcessor {
   }
 
   private plan(
-    story: WorkItem,
+    parent: WorkItem,
     orderedTasks: TemplateTaskDefinition[],
     template: TaskTemplate,
     connectUserEmail: string,
     forceNormalize?: boolean,
   ) {
-    return this.estimationCalculator.estimate(story, {
+    return this.estimationCalculator.estimate(parent, {
       tasks: orderedTasks,
       connectUserEmail,
       estimation: template.estimation,
@@ -71,59 +76,62 @@ export class StoryProcessor {
   }
 
   async process(
-    story: WorkItem,
+    parent: WorkItem,
     orderedTasks: TemplateTaskDefinition[],
     template: TaskTemplate,
     connectUserEmail: string,
-    options: Pick<AtomizationOptions, "dryRun" | "forceNormalize" | "dependencyConcurrency" | "signal" | "resume"> & {
-      /** The provenance marker written on every Task this Story creates. */
+    options: Pick<AtomizationOptions, "dryRun" | "forceNormalize" | "dependencyConcurrency" | "signal" | "resume" | "templateSource"> & {
+      /** The provenance marker written on every Task this Parent Work Item creates. */
       parentLinkComment?: string;
       onTaskCreated?: (task: WorkItem) => void;
-      /** Receives the Tasks this Story will create, just before creating them. */
+      /** Receives the Tasks this Parent Work Item will create, just before creating them. */
       onPlanned?: (tasks: CalculatedTask[]) => void;
     },
     warnings: string[],
-  ): Promise<StoryAtomizationResult> {
-    logger.info(`Processing: ${story.id} - ${story.title}`);
+  ): Promise<ParentAtomizationResult> {
+    logger.info(`Processing: ${parent.id} - ${parent.title}`);
 
     const fieldMapping = this.fieldMapping(template);
-    const estimation = this.plan(story, orderedTasks, template, connectUserEmail, options.forceNormalize);
+    const estimation = this.plan(parent, orderedTasks, template, connectUserEmail, options.forceNormalize);
     const { skippedTasks, unresolvedEstimate, defaultEstimateReason } = estimation;
-    const match = options.resume ? matchExistingTasks(estimation.calculatedTasks, story.children ?? []) : undefined;
+    const match = options.resume ? matchExistingTasks(estimation.calculatedTasks, parent.children ?? []) : undefined;
     const calculatedTasks = match ? match.missing : estimation.calculatedTasks;
     if (match) {
-      warnings.push(...unlinkedWarnings(story.id, estimation.calculatedTasks, orderedTasks, match));
-      const drift = fieldMapping ? estimateDrift(estimation.calculatedTasks, match, fieldMapping) : undefined;
-      if (drift) warnings.push(`${story.id}: ${drift}`);
+      warnings.push(...unlinkedWarnings(parent.id, estimation.calculatedTasks, orderedTasks, match));
+      const totals = fieldMapping ? resumeEstimateWarning(estimation.calculatedTasks, match, fieldMapping) : undefined;
+      if (totals) warnings.push(`${parent.id}: ${totals}`);
     }
     const reported = {
       ...(fieldMapping?.unitLabel ? { estimateUnit: fieldMapping.unitLabel } : {}),
-      ...withStoryEstimate(estimation.storyEstimate),
+      ...withParentEstimate(estimation.parentEstimate),
     };
+    const planDrift = options.dryRun ? planDriftOf(parent, template, options.templateSource, estimation, fieldMapping) : undefined;
+    const drift = planDrift ? { planDrift: match ? { ...planDrift, ...coveredNotInPlan(match) } : planDrift } : {};
 
     logger.info(
       `Generated ${calculatedTasks.length} tasks, skipped ${skippedTasks.length} conditional tasks`,
     );
 
     if (unresolvedEstimate?.action === "skip") {
-      const skipReason = `${unresolvedEstimate.reason}; Story skipped (ifParentHasNoEstimation: skip)`;
-      warnings.push(`${story.id}: ${skipReason}`);
+      const skipReason = `${unresolvedEstimate.reason}; Parent Work Item skipped (ifParentHasNoEstimation: skip)`;
+      warnings.push(`${parent.id}: ${skipReason}`);
       return {
-        story,
+        parent,
         tasksCalculated: [],
         tasksCreated: [],
         tasksSkipped: [],
         success: true,
         unresolvedEstimate,
         ...reported,
+        ...drift,
         skipReason,
       };
     }
     if (unresolvedEstimate?.action === "blank") {
-      warnings.push(`${story.id}: ${unresolvedEstimate.reason}; Task Estimates left blank`);
+      warnings.push(`${parent.id}: ${unresolvedEstimate.reason}; Task Estimates left blank`);
     }
     if (defaultEstimateReason) {
-      warnings.push(`${story.id}: ${defaultEstimateReason}; used defaultParentEstimation`);
+      warnings.push(`${parent.id}: ${defaultEstimateReason}; used defaultParentEstimation`);
     }
 
     for (const skipped of skippedTasks) {
@@ -131,7 +139,7 @@ export class StoryProcessor {
     }
     for (const warning of estimation.warnings) {
       logger.warn(warning);
-      warnings.push(`${story.id}: ${warning}`);
+      warnings.push(`${parent.id}: ${warning}`);
     }
 
     logger.debug("Estimation summary:", estimation.summary);
@@ -140,14 +148,14 @@ export class StoryProcessor {
     let stoppedEarly = false;
 
     if (match && calculatedTasks.length === 0) {
-      logger.info(`${story.id}: every planned Task already exists; nothing to resume`);
+      logger.info(`${parent.id}: every planned Task already exists; nothing to resume`);
     } else if (options.dryRun) {
       logger.info(`DRY RUN: Would create ${calculatedTasks.length} tasks`);
     } else {
       logger.info(`Creating ${calculatedTasks.length} tasks...`);
       options.onPlanned?.(calculatedTasks);
       tasksCreated = await this.taskMaterializer.materialize(
-        story.id,
+        parent.id,
         estimation.calculatedTasks,
         orderedTasks,
         {
@@ -161,11 +169,11 @@ export class StoryProcessor {
       logger.info(`Created ${tasksCreated.length} tasks`);
       stoppedEarly = options.signal?.aborted === true && tasksCreated.length < calculatedTasks.length;
       // Reported through the result's `stoppedEarly` and the report's `stopped`, not as a warning.
-      if (stoppedEarly) logger.info(`${story.id}: the run stopped after ${tasksCreated.length} of ${calculatedTasks.length} Tasks were created`);
+      if (stoppedEarly) logger.info(`${parent.id}: the run stopped after ${tasksCreated.length} of ${calculatedTasks.length} Tasks were created`);
     }
 
     return {
-      story,
+      parent,
       tasksCalculated: calculatedTasks,
       tasksCreated,
       tasksSkipped: skippedTasks,
@@ -174,17 +182,24 @@ export class StoryProcessor {
       ...(stoppedEarly ? { stoppedEarly } : {}),
       ...(unresolvedEstimate ? { unresolvedEstimate } : {}),
       ...reported,
+      ...drift,
       estimationSummary: estimation.summary,
     };
   }
 }
 
+/** The Atomize-created children a Resume lists as not in the plan, which Plan Drift already covers. */
+function coveredNotInPlan(match: ExistingTaskMatch): Pick<PlanDrift, "coveredNotInPlan"> {
+  const ids = match.notInPlan.filter((child) => parseProvenanceMarker(child.parentLinkComment)).map((child) => child.id);
+  return ids.length > 0 ? { coveredNotInPlan: ids } : {};
+}
+
 /**
  * Compares the existing Tasks' estimates with what the plan gives the planned Tasks they stand for.
- * Resume doesn't rebalance, so a difference (the Story Estimate or Template changed) is only reported.
+ * Resume doesn't rebalance, so a difference (the Parent Estimate or Template changed) is only reported.
  * Only matched Tasks where both sides have an estimate count.
  */
-function estimateDrift(planned: CalculatedTask[], match: ExistingTaskMatch, fieldMapping: EstimationFieldMapping): string | undefined {
+function resumeEstimateWarning(planned: CalculatedTask[], match: ExistingTaskMatch, fieldMapping: EstimationFieldMapping): string | undefined {
   let existingTotal = 0;
   let plannedTotal = 0;
   planned.forEach((task, index) => {
@@ -209,7 +224,7 @@ function taskEstimate(workItem: WorkItem, fields: readonly string[]): number | u
 
 const round = (value: number) => Math.round(value * 100) / 100;
 
-function resumeSummary(planned: CalculatedTask[], match: ExistingTaskMatch): NonNullable<StoryAtomizationResult["resume"]> {
+function resumeSummary(planned: CalculatedTask[], match: ExistingTaskMatch): NonNullable<ParentAtomizationResult["resume"]> {
   const link = (workItem: WorkItem) => (workItem.url ? { url: workItem.url } : {});
   return {
     existing: planned.flatMap((task, index) => {
@@ -223,7 +238,7 @@ function resumeSummary(planned: CalculatedTask[], match: ExistingTaskMatch): Non
 
 /** A warning for each dependency link resume can't make because the existing side's title is shared. */
 function unlinkedWarnings(
-  storyId: string,
+  parentId: string,
   planned: CalculatedTask[],
   templateTasks: TemplateTaskDefinition[],
   match: ExistingTaskMatch,
@@ -244,12 +259,12 @@ function unlinkedWarnings(
       if (shared === undefined) return [];
       const count = match.childrenTitled.get(shared) ?? 0;
       return shared === predecessorTitle
-        ? [`${storyId}: ${count} child Tasks are titled "${shared}", so "${dependentTitle}" was not linked to it`]
-        : [`${storyId}: ${count} child Tasks are titled "${shared}", so it was not linked to "${predecessorTitle}"`];
+        ? [`${parentId}: ${count} child Tasks are titled "${shared}", so "${dependentTitle}" was not linked to it`]
+        : [`${parentId}: ${count} child Tasks are titled "${shared}", so it was not linked to "${predecessorTitle}"`];
     });
   });
 }
 
-function withStoryEstimate(estimate: StoryEstimate | undefined): { storyEstimate?: StoryEstimate } {
-  return estimate === undefined ? {} : { storyEstimate: estimate };
+function withParentEstimate(estimate: ParentEstimate | undefined): { parentEstimate?: ParentEstimate } {
+  return estimate === undefined ? {} : { parentEstimate: estimate };
 }

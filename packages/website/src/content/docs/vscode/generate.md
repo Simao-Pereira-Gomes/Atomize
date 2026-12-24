@@ -1,14 +1,14 @@
 ---
 title: Generate Tasks in VS Code
-description: Run a Live Preview against a real Story, review the Generate Panel's dry run, and confirm before the VS Code extension creates Tasks.
+description: Run a Live Preview against a real Parent Work Item, review the Generate Panel's dry run, and confirm before the VS Code extension creates Tasks.
 editUrl: false
 ---
 
-Preview a Template against real Stories, then create Tasks once the plan is right. Nothing is created until you confirm in VS Code's dialog.
+Preview a Template against real Parent Work Items, then create Tasks once the plan is right. Nothing is created until you confirm in VS Code's dialog.
 
 Before you start, [set up a Connection Profile](/connections/profiles/#vs-code). Try the Template offline with [Mock Preview](/getting-started/vscode/) first if you have not already.
 
-## Preview against a real Story
+## Preview against a real Parent Work Item
 
 <!-- atomize:include vscode-live-preview -->
 
@@ -16,9 +16,9 @@ Before you start, [set up a Connection Profile](/connections/profiles/#vs-code).
 
 <!-- atomize:include vscode-generate -->
 
-## Choose Stories
+## Choose Parent Work Items
 
-<!-- atomize:include vscode-story-browser -->
+<!-- atomize:include vscode-work-item-browser -->
 
 ## What connects and what creates Tasks
 

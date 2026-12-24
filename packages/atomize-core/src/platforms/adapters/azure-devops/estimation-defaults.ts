@@ -2,10 +2,10 @@ import type { EstimationDefaults } from "../../interfaces/estimation-defaults.in
 
 /**
  * Covers the built-in processes: Agile (StoryPoints), Scrum (Effort), CMMI (Size),
- * with OriginalEstimate for Stories estimated directly in hours.
+ * with OriginalEstimate for Parent Work Items estimated directly in hours.
  */
 export const AZURE_DEVOPS_ESTIMATION_DEFAULTS: EstimationDefaults = {
-  storyEstimateFields: [
+  parentEstimateFields: [
     "Microsoft.VSTS.Scheduling.StoryPoints",
     "Microsoft.VSTS.Scheduling.Effort",
     "Microsoft.VSTS.Scheduling.Size",
@@ -16,6 +16,7 @@ export const AZURE_DEVOPS_ESTIMATION_DEFAULTS: EstimationDefaults = {
     "Microsoft.VSTS.Scheduling.RemainingWork",
     "Microsoft.VSTS.Scheduling.OriginalEstimate",
   ],
+  plannedEstimateField: "Microsoft.VSTS.Scheduling.OriginalEstimate",
   unitLabel: "hours",
   // Process fields that never hold effort (priority, severity, ranking, value area, build and test
   // metadata, ...). Estimates live in Microsoft.VSTS.Scheduling.* or in custom fields.

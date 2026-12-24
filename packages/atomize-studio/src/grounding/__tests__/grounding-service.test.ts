@@ -111,17 +111,17 @@ describe("estimation grounding", () => {
     fieldsByWorkItemType: {},
   };
 
-  it("keeps the estimation defaults and estimate-capable Story fields with their allowed values", () => {
+  it("keeps the estimation defaults and estimate-capable Parent fields with their allowed values", () => {
     const options = parseGroundedFieldOptions({
       ...base,
       estimation: {
         defaults: {
-          storyEstimateFields: ["Microsoft.VSTS.Scheduling.StoryPoints"],
+          parentEstimateFields: ["Microsoft.VSTS.Scheduling.StoryPoints"],
           taskWorkItemType: "Task",
           taskEstimateFields: ["Microsoft.VSTS.Scheduling.RemainingWork"],
           unitLabel: "hours",
         },
-        storyEstimateFieldsByWorkItemType: {
+        parentEstimateFieldsByWorkItemType: {
           "User Story": [{ referenceName: "Custom.TShirtSize", name: "T-shirt size", type: "string", isPicklist: true, allowedValues: ["S", "M", "L"] }],
         },
       },
@@ -129,7 +129,7 @@ describe("estimation grounding", () => {
 
     expect(options.estimation?.defaults.taskWorkItemType).toBe("Task");
     expect(options.estimation?.defaults.unitLabel).toBe("hours");
-    expect(options.estimation?.storyEstimateFieldsByWorkItemType["User Story"]).toEqual([
+    expect(options.estimation?.parentEstimateFieldsByWorkItemType["User Story"]).toEqual([
       { referenceName: "Custom.TShirtSize", name: "T-shirt size", type: "string", isPicklist: true, allowedValues: ["S", "M", "L"] },
     ]);
   });

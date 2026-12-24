@@ -28,7 +28,7 @@ export interface PreviewResult {
 	unresolvedEstimate?: { action: 'blank' | 'skip'; reason: string };
 	estimateUnit?: string;
 	estimationSummary: {
-		storyEstimation: number;
+		parentEstimation: number;
 		totalTaskEstimation: number;
 		percentageUsed: number;
 	};
@@ -152,7 +152,7 @@ function fieldRow(field: InspectField, stored: StoredValues): string {
 	const ph = PLACEHOLDERS[field.name] ?? (field.type === 'number' ? 'e.g. 1' : field.type === 'string[]' ? 'comma-separated' : 'e.g. value');
 	const inputType = field.type === 'number' ? 'number' : 'text';
 	const validationAttrs = field.required
-		? ` required${field.name === 'estimation' && field.type === 'number' ? ' min="0.01" step="any" title="Enter a positive story estimate."' : ''}`
+		? ` required${field.name === 'estimation' && field.type === 'number' ? ' min="0.01" step="any" title="Enter a positive parent estimate."' : ''}`
 		: '';
 
 	return `
@@ -169,8 +169,8 @@ function formFields(fields: InspectField[], stored: StoredValues): string {
 	if (!fields.length) {
 		return `
 <div style="padding:14px 16px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:3px;margin-bottom:14px;text-align:center">
-  <div style="font-size:.88em;margin-bottom:4px">This template generates the same tasks for any story.</div>
-  <div style="font-size:.78em;color:var(--vscode-descriptionForeground)">No mock story fields. The preview will run with default values.</div>
+  <div style="font-size:.88em;margin-bottom:4px">This template generates the same tasks for any parent.</div>
+  <div style="font-size:.78em;color:var(--vscode-descriptionForeground)">No Mock Parent fields. The preview will run with default values.</div>
 </div>`;
 	}
 
@@ -181,7 +181,7 @@ function formFields(fields: InspectField[], stored: StoredValues): string {
 <div style="margin-bottom:16px;font-size:.78em;color:var(--vscode-descriptionForeground);display:flex;gap:14px;flex-wrap:wrap">
   <span style="display:inline-flex;align-items:center;gap:5px">${dot('filter')}<span>Filter: which tasks are generated</span></span>
   <span style="display:inline-flex;align-items:center;gap:5px">${dot('condition')}<span>Condition: task properties</span></span>
-  <span style="display:inline-flex;align-items:center;gap:5px">${dot('estimation')}<span>Estimation: story size</span></span>
+  <span style="display:inline-flex;align-items:center;gap:5px">${dot('estimation')}<span>Estimation: Parent Work Item size</span></span>
 </div>`;
 
 	let html = legend;
@@ -189,7 +189,7 @@ function formFields(fields: InspectField[], stored: StoredValues): string {
 	if (standard.length) {
 		html += `
 <div style="margin-bottom:20px">
-  <div class="sec-head" style="margin-bottom:14px">Story fields</div>
+  <div class="sec-head" style="margin-bottom:14px">Parent fields</div>
   <div style="display:flex;flex-direction:column;gap:20px">
     ${standard.map(f => fieldRow(f, stored)).join('')}
   </div>
@@ -201,7 +201,7 @@ function formFields(fields: InspectField[], stored: StoredValues): string {
 <div style="margin-bottom:20px">
   <div class="sec-head" style="margin-bottom:0;display:flex;align-items:center;gap:6px">
     Custom fields
-    <span class="tip-icon tip" data-tip="Serialised into customFields in the mock story.">i</span>
+    <span class="tip-icon tip" data-tip="Serialised into customFields in the Mock Parent.">i</span>
   </div>
   <div style="margin-bottom:16px"></div>
   <div style="display:flex;flex-direction:column;gap:20px">
@@ -216,7 +216,7 @@ function formFields(fields: InspectField[], stored: StoredValues): string {
 function unresolvedNotice(result: PreviewResult): string {
 	const u = result.unresolvedEstimate;
 	if (!u) return '';
-	const outcome = u.action === 'skip' ? 'This Story would be skipped.' : 'Task Estimates are left blank.';
+	const outcome = u.action === 'skip' ? 'This Parent Work Item would be skipped.' : 'Task Estimates are left blank.';
 	return `<div style="margin-bottom:12px;padding:8px 10px;border-left:3px solid var(--vscode-editorWarning-foreground);background:rgba(255,255,255,.04);font-size:.85em">${esc(u.reason)}. ${outcome}</div>`;
 }
 
@@ -238,17 +238,17 @@ function resultsDefault(result: PreviewResult): string {
     <div style="font-size:.75em;color:var(--vscode-descriptionForeground);margin-top:2px">${esc(lbl)}</div>
   </div>`).join('')}
 </div>
-${s.storyEstimation > 0 ? `
+${s.parentEstimation > 0 ? `
 <div style="margin-bottom:16px">
   <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px">
-    <span style="font-size:.75em;color:var(--vscode-descriptionForeground)">Story budget</span>
+    <span style="font-size:.75em;color:var(--vscode-descriptionForeground)">Parent Work Item budget</span>
     <span style="font-size:.95em;font-weight:700;color:${col}">${fmtPct(pc)}%</span>
   </div>
   <div class="est-track" style="height:6px">
     <div class="est-fill" style="width:${Math.min(pc, 100)}%;background:${col}"></div>
   </div>
   <div style="display:flex;justify-content:space-between;font-size:.75em;color:var(--vscode-descriptionForeground);margin-top:3px">
-    <span>${withUnit(0, u)}</span><span>${withUnit(s.totalTaskEstimation, u)} of ${withUnit(s.storyEstimation, u)}</span>
+    <span>${withUnit(0, u)}</span><span>${withUnit(s.totalTaskEstimation, u)} of ${withUnit(s.parentEstimation, u)}</span>
   </div>
 </div>` : ''}`;
 
@@ -310,9 +310,9 @@ function resultsCompact(result: PreviewResult): string {
 	const metaHtml = `
 <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:center;margin-bottom:12px;padding:6px 0;border-bottom:1px solid var(--vscode-panel-border,#3d3d3d);font-size:.85em">
   <span style="color:var(--vscode-descriptionForeground)">Tasks: <strong style="color:var(--vscode-editor-foreground)">${tasks.length}</strong></span>
-  ${s.storyEstimation > 0 ? `<span style="color:var(--vscode-descriptionForeground)">Budget: <strong style="color:var(--vscode-editor-foreground)">${withUnit(s.storyEstimation, u)}</strong></span>` : ''}
+  ${s.parentEstimation > 0 ? `<span style="color:var(--vscode-descriptionForeground)">Budget: <strong style="color:var(--vscode-editor-foreground)">${withUnit(s.parentEstimation, u)}</strong></span>` : ''}
   <span style="color:var(--vscode-descriptionForeground)">Total: <strong style="color:var(--vscode-testing-iconPassed)">${withUnit(s.totalTaskEstimation, u)}</strong></span>
-  ${s.storyEstimation > 0 ? `<span style="color:${pctColor(pc)};font-weight:600">${fmtPct(pc)}% used</span>` : ''}
+  ${s.parentEstimation > 0 ? `<span style="color:${pctColor(pc)};font-weight:600">${fmtPct(pc)}% used</span>` : ''}
   ${skippedTasks.length ? `<span style="color:var(--vscode-descriptionForeground)">${skippedTasks.length} skipped</span>` : ''}
 </div>`;
 
@@ -377,7 +377,7 @@ ${error ? errorBanner(error) : ''}
 <form id="pf" style="max-width:640px">
 ${formFields(fields, storedValues)}
 <div style="margin-top:24px">
-  <span class="tip" data-tip="Builds a mock story and runs preview" style="display:inline-block">
+  <span class="tip" data-tip="Builds a Mock Parent and runs preview" style="display:inline-block">
     <button type="submit" class="btn-primary">Run Preview</button>
   </span>
 </div>
@@ -428,7 +428,7 @@ export function renderPreviewResults(
 ${pageHeader(fileName, mode)}
 ${body}
 <div style="margin-top:16px">
-  <button id="btn-back" class="btn-secondary">← Edit mock story</button>
+  <button id="btn-back" class="btn-secondary">← Edit Mock Parent</button>
 </div>
 <script>
 var vscode = acquireVsCodeApi();

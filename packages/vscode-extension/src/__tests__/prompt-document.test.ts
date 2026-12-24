@@ -10,10 +10,10 @@ const ungrounded: GroundingContext = { documents: [] };
 
 describe('prompt document', () => {
 	it('starts with a marker comment and carries the description below it', () => {
-		const text = promptDocumentContent('  Backend API stories\n\nwith reviews  ');
+		const text = promptDocumentContent('  Backend API Parent Work Items\n\nwith reviews  ');
 		expect(isPromptDocument(text)).toBe(true);
 		expect(text.split('\n')[0]).toStartWith('<!-- atomize-draft-prompt');
-		expect(promptDocumentDescription(text)).toBe('Backend API stories\n\nwith reviews');
+		expect(promptDocumentDescription(text)).toBe('Backend API Parent Work Items\n\nwith reviews');
 	});
 
 	it('reads back whatever the user wrote, however long', () => {
@@ -32,7 +32,7 @@ describe('prompt document', () => {
 	it('lists the chosen grounding in its header, outside the description', () => {
 		const text = promptDocumentContent('Estimate it the way the guide says', grounded);
 		expect(text).toContain('Grounded in: Contoso Web');
-		expect(text).not.toContain('Example Stories');
+		expect(text).not.toContain('Example Parent Work Items');
 		expect(text).toContain('Reference Documents: Estimation guide');
 		expect(promptDocumentDescription(text)).toBe('Estimate it the way the guide says');
 	});
@@ -62,7 +62,7 @@ describe('grounding context', () => {
 
 	it('suggests a description that refers to what was chosen', () => {
 		expect(draftDescriptionPlaceholder(grounded)).toContain('"Estimation guide"');
-		expect(draftDescriptionPlaceholder(ungrounded)).toStartWith('e.g. Backend API stories');
+		expect(draftDescriptionPlaceholder(ungrounded)).toStartWith('e.g. Backend API Parent Work Items');
 		expect(improveFocusPlaceholder(grounded)).toContain('"Estimation guide"');
 		expect(improveFocusPlaceholder(ungrounded)).toBe('e.g. tighten the estimates, add security reviews');
 	});

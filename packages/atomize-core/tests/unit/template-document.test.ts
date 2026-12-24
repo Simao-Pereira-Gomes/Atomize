@@ -9,7 +9,7 @@ name: Backend API
 description: Standard backend work
 
 filter:
-  workItemTypes: ["User Story"] # stories only
+  workItemTypes: ["User Story"] # Parent Work Items only
   states:
     - Active
 
@@ -40,7 +40,7 @@ describe("TemplateDocument.withValue", () => {
 
     expect(parse(text)).toEqual(proposal);
     expect(text).toContain("# Backend API Template — owned by the platform team");
-    expect(text).toContain("# stories only");
+    expect(text).toContain("# Parent Work Items only");
     expect(text).toContain("# The core of the work");
     expect(text).toContain("# Never skip this");
     expect(text).toContain('version: "1.0"');

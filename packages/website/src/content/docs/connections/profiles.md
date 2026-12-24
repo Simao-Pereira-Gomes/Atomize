@@ -37,7 +37,7 @@ A Connection Profile names one Azure DevOps project and keeps its access token o
 Each tool shows the planned Tasks before it creates any:
 
 - **Studio**: [generate Tasks](/studio/generate/) from a Preview Source and Generate Scope. Studio shows a Live Preview, then Live Execution Confirmation, before creating Tasks. <!-- atomize:feature studio -->
-- **VS Code**: run a [Live Preview](/vscode/generate/#preview-against-a-real-story), then [generate Tasks](/vscode/generate/#generate-tasks) when the plan is ready.
-- **CLI**: follow [connected generation](/cli/generate/). A dry run reads Stories without creating Tasks.
+- **VS Code**: run a [Live Preview](/vscode/generate/#preview-against-a-real-parent-work-item), then [generate Tasks](/vscode/generate/#generate-tasks) when the plan is ready.
+- **CLI**: follow [connected generation](/cli/generate/). A dry run reads Parent Work Items without creating Tasks.
 
 If a connection fails, see [Fix connection problems](/connections/troubleshooting/).

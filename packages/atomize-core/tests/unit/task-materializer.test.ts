@@ -249,7 +249,7 @@ describe("TaskMaterializer on a platform that creates Tasks in batches", () => {
     return { platform, batches, links };
   }
 
-  test("sends a Story's Tasks in one call, linking new Tasks to each other by index", async () => {
+  test("sends a Parent's Tasks in one call, linking new Tasks to each other by index", async () => {
     const { platform, batches, links } = batchingPlatform();
     const reported: string[] = [];
 

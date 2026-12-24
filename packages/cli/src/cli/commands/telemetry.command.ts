@@ -16,13 +16,13 @@ import { writeStdout } from "@/cli/utilities/terminal-output";
 const COLLECTED = [
 	"Which Atomize action ran (for example generate or validate) and how it ended: success, failure or cancelled",
 	"A coarse error category on failure (never an error message)",
-	"How long it took, and counts such as Stories and Tasks",
+	"How long it took, and counts such as Parent Work Items and Tasks",
 	"Atomize version, runtime version, operating system and CLI/Studio/VS Code surface",
 	"A random Anonymous ID, shared by all three surfaces",
 ];
 
 const NEVER_COLLECTED =
-	"Never collected: org URLs, tokens, Story or Task content, template names, file paths, IP addresses or any free text.";
+	"Never collected: org URLs, tokens, Parent Work Item or Task content, template names, file paths, IP addresses or any free text.";
 
 export interface TelemetryCommandDependencies {
 	consentPath?: string;

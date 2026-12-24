@@ -69,7 +69,7 @@ const ConditionValueSchema = z
   .describe("Value to compare against. Can be a string, number, or boolean.");
 
 /**
- * Structured task condition — evaluated against the parent story at generate time.
+ * Structured task condition — evaluated against the Parent Work Item at generate time.
  *
  * Simple clause:   { field: "tags", operator: "contains", value: "backend" }
  * Custom field:    { customField: "Custom.ClientTier", operator: "equals", value: "Enterprise" }
@@ -146,7 +146,7 @@ export const SavedQuerySchema = z
       .string()
       .min(1)
       .describe(
-        "Path to the saved query in Azure DevOps (e.g. 'My Queries/Sprint Stories').",
+        "Path to the saved query in Azure DevOps (e.g. 'My Queries/Sprint Work Items').",
       )
       .optional().meta({ "x-atomize-guide": "savedquery" }),
   })
@@ -160,7 +160,7 @@ export const SavedQuerySchema = z
   .meta({ "x-atomize-guide": "savedquery", "x-atomize-rules": [
     "Set exactly one of id or path.",
     "Only flat (Work Items) saved queries are supported; tree and one-hop queries are rejected at runtime.",
-    "State filters, tags, area or iteration paths, assignedTo, date filters or priority alongside savedQuery produce a validation warning and are ignored; the query controls the returned Stories. workItemTypes is allowed because it declares the query's Work Item types rather than filtering them.",
+    "State filters, tags, area or iteration paths, assignedTo, date filters or priority alongside savedQuery produce a validation warning and are ignored; the query controls the returned Parent Work Items. workItemTypes is allowed because it declares the query's Work Item types rather than filtering them.",
   ] });
 
 export const FilterCriteriaSchema = fieldObject({
@@ -178,29 +178,29 @@ export const FilterCriteriaSchema = fieldObject({
     .optional().meta({ "x-atomize-guide": "filter" }),
   states: z
     .array(z.string())
-    .describe("Story states to target (e.g. ['Active', 'New']).")
+    .describe("Parent states to target (e.g. ['Active', 'New']).")
     .optional().meta({ "x-atomize-guide": "filter" }),
   statesExclude: z
     .array(z.string())
-    .describe("Story states to exclude from selection.")
+    .describe("Parent states to exclude from selection.")
     .optional().meta({ "x-atomize-guide": "filter" }),
   statesWereEver: z
     .array(z.string())
-    .describe("Include stories that were ever in any of these states.")
+    .describe("Include Parent Work Items that were ever in any of these states.")
     .optional().meta({ "x-atomize-guide": "filter" }),
   tags: z
     .object({
       include: z
         .array(z.string())
-        .describe("Include stories that have at least one of these tags.")
+        .describe("Include Parent Work Items that have at least one of these tags.")
         .optional(),
       exclude: z
         .array(z.string())
-        .describe("Exclude stories that have any of these tags.")
+        .describe("Exclude Parent Work Items that have any of these tags.")
         .optional(),
     })
     .strict()
-    .describe("Include or exclude Stories by tag.")
+    .describe("Include or exclude Parent Work Items by tag.")
     .optional().meta({ "x-atomize-guide": "filter" }),
   areaPaths: z
     .array(z.union([z.string(), z.literal("@TeamAreas")]))
@@ -210,7 +210,7 @@ export const FilterCriteriaSchema = fieldObject({
     .optional().meta({ "x-atomize-guide": "area-paths-exact-vs-descendants" }),
   areaPathsUnder: z
     .array(z.string())
-    .describe("Include stories in these area paths and all sub-paths.")
+    .describe("Include Parent Work Items in these area paths and all sub-paths.")
     .optional().meta({ "x-atomize-guide": "area-paths-exact-vs-descendants" }),
   iterations: z
     .array(z.union([z.string(), z.literal("@CurrentIteration")]))
@@ -220,7 +220,7 @@ export const FilterCriteriaSchema = fieldObject({
     .optional().meta({ "x-atomize-guide": "iterations-exact-vs-descendants" }),
   iterationsUnder: z
     .array(z.string())
-    .describe("Include stories in these iterations and all sub-iterations.")
+    .describe("Include Parent Work Items in these iterations and all sub-iterations.")
     .optional().meta({ "x-atomize-guide": "iterations-exact-vs-descendants" }),
   assignedTo: z
     .array(z.union([z.email(), z.literal("@Me")]))
@@ -229,10 +229,10 @@ export const FilterCriteriaSchema = fieldObject({
     )
     .optional().meta({ "x-atomize-guide": "special-values" }),
   changedAfter: DateOrMacroSchema.describe(
-    "Include Stories changed on or after this date (inclusive). ISO 8601 date or date macro (e.g. '@Today-7').",
+    "Include Parent Work Items changed on or after this date (inclusive). ISO 8601 date or date macro (e.g. '@Today-7').",
   ).optional().meta({ "x-atomize-guide": "date-filters" }),
   createdAfter: DateOrMacroSchema.describe(
-    "Include Stories created on or after this date (inclusive). ISO 8601 date or date macro.",
+    "Include Parent Work Items created on or after this date (inclusive). ISO 8601 date or date macro.",
   ).optional().meta({ "x-atomize-guide": "date-filters" }),
   priority: z
     .object({
@@ -240,18 +240,18 @@ export const FilterCriteriaSchema = fieldObject({
       max: z.number().describe("Maximum priority value (inclusive).").optional(),
     })
     .strict()
-    .describe("Priority range filter for story selection.")
+    .describe("Priority range filter for parent selection.")
     .optional().meta({ "x-atomize-guide": "filter" }),
   excludeIfHasTasks: z
     .boolean()
-    .describe("If true, skips stories that already have child Tasks: children of the Template's taskType (Task by default). Children of other types, such as Bugs, don't count.")
+    .describe("If true, skips Parent Work Items that already have child Tasks: children of the Template's taskType (Task by default). Children of other types, such as Bugs, don't count.")
     .optional().meta({ "x-atomize-guide": "filter" }),
   savedQuery: SavedQuerySchema.describe(
-    "Reference an existing Azure DevOps saved query to select stories.",
+    "Reference an existing Azure DevOps saved query to select parents.",
   ).optional().meta({
     "x-atomize-guide": "savedquery",
     examples: [
-      { path: "Shared Queries/Teams/Backend Team/Sprint Active Stories" },
+      { path: "Shared Queries/Teams/Backend Team/Sprint Active Work Items" },
       { id: "a1b2c3d4-0000-4000-8000-000000000000" },
     ],
   }),
@@ -259,7 +259,7 @@ export const FilterCriteriaSchema = fieldObject({
 
 export const EstimationPercentConditionSchema = fieldObject({
   condition: ConditionSchema.describe(
-    "Condition evaluated against the parent story. Applied when this condition matches.",
+    "Condition evaluated against the Parent Work Item. Applied when this condition matches.",
   ).meta({ "x-atomize-guide": "conditional-estimation" }),
   percent: z
     .number()
@@ -307,7 +307,7 @@ export const TaskDefaultsSchema = fieldObject({
     .string()
     .describe("Assignment for every Task that leaves assignTo unset. A Task opts out with '@Unassigned'.")
     .meta({ "x-atomize-rules": [
-      "Fill-in: used only where a Task leaves assignTo unset. Special values such as @ParentAssignee, @Me and @Unassigned resolve per Story, as on a Task.",
+      "Fill-in: used only where a Task leaves assignTo unset. Special values such as @ParentAssignee, @Me and @Unassigned resolve per Parent, as on a Task.",
     ], "x-atomize-guide": "task-defaults", examples: ["@ParentAssignee", "@Me", "lead@company.com"] })
     .optional(),
   priority: z
@@ -329,11 +329,11 @@ export const TaskDefaultsSchema = fieldObject({
     .meta({ "x-atomize-rules": [
       "Combined by reference name: a Task's own value for a field wins over the default; the Task still receives the other default fields.",
       "Every key must be a platform field reference in Namespace.FieldName format, such as Custom.ClientTier.",
-      "Values support the same Story interpolation as a Task's customFields.",
+      "Values support the same Parent interpolation as a Task's customFields.",
       "Online Validation verifies these references against the project, as it does a Task's.",
     ],
       "x-atomize-guide": "task-defaults",
-      examples: [{ "Custom.ClientTier": "Enterprise", "Custom.ReleaseVersion": "{{ story.customFields['Custom.ReleaseVersion'] }}" }],
+      examples: [{ "Custom.ClientTier": "Enterprise", "Custom.ReleaseVersion": "{{ parent.customFields['Custom.ReleaseVersion'] }}" }],
     })
     .optional(),
 });
@@ -363,17 +363,17 @@ export const TaskDefinitionSchema = fieldObject({
   title: z
     .string()
     .min(1, "Task title is required")
-    .describe("The Work Item title shown on the platform. Supports Story variable interpolation.").meta({ "x-atomize-guide": "variable-interpolation" }),
+    .describe("The Work Item title shown on the platform. Supports Parent variable interpolation.").meta({ "x-atomize-guide": "variable-interpolation" }),
   description: z
     .string()
-    .describe("Task description. Supports Story variable interpolation.")
+    .describe("Task description. Supports Parent variable interpolation.")
     .optional().meta({ "x-atomize-guide": "variable-interpolation" }),
   estimationPercent: z
     .number()
     .min(0, "Estimation percentage cannot be negative")
     .max(100, "Estimation percentage for a single task cannot exceed 100%")
     .describe(
-      "Percentage of the parent story's estimate assigned to this task (0–100). Requires estimation.strategy = 'percentage'.",
+      "Percentage of the Parent Work Item's estimate assigned to this task (0–100). Requires estimation.strategy = 'percentage'.",
     )
     .optional().meta({ "x-atomize-guide": "estimation" }),
   estimationPercentCondition: z
@@ -392,7 +392,7 @@ export const TaskDefinitionSchema = fieldObject({
     .number()
     .min(0, "Fixed estimation cannot be negative")
     .describe(
-      "Fixed Task Estimate in the Task's unit, independent of the Story Estimate. Written as supplied; percentage rounding and the minimum do not apply.",
+      "Fixed Task Estimate in the Task's unit, independent of the Parent Estimate. Written as supplied; percentage rounding and the minimum do not apply.",
     )
     .optional().meta({ "x-atomize-guide": "estimation" }),
   estimationFormula: z
@@ -409,7 +409,7 @@ export const TaskDefinitionSchema = fieldObject({
     .describe("Tags applied to the generated task.")
     .optional().meta({ "x-atomize-guide": "tasks" }),
   condition: ConditionSchema.describe(
-    "Condition evaluated against the parent story. If it does not match, this task is skipped.",
+    "Condition evaluated against the Parent Work Item. If it does not match, this task is skipped.",
   ).meta({ "x-atomize-rules": [
     "Offline Validation of a Template warns when this condition references custom fields; Online Validation is needed to verify that those fields exist on the platform.",
   ] }).optional().meta({
@@ -503,7 +503,7 @@ export const TaskDefinitionSchema = fieldObject({
         "Custom.ClientTier": "Enterprise",
         "Custom.IsBillable": true,
         "Custom.TierRank": 3,
-        "Custom.ReleaseVersion": "{{ story.customFields['Custom.ReleaseVersion'] }}",
+        "Custom.ReleaseVersion": "{{ parent.customFields['Custom.ReleaseVersion'] }}",
         "Custom.ReleaseDate": "@Today",
       }],
     }),
@@ -516,14 +516,14 @@ export const EstimationConversionSchema = z
     factor: z
       .number()
       .positive()
-      .describe("Multiplier from the Story's unit to the Task's unit, e.g. 4 when 1 point = 4 hours.")
+      .describe("Multiplier from the Parent's unit to the Task's unit, e.g. 4 when 1 point = 4 hours.")
       .optional().meta({ "x-atomize-guide": "estimation" }),
     table: z
       .record(z.string(), z.number().nonnegative())
       .refine((table) => Object.keys(table).length > 0, "conversion.table must have at least one entry")
       .meta({ "x-atomize-rules": ["The conversion table must contain at least one entry."] })
       .describe(
-        "Story Estimate value to non-negative Task-unit amount, matched exactly, e.g. { XS: 1, S: 2, M: 4, L: 5 } or { 1: 2, 2: 4, 3: 8 } for scales that aren't linear. A value missing from the table is unresolvable unless enabled multipliers match it; ifParentHasNoEstimation decides what happens next.",
+        "Parent Estimate value to non-negative Task-unit amount, matched exactly, e.g. { XS: 1, S: 2, M: 4, L: 5 } or { 1: 2, 2: 4, 3: 8 } for scales that aren't linear. A value missing from the table is unresolvable unless enabled multipliers match it; ifParentHasNoEstimation decides what happens next.",
       )
       .optional().meta({ "x-atomize-guide": "estimation" }),
     multipliers: z
@@ -553,7 +553,7 @@ export const EstimationConversionSchema = z
     },
   )
   .describe(
-    "Translates the Story Estimate into the Task's unit before it is split across tasks. Set exactly one of factor or table; omit for one-to-one.",
+    "Translates the Parent Estimate into the Task's unit before it is split across tasks. Set exactly one of factor or table; omit for one-to-one.",
   )
   .meta({
     "x-atomize-guide": "estimation",
@@ -566,7 +566,7 @@ export const EstimationConversionSchema = z
   });
 
 /**
- * Looks a Story Estimate up in a conversion table. An exact key always wins; with
+ * Looks a Parent Estimate up in a conversion table. An exact key always wins; with
  * multipliers enabled, "<number><key>" (optional whitespace between) is number × table[key],
  * preferring the longest matching key.
  */
@@ -589,8 +589,8 @@ export function lookupTableEstimate(
   return undefined;
 }
 
-/** Whether a Story Estimate value can be translated by the given conversion (or one-to-one when absent). */
-export function isConvertibleStoryEstimate(
+/** Whether a Parent Estimate value can be translated by the given conversion (or one-to-one when absent). */
+export function isConvertibleParentEstimate(
   value: string | number,
   conversion: z.infer<typeof EstimationConversionSchema> | undefined,
 ): boolean {
@@ -604,13 +604,13 @@ export const EstimationConfigSchema = fieldObject({
     .optional()
     .default("percentage")
     .describe(
-      "Estimation strategy. 'percentage' distributes the parent story's estimate across tasks proportionally.",
+      "Estimation strategy. 'percentage' distributes the Parent Work Item's estimate across tasks proportionally.",
     ).meta({ "x-atomize-guide": "estimation" }),
   source: z
     .string()
     .min(1)
     .describe(
-      "Story field that supplies the Story Estimate, as a platform field reference name (e.g. 'Custom.TShirtSize'). Replaces the platform's default fields with no fallback: a blank override is unresolvable. Azure DevOps defaults to StoryPoints, then Effort, Size and OriginalEstimate.",
+      "Parent field that supplies the Parent Estimate, as a platform field reference name (e.g. 'Custom.TShirtSize'). Replaces the platform's default fields with no fallback: a blank override is unresolvable. Azure DevOps defaults to StoryPoints, then Effort, Size and OriginalEstimate.",
     )
     .optional().meta({ "x-atomize-guide": "estimation" }),
   conversion: EstimationConversionSchema.optional().meta({ "x-atomize-guide": "estimation" }),
@@ -648,13 +648,13 @@ export const EstimationConfigSchema = fieldObject({
   ifParentHasNoEstimation: z
     .enum(["skip", "warn", "use-default"])
     .describe(
-      "Behaviour when the Story Estimate is missing or cannot be converted. 'warn' (default) creates the tasks with blank estimates (never 0) and reports a warning, 'skip' creates no tasks for the Story and reports why, 'use-default' uses defaultParentEstimation instead. Without a defaultParentEstimation, use-default behaves like warn.",
+      "Behaviour when the Parent Estimate is missing or cannot be converted. 'warn' (default) creates the tasks with blank estimates (never 0) and reports a warning, 'skip' creates no tasks for the Parent Work Item and reports why, 'use-default' uses defaultParentEstimation instead. Without a defaultParentEstimation, use-default behaves like warn.",
     )
     .optional().meta({ "x-atomize-guide": "estimation" }),
   defaultParentEstimation: z
     .union([z.number(), z.string().min(1)])
     .describe(
-      "Story Estimate used when the real one is missing or cannot be converted and ifParentHasNoEstimation is 'use-default', in the Story's unit (e.g. 'M' or 5). Goes through the same conversion as a real Story Estimate.",
+      "Parent Estimate used when the real one is missing or cannot be converted and ifParentHasNoEstimation is 'use-default', in the Parent's unit (e.g. 'M' or 5). Goes through the same conversion as a real Parent Estimate.",
     )
     .meta({ "x-atomize-rules": [
       "When ifParentHasNoEstimation is use-default and this value is set, it must be convertible: numeric without a table, or a matching conversion.table key (including enabled multipliers).",
@@ -662,7 +662,7 @@ export const EstimationConfigSchema = fieldObject({
     .optional().meta({ "x-atomize-guide": "estimation" }),
 }).strict().superRefine((config, ctx) => {
   if (config.ifParentHasNoEstimation !== "use-default" || config.defaultParentEstimation === undefined) return;
-  if (isConvertibleStoryEstimate(config.defaultParentEstimation, config.conversion)) return;
+  if (isConvertibleParentEstimate(config.defaultParentEstimation, config.conversion)) return;
   ctx.addIssue({
     code: "custom",
     path: ["defaultParentEstimation"],
@@ -744,7 +744,7 @@ export const ValidationConfigSchema = fieldObject({
     .describe("Inclusive bounds for each final task percentage after normalization, including percentage rounding. Fixed estimates are excluded.")
     .meta({ "x-atomize-rules": [
       "min must be less than or equal to max.",
-      "Checked after normalization and its percentage rounding, per repeated copy. With normalize: never, supplied percentages are used unchanged. Fixed estimates are excluded. Story-dependent conditions and percentage overrides are checked during preview and generation, once the active allocation is known. Task Estimate rounding in hours or points does not change this percentage constraint.",
+      "Checked after normalization and its percentage rounding, per repeated copy. With normalize: never, supplied percentages are used unchanged. Fixed estimates are excluded. Parent-dependent conditions and percentage overrides are checked during preview and generation, once the active allocation is known. Task Estimate rounding in hours or points does not change this percentage constraint.",
     ] })
     .optional().meta({ "x-atomize-guide": "validation" }),
   requiredTasks: z
@@ -796,7 +796,7 @@ export const MetadataSchema = fieldObject({
   estimationGuidelines: z
     .string()
     .describe(
-      "Human-readable guidance on how to estimate stories before using this template.",
+      "Human-readable guidance on how to estimate Parent Work Items before using this template.",
     )
     .optional().meta({ "x-atomize-guide": "metadata" }),
   notes: z
@@ -890,7 +890,7 @@ const TaskTemplateBaseSchema = fieldObject({
       .optional(),
 
     filter: FilterCriteriaSchema.describe(
-      "Criteria used to select which stories this template applies to.",
+      "Criteria used to select which Parent Work Items this template applies to.",
     ).meta({ "x-atomize-guide": "filter" }),
     tasks: z
       .array(TaskDefinitionSchema)

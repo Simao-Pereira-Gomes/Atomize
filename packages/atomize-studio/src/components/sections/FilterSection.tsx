@@ -132,8 +132,8 @@ export function FilterSection(props: { store: FilterStore; grounding: GroundingS
             selected={f.fields.iterations} options={options()?.iterationPaths ?? []} allowCustom
             placeholder="All iterations (type to add)" onChange={(v) => f.set("iterations", v)} />
           <ToggleField
-            label="Exclude stories that already have tasks" schemaPath="filter.excludeIfHasTasks"
-            description="Keeps the template from generating duplicate task sets for already-expanded stories."
+            label="Exclude Parent Work Items that already have tasks" schemaPath="filter.excludeIfHasTasks"
+            description="Keeps the template from generating duplicate task sets for already-expanded parents."
             checked={f.fields.excludeIfHasTasks}
             onChange={(v) => f.set("excludeIfHasTasks", v)}
           />

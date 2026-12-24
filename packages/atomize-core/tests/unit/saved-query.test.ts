@@ -14,7 +14,7 @@ const BASE_CONFIG = {
 const WORK_ITEM_STUB = {
   id: 1,
   fields: {
-    "System.Title": "Test Story",
+    "System.Title": "Test Parent Work Item",
     "System.WorkItemType": "User Story",
     "System.State": "Active",
   },
@@ -32,8 +32,8 @@ function makeAdapter(witApiOverrides: Record<string, unknown> = {}) {
     getWorkItems: mock(async () => [WORK_ITEM_STUB]),
     getQuery: mock(async () => ({
       id: "a1b2c3d4-e5f6-47b8-8901-234567890123",
-      name: "Sprint Active Stories",
-      path: "Shared Queries/Sprint Active Stories",
+      name: "Sprint Active Work Items",
+      path: "Shared Queries/Sprint Active Work Items",
       isFolder: false,
       queryType: QueryType.Flat,
       wiql: "SELECT [System.Id] FROM WorkItems WHERE [System.State] = 'Active'",
@@ -45,8 +45,8 @@ function makeAdapter(witApiOverrides: Record<string, unknown> = {}) {
         children: [
           {
             id: "a1b2c3d4-e5f6-47b8-8901-234567890123",
-            name: "Sprint Active Stories",
-            path: "Shared Queries/Sprint Active Stories",
+            name: "Sprint Active Work Items",
+            path: "Shared Queries/Sprint Active Work Items",
             isFolder: false,
             isPublic: true,
           },
@@ -92,13 +92,13 @@ describe("AzureDevOpsAdapter — savedQuery", () => {
         savedQuery: { id: "a1b2c3d4-e5f6-47b8-8901-234567890123" },
       });
       expect(results).toHaveLength(1);
-      expect(results[0]?.title).toBe("Test Story");
+      expect(results[0]?.title).toBe("Test Parent Work Item");
     });
 
     test("resolves by path and returns work items", async () => {
       const { adapter } = makeAdapter();
       const results = await adapter.queryWorkItems({
-        savedQuery: { path: "Shared Queries/Sprint Active Stories" },
+        savedQuery: { path: "Shared Queries/Sprint Active Work Items" },
       });
       expect(results).toHaveLength(1);
     });
@@ -227,7 +227,7 @@ describe("AzureDevOpsAdapter — savedQuery", () => {
       const queries = await adapter.listSavedQueries();
       expect(queries).toHaveLength(3);
       expect(queries.map((q) => q.name)).toEqual([
-        "Sprint Active Stories",
+        "Sprint Active Work Items",
         "Open Bugs",
         "My Work",
       ]);

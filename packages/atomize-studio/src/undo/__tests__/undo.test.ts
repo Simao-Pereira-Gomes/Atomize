@@ -15,7 +15,7 @@ import {
   type UndoResultWire,
 } from "../undo";
 
-const task = (id: string) => ({ id, title: `Task ${id}`, storyId: "S1", createdAt: "2026-05-01T10:00:00.000Z", url: `https://dev.azure.com/o/P/_workitems/edit/${id}` });
+const task = (id: string) => ({ id, title: `Task ${id}`, parentId: "S1", createdAt: "2026-05-01T10:00:00.000Z", url: `https://dev.azure.com/o/P/_workitems/edit/${id}` });
 const plan = (removable: string[], kept: string[] = []): UndoPlanWire => ({
   runId: "r1",
   template: { kind: "catalog", ref: "team/delivery" },

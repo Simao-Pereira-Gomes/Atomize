@@ -4,13 +4,14 @@ import { type AtomizationReport, DEFAULT_GENERATION_STALL_TIMEOUT_MS } from '@sp
 import { AuthError } from '@sppg2001/atomize-core/utils/errors';
 import * as vscode from 'vscode';
 import { resolveDocumentPath } from '../catalog/catalog-document-path.js';
+import { loadTemplateForRun } from '../catalog/template-source.js';
 import { getDefaultProfile, getPreviewLayout } from '../config/atomize-configuration.js';
 import { createTemplateLibrary } from '../core-library.js';
 import { authFailureDetail } from '../profiles/auth-failure.js';
 import type { CredentialResolver } from '../profiles/credential-resolver.js';
 import { pickProfile } from '../profiles/profile-picker.js';
 import type { ProfileStore } from '../profiles/profile-store.js';
-import { browseStories, prepareTemplateStoryBrowser } from '../stories/story-browser.js';
+import { browseWorkItems, prepareTemplateWorkItemBrowser } from '../work-items/work-item-browser.js';
 import { renderLivePreviewError, renderLivePreviewLoading, renderLivePreviewResults } from './live-preview-html.js';
 
 interface SwitchModeMessage { type: 'switchMode'; mode: 'default' | 'compact'; }
@@ -18,25 +19,27 @@ interface RerunMessage { type: 'rerun'; }
 interface OpenTemplateMessage { type: 'openTemplate'; }
 interface ManageProfilesMessage { type: 'manageProfiles'; }
 interface OpenLinkMessage { type: 'openLink'; url: string; }
-type WebviewMessage = SwitchModeMessage | RerunMessage | OpenTemplateMessage | ManageProfilesMessage | OpenLinkMessage;
+/** Resume the previewed Parent Work Item, to create the Tasks Plan Drift reports missing. */
+interface FinishParentsMessage { type: 'finishParents'; parentIds: string[]; }
+type WebviewMessage = SwitchModeMessage | RerunMessage | OpenTemplateMessage | ManageProfilesMessage | OpenLinkMessage | FinishParentsMessage;
 
 /**
- * Picks the one Story to preview with the Story Browser, falling back to typing its ID when the
+ * Picks the one Parent Work Item to preview with the Work Item Browser, falling back to typing its ID when the
  * browser can't load, so the panel's own auth and not-found views still report the problem.
  */
-async function pickPreviewStory(credentialResolver: CredentialResolver, profile: string, fileUri: vscode.Uri): Promise<string | null> {
-	const source = await prepareTemplateStoryBrowser(credentialResolver, profile, fileUri);
-	if (!source) return pickStoryId();
-	const pick = await browseStories({
+async function pickPreviewParent(credentialResolver: CredentialResolver, profile: string, fileUri: vscode.Uri): Promise<string | null> {
+	const source = await prepareTemplateWorkItemBrowser(credentialResolver, profile, fileUri);
+	if (!source) return pickParentId();
+	const pick = await browseWorkItems({
 		...source,
 		title: 'Atomize: Live Preview',
 		canPickMany: false,
-		placeholder: 'Choose the Story to preview against.',
+		placeholder: 'Choose the Parent Work Item to preview against.',
 	});
 	return pick?.ids[0] ?? null;
 }
 
-async function pickStoryId(): Promise<string | null> {
+async function pickParentId(): Promise<string | null> {
 	const value = await vscode.window.showInputBox({
 		title: 'Atomize: Live Preview',
 		prompt: 'Work item ID to preview against',
@@ -49,13 +52,15 @@ async function runLivePreview(
 	credentialResolver: CredentialResolver,
 	profile: string,
 	fileUri: vscode.Uri,
-	storyId: string,
+	parentId: string,
 ): Promise<{ report: AtomizationReport } | { error: 'auth' | 'notfound'; detail: string }> {
 	try {
 		const adapter = await credentialResolver.resolveByName(profile);
-		const { template } = await createTemplateLibrary().loadSource(resolveDocumentPath(fileUri));
+		const library = createTemplateLibrary();
+		const path = resolveDocumentPath(fileUri);
+		const { template, templateSource } = await loadTemplateForRun(library, path);
 		const atomizer = new Atomizer(adapter);
-		const report = await atomizer.atomize(template, { dryRun: true, storyIds: [storyId], stallTimeoutMs: DEFAULT_GENERATION_STALL_TIMEOUT_MS });
+		const report = await atomizer.atomize(template, { dryRun: true, templateSource, parentIds: [parentId], stallTimeoutMs: DEFAULT_GENERATION_STALL_TIMEOUT_MS });
 		return { report };
 	} catch (err) {
 		if (err instanceof AuthError) {
@@ -72,6 +77,7 @@ export class LivePreviewPanel {
 	private _fileUri: vscode.Uri;
 	private _mode: 'default' | 'compact';
 	private _lastReport: AtomizationReport | undefined;
+	private _profile: string | undefined;
 
 	private constructor(
 		panel: vscode.WebviewPanel,
@@ -95,8 +101,8 @@ export class LivePreviewPanel {
 		const profile = await pickProfile(store, credentialResolver, { title: 'Atomize: Live Preview', allowOffline: false, defaultProfile });
 		if (profile == null) return;
 
-		const storyId = await pickPreviewStory(credentialResolver, profile, fileUri);
-		if (storyId === null) return;
+		const parentId = await pickPreviewParent(credentialResolver, profile, fileUri);
+		if (parentId === null) return;
 
 		const fileName = basename(fileUri.fsPath);
 
@@ -120,14 +126,15 @@ export class LivePreviewPanel {
 			LivePreviewPanel._instance = panel;
 		}
 
-		await panel._run(storyId, profile);
+		await panel._run(parentId, profile);
 	}
 
-	private async _run(storyId: string, profile: string): Promise<void> {
+	private async _run(parentId: string, profile: string): Promise<void> {
 		const fileName = basename(this._fileUri.fsPath);
+		this._profile = profile;
 		this._panel.webview.html = renderLivePreviewLoading(fileName);
 
-		const outcome = await runLivePreview(this._credentialResolver, profile, this._fileUri, storyId);
+		const outcome = await runLivePreview(this._credentialResolver, profile, this._fileUri, parentId);
 
 		if ('error' in outcome) {
 			this._panel.webview.html = renderLivePreviewError(outcome.error, outcome.detail, fileName);
@@ -156,6 +163,11 @@ export class LivePreviewPanel {
 			await vscode.commands.executeCommand('atomize.manageProfiles');
 		} else if (message.type === 'openLink') {
 			await vscode.env.openExternal(vscode.Uri.parse(message.url));
+		} else if (message.type === 'finishParents') {
+			const parentIds = Array.isArray(message.parentIds) ? message.parentIds.filter((id): id is string => typeof id === 'string') : [];
+			if (!this._profile || parentIds.length === 0) return;
+			const { GeneratePanel } = await import('../generate/generate-panel.js');
+			await GeneratePanel.finish(this._fileUri, this._store, this._credentialResolver, this._profile, parentIds);
 		}
 	}
 

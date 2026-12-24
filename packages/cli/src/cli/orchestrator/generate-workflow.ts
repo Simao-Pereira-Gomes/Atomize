@@ -15,14 +15,15 @@ export interface GenerateWorkflowOptions {
   dryRun: boolean;
   continueOnError: boolean;
   limit?: number;
-  storyIds?: string[];
+  parentIds?: string[];
   resume?: boolean;
-  storyConcurrency: number;
+  parentConcurrency: number;
   dependencyConcurrency: number;
   forceNormalize: boolean;
   isTTYSession: boolean;
   profileLabel?: string;
   jsonStream?: boolean;
+  quietOutput?: boolean;
   templateSource?: TemplateSource;
   timings?: RunTimings;
   /** The caller already authenticated the platform. */
@@ -42,19 +43,20 @@ export async function runGenerateWorkflow(
     );
   }
 
-  await timePhase(timings, "fieldSchema", () => validateCustomFieldsPreFlight(template, platform));
+  await timePhase(timings, "fieldSchema", () => validateCustomFieldsPreFlight(template, platform, { quiet: options.quietOutput }));
 
   return runAtomization(template, platform, {
     dryRun: options.dryRun,
     continueOnError: options.continueOnError,
     limit: options.limit,
-    storyIds: options.storyIds,
+    parentIds: options.parentIds,
     resume: options.resume,
-    storyConcurrency: options.storyConcurrency,
+    parentConcurrency: options.parentConcurrency,
     dependencyConcurrency: options.dependencyConcurrency,
     forceNormalize: options.forceNormalize,
     isTTYSession: options.isTTYSession,
     jsonStream: options.jsonStream,
+    quietOutput: options.quietOutput,
     templateSource: options.templateSource,
     timings,
   }, output);

@@ -100,9 +100,9 @@ async fn ai_auth_status(relay: tauri::State<'_, Arc<SidecarRelay>>) -> Result<se
 }
 
 #[tauri::command]
-async fn generate_query_stories(source: String, profile: String, with_tasks: Option<bool>, relay: tauri::State<'_, Arc<SidecarRelay>>) -> Result<serde_json::Value, sidecar::SidecarError> {
+async fn generate_query_parents(source: String, profile: String, with_tasks: Option<bool>, relay: tauri::State<'_, Arc<SidecarRelay>>) -> Result<serde_json::Value, sidecar::SidecarError> {
     let connection = connections::resolve_for_grounding(&profile).map_err(|error| sidecar::SidecarError { code: error.code.into(), message: error.message, token_rejected: false })?;
-    forget_if_rejected(&profile, relay.request("generate.queryStories", json!({ "source": source, "connection": { "organizationUrl": connection.organization_url, "project": connection.project, "team": connection.team, "token": connection.token }, "withTasks": with_tasks.unwrap_or(false) })).await)
+    forget_if_rejected(&profile, relay.request("generate.queryParents", json!({ "source": source, "connection": { "organizationUrl": connection.organization_url, "project": connection.project, "team": connection.team, "token": connection.token }, "withTasks": with_tasks.unwrap_or(false) })).await)
 }
 
 #[tauri::command]
@@ -159,8 +159,8 @@ async fn preview_inspect(source: String, relay: tauri::State<'_, Arc<SidecarRela
 }
 
 #[tauri::command]
-async fn preview_mock_story(source: String, mock_story: String, relay: tauri::State<'_, Arc<SidecarRelay>>) -> Result<serde_json::Value, sidecar::SidecarError> {
-    relay.request("preview.mockStory", json!({ "source": source, "mockStory": mock_story })).await
+async fn preview_mock_parent(source: String, mock_parent: String, relay: tauri::State<'_, Arc<SidecarRelay>>) -> Result<serde_json::Value, sidecar::SidecarError> {
+    relay.request("preview.mockParent", json!({ "source": source, "mockParent": mock_parent })).await
 }
 
 // Telemetry is the sidecar's alone: Rust only relays these four calls and never reads ~/.atomize.
@@ -264,7 +264,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_shell::init())
         .setup(|app| { let relay = SidecarRelay::new(app.handle().clone()); if relay.start().is_err() { relay.mark_fatal(); } app.manage(relay); Ok(()) })
-        .invoke_handler(tauri::generate_handler![catalog_list_items, catalog_remove_item, catalog_install_item, grounding_load, validation_online, validation_cancel, ai_generate, ai_improve, ai_cancel, ai_auth_status, references_list, references_save, references_load, wiki_list, wiki_pages, generate_query_stories, generate_run, generate_cancel, undo_list, undo_plan, undo_cancel_plan, undo_execute, undo_cancel_execute, template_resolve_local, preview_inspect, preview_mock_story, telemetry_report, telemetry_set_consent, telemetry_status, telemetry_request_deletion, retry_sidecar, sidecar_fatal, connection_list_profiles, connection_add_profile, connection_rotate_token, connection_remove_profile, connection_set_default, open_panel::open_atomize_file])
+        .invoke_handler(tauri::generate_handler![catalog_list_items, catalog_remove_item, catalog_install_item, grounding_load, validation_online, validation_cancel, ai_generate, ai_improve, ai_cancel, ai_auth_status, references_list, references_save, references_load, wiki_list, wiki_pages, generate_query_parents, generate_run, generate_cancel, undo_list, undo_plan, undo_cancel_plan, undo_execute, undo_cancel_execute, template_resolve_local, preview_inspect, preview_mock_parent, telemetry_report, telemetry_set_consent, telemetry_status, telemetry_request_deletion, retry_sidecar, sidecar_fatal, connection_list_profiles, connection_add_profile, connection_rotate_token, connection_remove_profile, connection_set_default, open_panel::open_atomize_file])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {

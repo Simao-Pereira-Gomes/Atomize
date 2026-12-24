@@ -37,47 +37,47 @@ describe("RunTimings", () => {
     const timings = new RunTimings({ now: clock.now });
 
     await expect(
-      timings.phase("storyQuery", async () => {
+      timings.phase("parentQuery", async () => {
         clock.advance(5);
         throw new Error("boom");
       }),
     ).rejects.toThrow("boom");
 
-    expect(timings.toJSON().phases).toEqual([{ name: "storyQuery", startMs: 0, endMs: 5 }]);
+    expect(timings.toJSON().phases).toEqual([{ name: "parentQuery", startMs: 0, endMs: 5 }]);
   });
 
   test("a phase still running when the record is written ends at that moment, marked unfinished", async () => {
     const clock = clockAt(0);
     const timings = new RunTimings({ now: clock.now });
     let finish: () => void = () => undefined;
-    const running = timings.phase("processStories", () => new Promise<void>((resolve) => {
+    const running = timings.phase("processParents", () => new Promise<void>((resolve) => {
       finish = resolve;
     }));
     clock.set(300);
 
     const record = timings.toJSON();
-    expect(record.phases).toEqual([{ name: "processStories", startMs: 0, endMs: 300, unfinished: true }]);
-    expect(record.summary.phases).toEqual({ processStories: 300 });
+    expect(record.phases).toEqual([{ name: "processParents", startMs: 0, endMs: 300, unfinished: true }]);
+    expect(record.summary.phases).toEqual({ processParents: 300 });
 
     finish();
     await running;
-    expect(timings.toJSON().phases).toEqual([{ name: "processStories", startMs: 0, endMs: 300 }]);
+    expect(timings.toJSON().phases).toEqual([{ name: "processParents", startMs: 0, endMs: 300 }]);
   });
 
   test("keeps the run settings and the total time", () => {
     const clock = clockAt();
     const timings = new RunTimings({ now: clock.now });
-    timings.setRun({ template: "flat", dryRun: false, storyConcurrency: 3, taskConcurrency: 5, dependencyConcurrency: 5 });
-    timings.setRun({ stories: 20 });
+    timings.setRun({ template: "flat", dryRun: false, parentConcurrency: 3, taskConcurrency: 5, dependencyConcurrency: 5 });
+    timings.setRun({ parents: 20 });
     clock.advance(1_234);
 
     expect(timings.toJSON().run).toEqual({
       template: "flat",
       dryRun: false,
-      storyConcurrency: 3,
+      parentConcurrency: 3,
       taskConcurrency: 5,
       dependencyConcurrency: 5,
-      stories: 20,
+      parents: 20,
       totalMs: 1_234,
     });
   });
@@ -134,14 +134,14 @@ describe("RunTimings", () => {
     expect(timings.toJSON().summary.throttleEvents).toBe(1);
   });
 
-  test("reports the peak in flight, and the average in flight while Stories were processed against the nominal limit", async () => {
+  test("reports the peak in flight, and the average in flight while Parent Work Items were processed against the nominal limit", async () => {
     const clock = clockAt(0);
     const timings = new RunTimings({ now: clock.now });
-    timings.setRun({ storyConcurrency: 3, taskConcurrency: 5 });
+    timings.setRun({ parentConcurrency: 3, taskConcurrency: 5 });
     // Before processing: a request that must not count toward the processing average.
     timings.recordRequest({ method: "queryByWiql", queuedAt: 0, attempts: [{ sentAt: 0, finishedAt: 100, inFlight: 1, limit: Number.POSITIVE_INFINITY }], ok: true });
     clock.set(100);
-    await timings.phase("processStories", async () => {
+    await timings.phase("processParents", async () => {
       clock.set(200);
     });
     // 100–200: two requests overlap for 50 ms, one alone for 50 ms → 150 request-ms over 100 ms.
@@ -154,36 +154,36 @@ describe("RunTimings", () => {
     expect(summary.nominalInFlight).toBe(15);
   });
 
-  test("a run creating Tasks in batches sends one request per Story, so the nominal in flight is its Story concurrency", () => {
+  test("a run creating Tasks in batches sends one request per Parent, so the nominal in flight is its Parent concurrency", () => {
     const timings = new RunTimings({ now: () => 0 });
-    timings.setRun({ storyConcurrency: 10, taskConcurrency: 5, taskCreation: "batch" });
+    timings.setRun({ parentConcurrency: 10, taskConcurrency: 5, taskCreation: "batch" });
 
     expect(timings.toJSON().summary.nominalInFlight).toBe(10);
   });
 
-  test("records each Story's slot wait, calculation and creation", () => {
+  test("records each Parent's slot wait, calculation and creation", () => {
     const clock = clockAt(0);
     const timings = new RunTimings({ now: clock.now });
     const readyAt = clock.now();
 
     clock.set(0);
-    const first = timings.startStory("1", readyAt);
+    const first = timings.startParent("1", readyAt);
     clock.set(40);
     first.planned();
     clock.set(400);
     first.end("success");
 
     clock.set(400);
-    const second = timings.startStory("2", readyAt);
+    const second = timings.startParent("2", readyAt);
     clock.set(420);
     second.end("skipped");
 
     const record = timings.toJSON();
-    expect(record.stories).toEqual([
+    expect(record.parents).toEqual([
       { id: "1", readyMs: 0, startMs: 0, plannedMs: 40, endMs: 400, outcome: "success" },
       { id: "2", readyMs: 0, startMs: 400, endMs: 420, outcome: "skipped" },
     ]);
-    expect(record.summary.stories).toEqual({
+    expect(record.summary.parents).toEqual({
       count: 2,
       slotWait: { total: 400, p50: 0, p95: 400, max: 400 },
       calculate: { total: 60, p50: 20, p95: 40, max: 40 },
@@ -191,10 +191,10 @@ describe("RunTimings", () => {
     });
   });
 
-  test("a Story still running when the record is written has no end", () => {
+  test("a Parent Work Item still running when the record is written has no end", () => {
     const timings = new RunTimings({ now: () => 0 });
-    timings.startStory("1", 0);
+    timings.startParent("1", 0);
 
-    expect(timings.toJSON().stories).toEqual([{ id: "1", readyMs: 0, startMs: 0 }]);
+    expect(timings.toJSON().parents).toEqual([{ id: "1", readyMs: 0, startMs: 0 }]);
   });
 });

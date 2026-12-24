@@ -1,4 +1,4 @@
-# Valid as written; only Stories tagged "api" activate a Task whose share breaks the range.
+# Valid as written; only Parent Work Items tagged "api" activate a Task whose share breaks the range.
 formatVersion: "1.0"
 name: "Runtime range"
 filter:

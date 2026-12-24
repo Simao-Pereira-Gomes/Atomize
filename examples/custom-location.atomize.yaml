@@ -10,14 +10,14 @@ filter:
 
 tasks:
   - id: "implement"
-    title: "Implement: ${story.title}"
+    title: "Implement: ${parent.title}"
     description: "Implement the feature according to the agreed design."
     estimationPercent: 70
     activity: "Development"
     assignTo: "@ParentAssignee"
 
   - id: "test"
-    title: "Test: ${story.title}"
+    title: "Test: ${parent.title}"
     description: "Write and execute tests to validate the feature against acceptance criteria."
     estimationPercent: 30
     activity: "Testing"

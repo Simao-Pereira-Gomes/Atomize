@@ -82,7 +82,7 @@ export class CancellationError extends AtomizeError {
   }
 }
 
-/** A Generation Run made no progress for its stall deadline; no new Story or Task work started after it. */
+/** A Generation Run made no progress for its stall deadline; no new Parent Work Item or Task work started after it. */
 export class GenerationTimeoutError extends AtomizeError {
   constructor(public readonly stallTimeoutMs: number) {
     super(

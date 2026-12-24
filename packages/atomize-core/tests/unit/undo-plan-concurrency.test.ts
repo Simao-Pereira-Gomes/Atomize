@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { planUndo } from "@sppg2001/atomize-core/core/undo";
 import { formatProvenanceMarker } from "@sppg2001/atomize-core/core/provenance";
+import { planUndo } from "@sppg2001/atomize-core/core/undo";
 import type { TaskRevision, UndoPlatform } from "@sppg2001/atomize-core/platforms/interfaces/undo-platform";
 import type { WorkItem } from "@sppg2001/atomize-core/platforms/interfaces/work-item.interface";
 
@@ -9,14 +9,14 @@ const marker = formatProvenanceMarker({ template: { kind: "file", name: "T" }, r
 const DELAY = 20;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const task = (id: string, storyId: string): WorkItem =>
-  ({ id, title: `Task ${id}`, parentId: storyId, parentLinkComment: marker, createdDate: new Date(2026, 0, 1) }) as WorkItem;
+const task = (id: string, parentId: string): WorkItem =>
+  ({ id, title: `Task ${id}`, parentId: parentId, parentLinkComment: marker, createdDate: new Date(2026, 0, 1) }) as WorkItem;
 
-/** 5 Stories; each has 3 own Tasks and 1 child created by someone else (found only via getChildren). Some are changed. */
+/** 5 Parent Work Items; each has 3 own Tasks and 1 child created by someone else (found only via getChildren). Some are changed. */
 function fakePlatform(options: { failOn?: string } = {}) {
-  const stories = ["S1", "S2", "S3", "S4", "S5"];
-  const own = stories.flatMap((s) => [1, 2, 3].map((n) => task(`${s}-own${n}`, s)));
-  const others = stories.map((s) => task(`${s}-other`, s));
+  const parents = ["S1", "S2", "S3", "S4", "S5"];
+  const own = parents.flatMap((s) => [1, 2, 3].map((n) => task(`${s}-own${n}`, s)));
+  const others = parents.map((s) => task(`${s}-other`, s));
   const stats = { inFlight: 0, peak: 0 };
   const track = async <T>(value: () => T): Promise<T> => {
     stats.peak = Math.max(stats.peak, ++stats.inFlight);
@@ -46,7 +46,7 @@ function fakePlatform(options: { failOn?: string } = {}) {
 }
 
 describe("planUndo concurrency", () => {
-  test("reads Stories and revisions in parallel, within the concurrency option, and faster than sequentially", async () => {
+  test("reads Parent Work Items and revisions in parallel, within the concurrency option, and faster than sequentially", async () => {
     const { platform, stats } = fakePlatform();
     const started = Date.now();
     await planUndo(platform, RUN, { concurrency: 4 });
@@ -64,7 +64,7 @@ describe("planUndo concurrency", () => {
     expect(stats.peak).toBeLessThanOrEqual(5);
   });
 
-  test("gives the same plan in the same order as one request at a time: own Tasks, then others per Story", async () => {
+  test("gives the same plan in the same order as one request at a time: own Tasks, then others per Parent", async () => {
     const parallel = await planUndo(fakePlatform().platform, RUN, { concurrency: 5 });
     const sequential = await planUndo(fakePlatform().platform, RUN, { concurrency: 1 });
     expect(parallel).toEqual(sequential);
@@ -72,7 +72,7 @@ describe("planUndo concurrency", () => {
     expect(parallel.kept.map((t) => t.id)).toEqual(["S1-own2", "S2-own2", "S3-own2", "S4-own2", "S5-own2", "S1-other", "S2-other", "S3-other", "S4-other", "S5-other"]);
   });
 
-  test("an error reading a Story's children fails the plan", async () => {
+  test("an error reading a Parent's children fails the plan", async () => {
     await expect(planUndo(fakePlatform({ failOn: "S3" }).platform, RUN)).rejects.toThrow("boom S3");
   });
 

@@ -196,10 +196,10 @@ These issues are warnings in lenient mode but become errors in strict mode:
 | Total estimation not 100% (no `totalEstimationMustBe` or `totalEstimationRange` configured) | `Total estimation is 70% (expected 100%)` |
 | Task missing recommended field | `Task "Implementation" has no activity set` |
 | Template has no filter criteria | `No filter criteria configured: template will match all work items` |
-| Story Estimate value with no conversion (Online) | `"XXL" is a valid value of "Custom.TShirtSize" but has no conversion; Stories with it will get blank Task Estimates.` |
+| Parent Estimate value with no conversion (Online) | `"XXL" is a valid value of "Custom.TShirtSize" but has no conversion; Parent Work Items with it will get blank Task Estimates.` |
 | `conversion.table` key that isn't an allowed value (Online) | `conversion.table key "XXS" is not an allowed value of "Custom.TShirtSize" and will never match.` |
 | Free-text or open picklist source field (Online) | `"Custom.Size" is a free-text field; any value not in the conversion table will leave Tasks unestimated.` |
-| Numeric condition on a text Story Estimate (Online) | `This condition compares estimation numerically, but "Custom.TShirtSize" holds text values; ...` |
+| Numeric condition on a text Parent Estimate (Online) | `This condition compares estimation numerically, but "Custom.TShirtSize" holds text values; ...` |
 | Target field that holds a ranking or value (Online) | `Field "Microsoft.VSTS.Common.BacklogPriority" holds a ranking or value, not effort; ...` |
 
 Some warnings stay warnings in strict mode, because the Template still works as intended. One example is the deprecated `minimumTaskPoints` key, which is used as `minimumTaskEstimate`.
@@ -326,7 +326,7 @@ tasks:
   - title: "Implementation"
     estimationPercent: 70
     customFields:
-      Custom.ReleaseVersion: "{{ story.customFields['Custom.ReleaseVersion'] }}"
+      Custom.ReleaseVersion: "{{ parent.customFields['Custom.ReleaseVersion'] }}"
 
   - title: "Testing"
     estimationPercent: 30

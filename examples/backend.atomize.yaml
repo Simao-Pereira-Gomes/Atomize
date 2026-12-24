@@ -102,5 +102,5 @@ validation:
 metadata:
   category: "Backend Development"
   estimationGuidelines: |
-    Use this template for stories sized 3-13 points.
-    For larger stories, consider breaking down first.
+    Use this template for Parent Work Items sized 3-13 points.
+    For larger Parent Work Items, consider breaking down first.

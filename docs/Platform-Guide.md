@@ -16,14 +16,14 @@ Setup and configuration guide for the work item platforms Atomize supports.
 
 <!-- atomize:section platform-support -->
 
-Atomize reads Stories and creates Tasks through a Platform Adapter. Connected workflows currently support **Azure DevOps Services**, at `https://dev.azure.com/{organization}` or `https://{organization}.visualstudio.com`. Azure DevOps Server (on-premises) is not supported.
+Atomize reads Parent Work Items and creates Tasks through a Platform Adapter. Connected workflows currently support **Azure DevOps Services**, at `https://dev.azure.com/{organization}` or `https://{organization}.visualstudio.com`. Azure DevOps Server (on-premises) is not supported.
 
 | Platform | Use it for | Connection Profile |
 |----------|------------|--------------------|
 | Azure DevOps Services | Live Preview, Online Validation, Grounding, and Task creation | Required |
-| Mock | Mock Preview, plus CLI dry runs against sample Stories | Not needed |
+| Mock | Mock Preview, plus CLI dry runs against sample Parent Work Items | Not needed |
 
-Mock Preview runs offline in VS Code<!-- atomize:feature studio -->, Atomize Studio,<!-- /atomize:feature --> and the CLI against a Mock Story you enter. It never connects to a platform or creates Tasks. In the CLI, `atomize generate <template> --platform mock` also dry-runs a Template against built-in sample Stories: see [Mock Platform](#mock-platform).
+Mock Preview runs offline in VS Code<!-- atomize:feature studio -->, Atomize Studio,<!-- /atomize:feature --> and the CLI against a Mock Parent you enter. It never connects to a platform or creates Tasks. In the CLI, `atomize generate <template> --platform mock` also dry-runs a Template against built-in sample Parent Work Items: see [Mock Platform](#mock-platform).
 
 GitHub Copilot drafts and improves Templates. It is not a work item platform and does not use a Connection Profile: Atomize uses your locally signed-in Copilot account.
 
@@ -302,11 +302,11 @@ Tasks are created as the `Task` work item type unless the Template sets `taskTyp
 
 #### How the Task Estimate is calculated
 
-1. **Read the Story Estimate.** Without `estimation.source`, Atomize uses the first of these fields that has a value: `Microsoft.VSTS.Scheduling.StoryPoints` (Agile), `Microsoft.VSTS.Scheduling.Effort` (Scrum), `Microsoft.VSTS.Scheduling.Size` (CMMI), then `Microsoft.VSTS.Scheduling.OriginalEstimate` (Stories estimated directly in hours). With `estimation.source` set, only that field is read, with no fallback. It can be any writable number field, or a single-line text or picklist field such as a T-shirt size.
-2. **Convert it to hours.** `estimation.conversion` applies a `factor` (e.g. 1 point = 4 hours) or a `table` (e.g. `L: 20`). With `multipliers: true`, values such as `0.3XL` are also accepted. Without a conversion, a numeric Story Estimate is used as hours one-to-one.
+1. **Read the Parent Estimate.** Without `estimation.source`, Atomize uses the first of these fields that has a value: `Microsoft.VSTS.Scheduling.StoryPoints` (Agile), `Microsoft.VSTS.Scheduling.Effort` (Scrum), `Microsoft.VSTS.Scheduling.Size` (CMMI), then `Microsoft.VSTS.Scheduling.OriginalEstimate` (Parent Work Items estimated directly in hours). With `estimation.source` set, only that field is read, with no fallback. It can be any writable number field, or a single-line text or picklist field such as a T-shirt size.
+2. **Convert it to hours.** `estimation.conversion` applies a `factor` (e.g. 1 point = 4 hours) or a `table` (e.g. `L: 20`). With `multipliers: true`, values such as `0.3XL` are also accepted. Without a conversion, a numeric Parent Estimate is used as hours one-to-one.
 3. **Split it across the tasks** by `estimationPercent`. If the percentages don't add up to 100%, `estimation.normalize` decides whether they are scaled. Then `rounding` and `minimumTaskEstimate` are applied.
 
-When a Story has no estimate, or its value isn't covered by the conversion, its tasks are still created with blank estimates and a warning is reported. Set `ifParentHasNoEstimation: skip` to skip the Story instead, or `use-default` together with `defaultParentEstimation`.
+When a Parent Work Item has no estimate, or its value isn't covered by the conversion, its tasks are still created with blank estimates and a warning is reported. Set `ifParentHasNoEstimation: skip` to skip the Parent Work Item instead, or `use-default` together with `defaultParentEstimation`.
 
 To write the estimate somewhere else, set `estimation.targetFields`. It replaces the default fields: the value is written as calculated, and `CompletedWork` is left alone. Target fields must be writable number fields that aren't picklists; Online Validation reports anything else as an error. When you pick target fields in the CLI wizard<!-- atomize:feature studio --> or Studio<!-- /atomize:feature -->, `System.*` fields and fields in `Microsoft.VSTS.Common.*` (priority, stack rank, business value, ...) are left out, because those don't hold effort. If you type one in, Online Validation warns.
 
@@ -331,7 +331,7 @@ See the [estimation field reference](https://atomize-docs.pages.dev/schema#templ
 
 #### No Work Items Found
 
-**Problem:** `Found 0 stories matching filter criteria`
+**Problem:** `Found 0 Parent Work Items matching filter criteria`
 
 **Solutions:**
 1. Check work item types match your project's process template
@@ -394,13 +394,13 @@ atomize generate template:backend-api --platform mock
 ### Features
 
 - No configuration required
-- Sample user stories with various states and tags
+- Sample Work Items with various states and tags
 - Simulated network delays
 - Perfect for template development and testing
 
 ### Sample Data
 
-The mock platform includes 7 sample stories:
+The mock platform includes 7 sample Parent Work Items:
 
 ```
 STORY-001: Implement user authentication API
@@ -450,7 +450,7 @@ atomize generate test-template.yaml --platform mock
 # Test different filters
 atomize generate test-template.yaml --platform mock
 
-# Check which stories match
+# Check which Parent Work Items match
 # Adjust filter criteria
 # Repeat
 ```
@@ -506,7 +506,7 @@ interface IPlatformAdapter {
 
 ### Creating Tasks and dependency links
 
-Generation calls `createTasksBulk` once per Story, or once per Task when it links dependencies on create (see below). Your adapter must:
+Generation calls `createTasksBulk` once per Parent, or once per Task when it links dependencies on create (see below). Your adapter must:
 
 - Return the Tasks it created in the same order as `tasks`, leaving out any that failed. A failed Task must not fail the whole call.
 - Call `onTaskCreated` for each created Task with that Task's **index in `tasks`**. Generation uses the index to match created Work Items back to Template tasks, so it can link dependencies correctly even when an earlier Task failed.
@@ -518,12 +518,12 @@ Your adapter can create `dependsOn` links in one of two ways:
 | Adapter declares | What generation does |
 |---|---|
 | `createsDependencyLinksWithTasks: true` | Creates each Task as soon as its own predecessors exist, with at most `taskConcurrency` (default 5) in flight. Each Task's `predecessorIds` holds the IDs of its already-created predecessors, and your adapter links them as part of creating the Task, with no extra request. |
-| Only `createDependencyLink` | Creates all of a Story's Tasks in one call, then calls `createDependencyLink` once per link. |
+| Only `createDependencyLink` | Creates all of a Parent's Tasks in one call, then calls `createDependencyLink` once per link. |
 | Neither | Creates the Tasks and logs a warning that dependencies weren't linked. |
 
 If the platform's API lets one create request carry links, prefer the first way: it saves one request per link. If a predecessor failed to create, its dependent is still created, just without that link.
 
-Linking on create makes a dependency chain's Tasks wait for each other, so a long chain would take longer than creating everything at once. When the adapter also has `createDependencyLink`, generation picks per Story whichever takes fewer rounds of requests:
+Linking on create makes a dependency chain's Tasks wait for each other, so a long chain would take longer than creating everything at once. When the adapter also has `createDependencyLink`, generation picks per Parent whichever takes fewer rounds of requests:
 
 - **Links on create:** the length of the longest chain.
 - **Create, then link:** ⌈Tasks / `taskConcurrency`⌉ + ⌈links / dependency concurrency⌉.

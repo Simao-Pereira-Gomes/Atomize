@@ -8,9 +8,9 @@ import type { TaskTemplate } from "@sppg2001/atomize-core/templates/schema";
 
 const child = (id: string, title: string, type = "Task"): WorkItem => ({ id, title, type, state: "New" });
 
-const story = (id: string, children: WorkItem[] = []): WorkItem => ({
+const parent = (id: string, children: WorkItem[] = []): WorkItem => ({
   id,
-  title: `Story ${id}`,
+  title: `Parent Work Item ${id}`,
   type: "User Story",
   state: "New",
   estimation: 10,
@@ -26,14 +26,14 @@ const template = (tasks: TaskTemplate["tasks"], extra: Partial<TaskTemplate> = {
   ...extra,
 });
 
-/** A platform holding `stories` that records the Tasks and links Atomize writes. */
+/** A platform holding `parents` that records the Tasks and links Atomize writes. */
 class RecordingPlatform implements GenerationPlatform {
   readonly created: Array<{ parentId: string; title: string; predecessorIds?: string[] }> = [];
   readonly links: Array<{ from: string; to: string }> = [];
   readonly queries: FilterCriteria[] = [];
   private nextId = 1;
 
-  constructor(private readonly stories: WorkItem[]) {}
+  constructor(private readonly parents: WorkItem[]) {}
 
   async getConnectUserEmail(): Promise<string> {
     return "";
@@ -41,7 +41,7 @@ class RecordingPlatform implements GenerationPlatform {
 
   async queryWorkItems(filter: FilterCriteria, options?: QueryWorkItemsOptions): Promise<WorkItem[]> {
     this.queries.push(filter);
-    const matching = this.stories.filter((s) => !filter.workItemIds || filter.workItemIds.includes(s.id));
+    const matching = this.parents.filter((s) => !filter.workItemIds || filter.workItemIds.includes(s.id));
     if (!filter.excludeIfHasTasks) return matching;
     for (const excluded of matching.filter((s) => (s.children ?? []).length > 0)) options?.onExcluded?.(excluded);
     return matching.filter((s) => (s.children ?? []).length === 0);
@@ -68,11 +68,11 @@ class RecordingPlatform implements GenerationPlatform {
 }
 
 const resume = (platform: RecordingPlatform, tmpl: TaskTemplate, options: AtomizationOptions = {}) =>
-  new Atomizer(platform).atomize(tmpl, { storyIds: ["1"], resume: true, ...options });
+  new Atomizer(platform).atomize(tmpl, { parentIds: ["1"], resume: true, ...options });
 
-describe("resuming a Partly Created Story", () => {
-  test("creates only the planned Tasks whose title isn't already among the Story's children", async () => {
-    const platform = new RecordingPlatform([story("1", [child("E1", "Design")])]);
+describe("resuming a Partly Created Parent", () => {
+  test("creates only the planned Tasks whose title isn't already among the Parent's children", async () => {
+    const platform = new RecordingPlatform([parent("1", [child("E1", "Design")])]);
     const tmpl = template([
       { title: "Design", estimationPercent: 30 },
       { title: "Build", estimationPercent: 50 },
@@ -87,7 +87,7 @@ describe("resuming a Partly Created Story", () => {
 
   test("matches repeated and same-titled Tasks by count", async () => {
     const platform = new RecordingPlatform([
-      story("1", [child("E1", "Review (1)"), child("E2", "Check")]),
+      parent("1", [child("E1", "Review (1)"), child("E2", "Check")]),
     ]);
     const tmpl = template([
       { title: "Review", repeat: 3 },
@@ -101,7 +101,7 @@ describe("resuming a Partly Created Story", () => {
   });
 
   test("links a new Task to an existing predecessor, and an existing dependent to a new predecessor", async () => {
-    const platform = new RecordingPlatform([story("1", [child("E1", "Design"), child("E3", "Ship")])]);
+    const platform = new RecordingPlatform([parent("1", [child("E1", "Design"), child("E3", "Ship")])]);
     const tmpl = template([
       { id: "design", title: "Design" },
       { id: "build", title: "Build", dependsOn: ["design"] },
@@ -121,7 +121,7 @@ describe("resuming a Partly Created Story", () => {
   });
 
   test("puts an existing predecessor in the new Task's create request when the platform links on create", async () => {
-    const platform = new RecordingPlatform([story("1", [child("E1", "Design")])]);
+    const platform = new RecordingPlatform([parent("1", [child("E1", "Design")])]);
     Object.assign(platform, { createsDependencyLinksWithTasks: true });
     const tmpl = template([
       { id: "design", title: "Design" },
@@ -135,7 +135,7 @@ describe("resuming a Partly Created Story", () => {
   });
 
   test("leaves links between two existing Tasks alone", async () => {
-    const platform = new RecordingPlatform([story("1", [child("E1", "Design"), child("E2", "Build")])]);
+    const platform = new RecordingPlatform([parent("1", [child("E1", "Design"), child("E2", "Build")])]);
     const tmpl = template([
       { id: "design", title: "Design" },
       { id: "build", title: "Build", dependsOn: ["design"] },
@@ -150,7 +150,7 @@ describe("resuming a Partly Created Story", () => {
 
   test("skips a link with a warning when two children share the predecessor's title", async () => {
     const platform = new RecordingPlatform([
-      story("1", [child("E1", "Design"), child("E2", "Design")]),
+      parent("1", [child("E1", "Design"), child("E2", "Design")]),
     ]);
     const tmpl = template([
       { id: "design", title: "Design" },
@@ -168,7 +168,7 @@ describe("resuming a Partly Created Story", () => {
 
   test("doesn't warn about a shared title when both sides of the link already exist", async () => {
     const platform = new RecordingPlatform([
-      story("1", [child("E1", "Design"), child("E2", "Design"), child("E3", "Build")]),
+      parent("1", [child("E1", "Design"), child("E2", "Design"), child("E3", "Build")]),
     ]);
     const tmpl = template([
       { id: "design", title: "Design" },
@@ -181,7 +181,7 @@ describe("resuming a Partly Created Story", () => {
   });
 
   test("a dry run previews each planned Task as existing or to create, and children not in the plan", async () => {
-    const platform = new RecordingPlatform([story("1", [child("E1", "Design"), child("E9", "Spike")])]);
+    const platform = new RecordingPlatform([parent("1", [child("E1", "Design"), child("E9", "Spike")])]);
     const tmpl = template([{ title: "Design" }, { title: "Build" }]);
 
     const report = await resume(platform, tmpl, { dryRun: true });
@@ -198,7 +198,7 @@ describe("resuming a Partly Created Story", () => {
 
   test("gives each existing child its link, so it can be opened to check it is the right Task", async () => {
     const linked = (id: string, title: string): WorkItem => ({ ...child(id, title), url: `https://dev.azure.com/org/P/_workitems/edit/${id}` });
-    const platform = new RecordingPlatform([story("1", [linked("E1", "Design"), linked("E9", "Spike")])]);
+    const platform = new RecordingPlatform([parent("1", [linked("E1", "Design"), linked("E9", "Spike")])]);
 
     const report = await resume(platform, template([{ title: "Design" }, { title: "Build" }]), { dryRun: true });
 
@@ -209,8 +209,8 @@ describe("resuming a Partly Created Story", () => {
     });
   });
 
-  test("reports a Story whose planned Tasks all exist as already complete, and writes nothing", async () => {
-    const platform = new RecordingPlatform([story("1", [child("E1", "Design"), child("E2", "Build")])]);
+  test("reports a Parent Work Item whose planned Tasks all exist as already complete, and writes nothing", async () => {
+    const platform = new RecordingPlatform([parent("1", [child("E1", "Design"), child("E2", "Build")])]);
 
     const report = await resume(platform, template([{ title: "Design" }, { title: "Build" }]));
 
@@ -224,7 +224,7 @@ describe("resuming a Partly Created Story", () => {
       ...child(id, title),
       customFields: { "Microsoft.VSTS.Scheduling.RemainingWork": hours },
     });
-    const platform = new RecordingPlatform([story("1", [estimated("E1", "Design", 2)])]);
+    const platform = new RecordingPlatform([parent("1", [estimated("E1", "Design", 2)])]);
     Object.assign(platform, { getEstimationDefaults: () => AZURE_DEVOPS_ESTIMATION_DEFAULTS });
     const tmpl = template([
       { title: "Design", estimationPercent: 50 },
@@ -239,7 +239,7 @@ describe("resuming a Partly Created Story", () => {
 
   test("doesn't warn about estimates when the existing Tasks match the plan", async () => {
     const platform = new RecordingPlatform([
-      story("1", [{ ...child("E1", "Design"), customFields: { "Microsoft.VSTS.Scheduling.RemainingWork": 5 } }]),
+      parent("1", [{ ...child("E1", "Design"), customFields: { "Microsoft.VSTS.Scheduling.RemainingWork": 5 } }]),
     ]);
     Object.assign(platform, { getEstimationDefaults: () => AZURE_DEVOPS_ESTIMATION_DEFAULTS });
     const tmpl = template([
@@ -252,8 +252,8 @@ describe("resuming a Partly Created Story", () => {
     expect(report.warnings.filter((w) => w.includes("estimates total"))).toEqual([]);
   });
 
-  test("asks for the Stories with their child Tasks of the Template's type, ignoring excludeIfHasTasks", async () => {
-    const platform = new RecordingPlatform([story("1")]);
+  test("asks for the Parent Work Items with their child Tasks of the Template's type, ignoring excludeIfHasTasks", async () => {
+    const platform = new RecordingPlatform([parent("1")]);
 
     await resume(platform, template([{ title: "Design" }], { taskType: "Sub-task" }));
 
@@ -262,21 +262,21 @@ describe("resuming a Partly Created Story", () => {
     ]);
   });
 
-  test("lists the Stories the Template matches that have Tasks too, so they can be picked to finish", async () => {
-    const platform = new RecordingPlatform([story("1", [child("E1", "Design")]), story("2")]);
+  test("lists the Parent Work Items the Template matches that have Tasks too, so they can be picked to finish", async () => {
+    const platform = new RecordingPlatform([parent("1", [child("E1", "Design")]), parent("2")]);
 
-    const stories = await new Atomizer(platform).queryStories(template([{ title: "Design" }]), { withTasks: true });
+    const parents = await new Atomizer(platform).queryParents(template([{ title: "Design" }]), { withTasks: true });
 
-    expect(stories.map((s) => s.id)).toEqual(["1", "2"]);
+    expect(parents.map((s) => s.id)).toEqual(["1", "2"]);
     expect(platform.queries[0]?.excludeIfHasTasks).toBeUndefined();
   });
 
-  test("is refused without specific Story IDs", async () => {
-    const platform = new RecordingPlatform([story("1")]);
+  test("is refused without specific Parent IDs", async () => {
+    const platform = new RecordingPlatform([parent("1")]);
 
     await expect(
       new Atomizer(platform).atomize(template([{ title: "Design" }]), { resume: true }),
-    ).rejects.toThrow("Resume needs specific Story IDs");
+    ).rejects.toThrow("Resume needs specific Parent IDs");
     expect(platform.queries).toEqual([]);
   });
 });
@@ -287,28 +287,28 @@ describe("a run with excludeIfHasTasks", () => {
   test("asks only for children of the Template's Task type to count as Tasks", async () => {
     const platform = new RecordingPlatform([]);
 
-    await new Atomizer(platform).atomize(template([{ title: "Design" }], { taskType: "Sub-task" }), { storyIds: ["1"] });
+    await new Atomizer(platform).atomize(template([{ title: "Design" }], { taskType: "Sub-task" }), { parentIds: ["1"] });
 
     expect(platform.queries).toEqual([{ workItemIds: ["1"], excludeIfHasTasks: true, taskWorkItemTypes: ["Sub-task"] }]);
   });
 
-  test("reports a skipped Story that looks partly created, so it can be resumed", async () => {
+  test("reports a skipped Parent Work Item that looks partly created, so it can be resumed", async () => {
     const platform = new RecordingPlatform([
-      story("1", [child("E1", "Design"), child("E2", "Build")]),
-      story("2"),
+      parent("1", [child("E1", "Design"), child("E2", "Build")]),
+      parent("2"),
     ]);
 
     const report = await new Atomizer(platform).atomize(tmpl, { dryRun: true });
 
-    expect(report.results.map((r) => r.story.id)).toEqual(["2"]);
-    expect(report.partlyCreated).toEqual([{ storyId: "1", title: "Story 1", tasksExisting: 2, tasksPlanned: 3 }]);
+    expect(report.results.map((r) => r.parent.id)).toEqual(["2"]);
+    expect(report.partlyCreated).toEqual([{ parentId: "1", title: "Parent Work Item 1", tasksExisting: 2, tasksPlanned: 3 }]);
     expect(report.warnings).toContain("1 skipped (excludeIfHasTasks): 2 of 3 planned Tasks exist; resume it to create the rest");
   });
 
-  test("doesn't report a skipped Story whose children match none or all of the plan", async () => {
+  test("doesn't report a skipped Parent Work Item whose children match none or all of the plan", async () => {
     const platform = new RecordingPlatform([
-      story("1", [child("E1", "Hand-made split")]),
-      story("2", [child("E2", "Design"), child("E3", "Build"), child("E4", "Test")]),
+      parent("1", [child("E1", "Hand-made split")]),
+      parent("2", [child("E2", "Design"), child("E3", "Build"), child("E4", "Test")]),
     ]);
 
     const report = await new Atomizer(platform).atomize(tmpl, { dryRun: true });
@@ -317,9 +317,9 @@ describe("a run with excludeIfHasTasks", () => {
   });
 });
 
-describe("Atomizer with Story IDs that don't exist", () => {
-  test("processes the Stories found and warns naming the missing ID in the report", async () => {
-    const platform = new RecordingPlatform([story("1"), story("2")]);
+describe("Atomizer with Parent IDs that don't exist", () => {
+  test("processes the Parent Work Items found and warns naming the missing ID in the report", async () => {
+    const platform = new RecordingPlatform([parent("1"), parent("2")]);
     const original = platform.queryWorkItems.bind(platform);
     platform.queryWorkItems = async (filter, options) => {
       const found = await original(filter, options);
@@ -328,11 +328,11 @@ describe("Atomizer with Story IDs that don't exist", () => {
     };
 
     const report = await new Atomizer(platform).atomize(template([{ title: "Do", estimationPercent: 100 }], { filter: { workItemTypes: ["User Story"] } }), {
-      storyIds: ["1", "2", "999"],
+      parentIds: ["1", "2", "999"],
       dryRun: true,
     });
 
-    expect(report.storiesProcessed).toBe(2);
+    expect(report.parentsProcessed).toBe(2);
     expect(report.warnings.some((warning) => warning.startsWith("999:"))).toBe(true);
   });
 });

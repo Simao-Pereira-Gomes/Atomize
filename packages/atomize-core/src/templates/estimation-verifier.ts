@@ -98,18 +98,18 @@ async function verifySourceField(
   platform: EstimationVerificationPlatform,
   errors: ValidationError[],
 ): Promise<ADoFieldSchema | undefined> {
-  const storyTypes = template.filter.workItemTypes?.length ? template.filter.workItemTypes : [undefined];
+  const parentTypes = template.filter.workItemTypes?.length ? template.filter.workItemTypes : [undefined];
   let found: ADoFieldSchema | undefined;
-  for (const storyType of storyTypes) {
-    const field = byReference(await platform.getFieldSchemas(storyType)).get(source);
+  for (const parentType of parentTypes) {
+    const field = byReference(await platform.getFieldSchemas(parentType)).get(source);
     if (field) {
       found ??= field;
       continue;
     }
     errors.push({
       path: "estimation.source",
-      message: storyType
-        ? `Field "${source}" not found for work item type "${storyType}".`
+      message: parentType
+        ? `Field "${source}" not found for work item type "${parentType}".`
         : `Field "${source}" not found in this project.`,
       code: "ESTIMATION_SOURCE_NOT_FOUND",
     });
@@ -128,7 +128,7 @@ function checkSourceValues(template: TaskTemplate, field: ADoFieldSchema, warnin
     if (uncovered.length > 0) {
       warnings.push({
         path: "estimation.conversion.table",
-        message: `${listValues(uncovered)} ${uncovered.length === 1 ? "is a valid value" : "are valid values"} of "${field.referenceName}" but ${uncovered.length === 1 ? "has" : "have"} no conversion; Stories with ${uncovered.length === 1 ? "it" : "them"} will get blank Task Estimates.`,
+        message: `${listValues(uncovered)} ${uncovered.length === 1 ? "is a valid value" : "are valid values"} of "${field.referenceName}" but ${uncovered.length === 1 ? "has" : "have"} no conversion; Parent Work Items with ${uncovered.length === 1 ? "it" : "them"} will get blank Task Estimates.`,
         suggestion: "Add the missing values to conversion.table.",
       });
     }
@@ -168,7 +168,7 @@ function checkSourceValues(template: TaskTemplate, field: ADoFieldSchema, warnin
         if (condition && usesNumericOperatorOnEstimation(condition)) {
           warnings.push({
             path,
-            message: `This condition compares estimation numerically, but "${field.referenceName}" holds text values; it will skip the task for any non-numeric Story Estimate.`,
+            message: `This condition compares estimation numerically, but "${field.referenceName}" holds text values; it will skip the task for any non-numeric Parent Estimate.`,
             suggestion: "Use equals or not-equals with the category values instead.",
           });
         }

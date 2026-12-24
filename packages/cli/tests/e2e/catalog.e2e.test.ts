@@ -27,7 +27,7 @@ describe("template list", () => {
     const projectChild = byRef.get("template:proj-child")?.template;
     expect(projectChild?.tasks.map((task) => task.id)).toEqual(PROJECT_CHILD_TASKS);
     // biome-ignore lint/suspicious/noTemplateCurlyInString: a Template interpolation placeholder, not a JS template
-    expect(projectChild?.tasks[0]?.title).toBe("Project design for ${story.title}");
+    expect(projectChild?.tasks[0]?.title).toBe("Project design for ${parent.title}");
     expect(byRef.get("mixin:proj-docs")?.template).toBeUndefined();
   });
 

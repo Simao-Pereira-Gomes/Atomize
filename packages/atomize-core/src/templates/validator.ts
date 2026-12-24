@@ -175,7 +175,7 @@ export class TemplateValidator {
     if (v?.taskEstimationRange && template.tasks.some(task => task.condition || task.estimationPercentCondition?.length)) {
       warnings.push({
         path: "validation.taskEstimationRange",
-        message: "The per-task percentage range will be checked during preview and generation after Story conditions and normalization resolve the active allocation.",
+        message: "The per-task percentage range will be checked during preview and generation after Parent Work Item conditions and normalization resolve the active allocation.",
         nonBlocking: true,
       });
     }
@@ -271,7 +271,7 @@ export class TemplateValidator {
         if (customFieldRefs.length > 0) {
           warnings.push({
             path: `tasks[${index}].condition`,
-            message: `Condition references custom field(s) [${customFieldRefs.join(", ")}] on the parent story. Run validation with --profile <name> (or choose Online when prompted) to verify these fields exist in ADO.`,
+            message: `Condition references custom field(s) [${customFieldRefs.join(", ")}] on the Parent Work Item. Run validation with --profile <name> (or choose Online when prompted) to verify these fields exist in ADO.`,
           });
         }
       }

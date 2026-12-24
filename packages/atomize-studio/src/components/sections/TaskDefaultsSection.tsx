@@ -29,7 +29,7 @@ export function TaskDefaultsSection(props: { store: TaskDefaultsStore; grounding
         <div>
           <TextField label="Assignee" schemaPath="taskDefaults.assignTo" listId="task-defaults-assignee-directives" value={s.fields.assignTo} error={error("assignTo")} onInput={(value) => s.set("assignTo", value)} placeholder="@ParentAssignee, @Me, or email" />
           <datalist id="task-defaults-assignee-directives">
-            <option value="@ParentAssignee">Inherit the parent Story assignee</option>
+            <option value="@ParentAssignee">Inherit the Parent Work Item assignee</option>
             <option value="@Me">Assign to the connected user</option>
             <option value="@Unassigned">Leave unassigned</option>
           </datalist>

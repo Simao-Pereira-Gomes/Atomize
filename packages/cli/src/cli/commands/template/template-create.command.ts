@@ -538,11 +538,11 @@ export async function createFromScratch(
     );
 
     const workItemType = filterConfig.workItemTypes?.[0];
-    const storyFieldSchemas = workItemType
+    const parentFieldSchemas = workItemType
       ? await adapterForWizard.getFieldSchemas(workItemType)
       : [];
 
-    const taskDefaults = await configureTaskDefaults(fieldSchemas, storyFieldSchemas);
+    const taskDefaults = await configureTaskDefaults(fieldSchemas, parentFieldSchemas);
 
     currentStep++;
 
@@ -553,7 +553,7 @@ export async function createFromScratch(
     printStep(chalk.gray("████░░░"));
     printStep(chalk.gray("Tip: Break work into clear, actionable tasks\n"));
 
-    const tasks = await configureTasksWithValidation(fieldSchemas, storyFieldSchemas, undefined, taskDefaults);
+    const tasks = await configureTasksWithValidation(fieldSchemas, parentFieldSchemas, undefined, taskDefaults);
 
     // Validate we have at least one task
     if (!tasks || tasks.length === 0) {
@@ -581,13 +581,13 @@ export async function createFromScratch(
     printStep(chalk.gray("█████░░"));
     printStep(
       chalk.gray(
-        "Tip: Choose how Story Estimates turn into Task hours and where they are written\n",
+        "Tip: Choose how Parent Estimates turn into Task hours and where they are written\n",
       ),
     );
 
     const estimationCtx: EstimationWizardContext = {
       // A saved-query filter names no work item type, so offer every field in the project instead.
-      storyFields: storyFieldSchemas.length ? storyFieldSchemas : await adapterForWizard.getFieldSchemas(),
+      parentFields: parentFieldSchemas.length ? parentFieldSchemas : await adapterForWizard.getFieldSchemas(),
       workItemTypes: filterCtx.workItemTypes,
       defaults: estimationDefaults,
       getTaskFields: (type) => adapterForWizard.getFieldSchemas(type),
@@ -671,7 +671,7 @@ export async function createFromScratch(
     const wizardCtx: TemplateWizardContext = {
       filterCtx,
       fieldSchemas,
-      storyFieldSchemas,
+      parentFieldSchemas,
       workItemType,
       estimationCtx,
     };
@@ -719,8 +719,8 @@ async function createMixin(
   output.print(chalk.gray("Reusable task group. Mixins do not define filters or estimation settings.\n"));
 
   const basicInfo = await configureBasicInfo();
-  const { fieldSchemas, storyFieldSchemas } = await loadTaskWizardSchemas(profile);
-  const tasks = await configureTasksWithValidation(fieldSchemas, storyFieldSchemas);
+  const { fieldSchemas, parentFieldSchemas } = await loadTaskWizardSchemas(profile);
+  const tasks = await configureTasksWithValidation(fieldSchemas, parentFieldSchemas);
 
   if (tasks.length === 0) {
     throw new ConfigurationError("At least one task is required for a mixin.");
@@ -737,17 +737,17 @@ async function loadTaskWizardSchemas(
   profile: string | undefined,
 ): Promise<{
   fieldSchemas: import("@sppg2001/atomize-core/platforms/interfaces/field-schema.interface").ADoFieldSchema[];
-  storyFieldSchemas: import("@sppg2001/atomize-core/platforms/interfaces/field-schema.interface").ADoFieldSchema[];
+  parentFieldSchemas: import("@sppg2001/atomize-core/platforms/interfaces/field-schema.interface").ADoFieldSchema[];
 }> {
   const adapter = await createAzureDevOpsAdapter(profile);
   const metadataReader = requireProjectMetadataReader(adapter);
 
-  const [fieldSchemas, storyFieldSchemas] = await Promise.all([
+  const [fieldSchemas, parentFieldSchemas] = await Promise.all([
     metadataReader.getFieldSchemas("Task"),
     metadataReader.getFieldSchemas("User Story"),
   ]);
 
-  return { fieldSchemas, storyFieldSchemas };
+  return { fieldSchemas, parentFieldSchemas };
 }
 
 async function saveCreatedTemplate(

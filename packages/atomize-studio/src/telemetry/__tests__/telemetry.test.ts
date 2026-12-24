@@ -107,29 +107,29 @@ describe('Studio actions report one command_finished each', () => {
 		expect(events()[0]).toMatchObject({ action: 'validate', outcome: 'success', mode: 'online', valid: false, issueCount: 3 });
 	});
 
-	it('preview_inspect and preview_mock_story', async () => {
+	it('preview_inspect and preview_mock_parent', async () => {
 		await inspectPreview('x.yaml', noopCall);
 		await runMockPreview('x.yaml', '{}', noopCall);
-		expect(events().map(e => [e.action, e.variant])).toEqual([['preview', 'inspect'], ['preview', 'mock-story']]);
+		expect(events().map(e => [e.action, e.variant])).toEqual([['preview', 'inspect'], ['preview', 'mock-parent']]);
 	});
 
 	it('generate_run reports counts, and a stopped run is cancelled', async () => {
-		const report = { storiesProcessed: 4, storiesSuccess: 3, storiesFailed: 1, tasksCalculated: 12, tasksCreated: 9, stopped: undefined };
+		const report = { parentsProcessed: 4, parentsSuccess: 3, parentsFailed: 1, tasksCalculated: 12, tasksCreated: 9, stopped: undefined };
 		await runGenerate('r1', 'x.yaml', 'ado', false, { kind: 'filter' }, true, withResult({ report }));
-		expect(events()[0]).toMatchObject({ action: 'generate', outcome: 'failure', mode: 'execute', continueOnError: true, storyCount: 4, taskCount: 9, failedStoryCount: 1 });
+		expect(events()[0]).toMatchObject({ action: 'generate', outcome: 'failure', mode: 'execute', continueOnError: true, parentCount: 4, taskCount: 9, failedParentCount: 1 });
 		calls = [];
-		await runGenerate('r2', 'x.yaml', 'ado', true, { kind: 'filter' }, false, withResult({ report: { ...report, storiesFailed: 0, stopped: { reason: 'cancelled' } } }));
+		await runGenerate('r2', 'x.yaml', 'ado', true, { kind: 'filter' }, false, withResult({ report: { ...report, parentsFailed: 0, stopped: { reason: 'cancelled' } } }));
 		expect(events()[0]).toMatchObject({ action: 'generate', outcome: 'cancelled', mode: 'dry-run', taskCount: 12 });
 	});
 
 	it('a resume run is generate.resume', async () => {
-		const report = { storiesProcessed: 1, storiesSuccess: 1, storiesFailed: 0, tasksCalculated: 2, tasksCreated: 2 };
-		await runGenerate('r3', 'x.yaml', 'ado', false, { kind: 'stories', storyIds: ['1'], resume: true }, false, withResult({ report }));
+		const report = { parentsProcessed: 1, parentsSuccess: 1, parentsFailed: 0, tasksCalculated: 2, tasksCreated: 2 };
+		await runGenerate('r3', 'x.yaml', 'ado', false, { kind: 'parents', parentIds: ['1'], resume: true }, false, withResult({ report }));
 		expect(events()[0]).toMatchObject({ action: 'generate.resume', outcome: 'success' });
 	});
 
 	it('undo list, plan and execute report counts, and a cancelled Undo is cancelled', async () => {
-		const task = { id: '1', title: 't', storyId: 's', createdAt: '' };
+		const task = { id: '1', title: 't', parentId: 's', createdAt: '' };
 		await listUndoRuns('ado', undefined, withResult({ supported: true, runs: [{}, {}] }));
 		await planUndo('p1', 'r1', 'ado', undefined, withResult({ plan: { removable: [task, task, task], kept: [task] } }));
 		const result = { runId: 'r1', removed: [task, task], kept: [task], failed: [], notAttempted: [], cancelled: false };

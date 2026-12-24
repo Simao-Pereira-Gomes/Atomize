@@ -40,10 +40,10 @@ const jsonObject = z.record(z.string(), z.unknown());
 const groundingConnection = z.strictObject({ organizationUrl: nonBlank, project: nonBlank, team: nonBlank, token: nonBlank });
 export type GroundingConnection = z.infer<typeof groundingConnection>;
 
-/** Which Stories a `generate.run` call processes (CONTEXT.md, "Generate Scope"). */
-/** `resume` finishes each Story as a Partly Created Story: only its missing Tasks are created. */
+/** Which Parent Work Items a `generate.run` call processes (CONTEXT.md, "Generate Scope"). */
+/** `resume` finishes each Parent Work Item as a Partly Created Parent: only its missing Tasks are created. */
 const generateScope = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("stories"), storyIds: z.array(z.string()).min(1), resume: optionalOrNull(z.boolean()) }),
+  z.strictObject({ kind: z.literal("parents"), parentIds: z.array(z.string()).min(1), resume: optionalOrNull(z.boolean()) }),
   z.strictObject({ kind: z.literal("filter") }),
 ]);
 export type GenerateScope = z.infer<typeof generateScope>;
@@ -78,8 +78,8 @@ const referencesLoadParams = z.strictObject({ workspaceRoot: nonBlank, entries: 
 const wikiListParams = z.strictObject({ connection: groundingConnection });
 const wikiPagesParams = z.strictObject({ connection: groundingConnection, wiki: nonBlank });
 const resolveLocalParams = z.strictObject({ path: nonBlank });
-/** `withTasks` keeps Stories that already have Tasks (ignoring excludeIfHasTasks), to pick Partly Created Stories to finish. */
-const generateQueryStoriesParams = z.strictObject({ source: nonBlank, connection: groundingConnection, withTasks: optionalOrNull(z.boolean()) });
+/** `withTasks` keeps Parent Work Items that already have Tasks (ignoring excludeIfHasTasks), to pick Partly Created Parents to finish. */
+const generateQueryParentsParams = z.strictObject({ source: nonBlank, connection: groundingConnection, withTasks: optionalOrNull(z.boolean()) });
 const generateRunParams = z.strictObject({
   runId: nonBlank,
   source: nonBlank,
@@ -99,7 +99,7 @@ const undoPlanParams = z.strictObject({ connection: groundingConnection, runId: 
 /** `previewedTaskIds` are the Tasks the user saw in the preview: Undo never removes one that is not among them. */
 const undoExecuteParams = z.strictObject({ connection: groundingConnection, undoId: nonBlank, runId: nonBlank, previewedTaskIds: z.array(nonBlank), since: undoSince });
 const previewInspectParams = z.strictObject({ source: nonBlank });
-const previewMockStoryParams = z.strictObject({ source: nonBlank, mockStory: z.string() });
+const previewMockParentParams = z.strictObject({ source: nonBlank, mockParent: z.string() });
 
 /**
  * Each method's params schema, and the one message Studio shows when params don't match it.
@@ -121,13 +121,13 @@ export const SIDECAR_PARAMS = {
   "ai.cancel": { schema: aiCancelParams, message: "AI cancellation requires a draft id." },
   "ai.authStatus": { schema: noParams, message: "Checking Copilot sign-in takes no params." },
   "template.resolveLocal": { schema: resolveLocalParams, message: "Resolving a local template requires a file path." },
-  "generate.queryStories": { schema: generateQueryStoriesParams, message: "Browsing Stories requires a Template source and a resolved connection." },
+  "generate.queryParents": { schema: generateQueryParentsParams, message: "Browsing Parent Work Items requires a Template source and a resolved connection." },
   "generate.run": { schema: generateRunParams, message: "Generating requires a run id, Template source, resolved connection, scope, and dryRun flag." },
   "undo.list": { schema: undoListParams, message: "Listing Generation Runs requires a resolved connection." },
   "undo.plan": { schema: undoPlanParams, message: "Planning an Undo requires a Generation Run id and a resolved connection." },
   "undo.execute": { schema: undoExecuteParams, message: "Undoing a Generation Run requires an undo id, the run id, the previewed Task ids and a resolved connection." },
   "preview.inspect": { schema: previewInspectParams, message: "Inspecting a Template requires its source." },
-  "preview.mockStory": { schema: previewMockStoryParams, message: "Previewing a Template requires its source and mock Story values." },
+  "preview.mockParent": { schema: previewMockParentParams, message: "Previewing a Template requires its source and Mock Parent values." },
   "telemetry.report": { schema: telemetryReportParams, message: "Reporting telemetry requires one event made only of enums, booleans and counts." },
   "telemetry.setConsent": { schema: telemetryConsentParams, message: "Setting telemetry consent requires a decision: enable, disable or dismissNudge." },
   "telemetry.status": { schema: noParams, message: "Reading telemetry status takes no params." },
@@ -149,7 +149,7 @@ export type ReferencesSaveParams = SidecarParams<"references.save">;
 export type ReferencesLoadParams = SidecarParams<"references.load">;
 export type ReferencesLoadResult = { grounding: DocumentGrounding | null; notices: string[]; skipped: { entry: string; message: string }[] };
 export type WikiPagesParams = SidecarParams<"wiki.pages">;
-export type GenerateQueryStoriesParams = SidecarParams<"generate.queryStories">;
+export type GenerateQueryParentsParams = SidecarParams<"generate.queryParents">;
 export type GenerateRunParams = SidecarParams<"generate.run">;
 export type UndoListParams = SidecarParams<"undo.list">;
 export type UndoPlanParams = SidecarParams<"undo.plan">;
@@ -165,10 +165,10 @@ export type UndoRunSummaryWire = {
   lastCreatedAt: string;
   template: ProvenanceTemplate;
   revision?: string;
-  storyIds: string[];
+  parentIds: string[];
   taskCount: number;
 };
-export type UndoTaskWire = { id: string; title: string; storyId: string; createdAt: string; url?: string };
+export type UndoTaskWire = { id: string; title: string; parentId: string; createdAt: string; url?: string };
 export type KeptReasonWire = { kind: "changed"; by: string; at: string } | { kind: "not-yours"; createdBy: string } | { kind: "not-previewed" };
 export type KeptTaskWire = UndoTaskWire & { reason: KeptReasonWire };
 export type FailedTaskWire = UndoTaskWire & { error: string };
@@ -200,7 +200,7 @@ export interface SidecarResults {
   "ai.authStatus": { authenticated: boolean };
   /** The Template at a path with its `extends` and Mixins applied (ADR-0048). */
   "template.resolveLocal": TaskTemplate;
-  "generate.queryStories": { stories: WorkItem[] };
+  "generate.queryParents": { parents: WorkItem[] };
   "generate.run": { report: AtomizationReport };
   /** `supported` is false when the connected adapter can't take part in Undo; then `runs` is empty and plan and execute answer `UNDO_UNSUPPORTED`. */
   "undo.list": { supported: boolean; runs: UndoRunSummaryWire[] };
@@ -208,7 +208,7 @@ export interface SidecarResults {
   /** A cancelled Undo is still answered, with the Tasks it never reached in `notAttempted`. */
   "undo.execute": { result: UndoResultWire };
   "preview.inspect": InspectResult;
-  "preview.mockStory": PreviewResult;
+  "preview.mockParent": PreviewResult;
   /** Fire and forget: `reported` says the event was handed over, not that anything was sent. */
   "telemetry.report": { reported: true };
   "telemetry.setConsent": TelemetryStatus;

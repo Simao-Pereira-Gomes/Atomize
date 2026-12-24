@@ -29,7 +29,7 @@ import {
 } from "@sppg2001/atomize-core/services/template/reference-documents";
 import { discoverWorkspaceRoot } from "@sppg2001/atomize-core/services/template/workspace-root";
 import type { TaskTemplate } from "@sppg2001/atomize-core/templates/schema";
-import { inspectTemplate, parseMockStory, runPreview } from "@sppg2001/atomize-core/templates/template-inspector";
+import { inspectTemplate, parseMockParent, runPreview } from "@sppg2001/atomize-core/templates/template-inspector";
 import { projectVerificationPlatform, type TemplateVerificationResult, verifyTemplate } from "@sppg2001/atomize-core/templates/template-verification";
 import { AuthError, ConfigurationError, getErrorMessage, PlatformError } from "@sppg2001/atomize-core/utils/errors";
 import type {
@@ -37,7 +37,7 @@ import type {
   AIDraftResult,
   AIImproveParams,
   AIImproveResult,
-  GenerateQueryStoriesParams,
+  GenerateQueryParentsParams,
   GenerateRunParams,
   GroundingConnection,
   OnlineValidationParams,
@@ -94,7 +94,7 @@ export type SidecarTemplateLibrary = Pick<TemplateLibrary, "getCatalogAll" | "re
 export type {
   AIDraftParams,
   AIImproveParams,
-  GenerateQueryStoriesParams,
+  GenerateQueryParentsParams,
   GenerateRunParams,
   GenerateScope,
   GroundingConnection,
@@ -109,7 +109,7 @@ export type SidecarServices = {
   library: SidecarTemplateLibrary;
   fetchGrounding: (connection: GroundingConnection) => Promise<ProjectGrounding>;
   validateOnline: (params: OnlineValidationParams, signal: AbortSignal) => Promise<TemplateVerificationResult>;
-  queryGenerateStories: (params: GenerateQueryStoriesParams) => Promise<{ stories: WorkItem[] }>;
+  queryGenerateParents: (params: GenerateQueryParentsParams) => Promise<{ parents: WorkItem[] }>;
   runGenerate: (params: GenerateRunParams, signal: AbortSignal) => Promise<{ report: AtomizationReport }>;
   listUndoRuns: (params: UndoListParams, signal: AbortSignal) => Promise<SidecarResult<"undo.list">>;
   planUndo: (params: UndoPlanParams, signal: AbortSignal) => Promise<SidecarResult<"undo.plan">>;
@@ -149,7 +149,7 @@ export function createSidecarServices(library = createTemplateLibrary()): Sideca
     library,
     fetchGrounding,
     validateOnline,
-    queryGenerateStories: (params) => queryGenerateStories(params, library),
+    queryGenerateParents: (params) => queryGenerateParents(params, library),
     runGenerate: (params, signal) => runGenerate(params, library, notify, signal),
     listUndoRuns,
     planUndo: planUndoRun,
@@ -395,19 +395,19 @@ export function classifyAdapterError(error: unknown, codes: AdapterFailureCodes)
   return sidecarFailure(codes.failed, codes.message);
 }
 
-/** The Stories a filter-scoped Generate run would process, for the Generate Area's Story browser — see ADR-0056 (Generate Scope via Story browser). */
-export async function queryGenerateStories(params: GenerateQueryStoriesParams, library: SidecarTemplateLibrary): Promise<{ stories: WorkItem[] }> {
+/** The Parent Work Items a filter-scoped Generate run would process, for the Generate Area's Work Item Browser — see ADR-0056 (Generate Scope via Work Item Browser). */
+export async function queryGenerateParents(params: GenerateQueryParentsParams, library: SidecarTemplateLibrary): Promise<{ parents: WorkItem[] }> {
   const template = await resolveGenerateTemplate(params.source, library);
   try {
     const adapter = await connectTo(params.connection);
-    const stories = await new Atomizer(adapter).queryStories(template, { withTasks: params.withTasks === true });
-    return { stories };
+    const parents = await new Atomizer(adapter).queryParents(template, { withTasks: params.withTasks === true });
+    return { parents };
   } catch (error) {
     throw classifyAdapterError(error, {
       tokenExpired: "GENERATE_TOKEN_EXPIRED",
       authFailed: "GENERATE_AUTH_FAILED",
       failed: "GENERATE_QUERY_FAILED",
-      message: "Atomize could not fetch Stories from Azure DevOps. Check the connection and try again.",
+      message: "Atomize could not fetch Parent Work Items from Azure DevOps. Check the connection and try again.",
     });
   }
 }
@@ -416,9 +416,9 @@ export async function queryGenerateStories(params: GenerateQueryStoriesParams, l
  * Wraps `Atomizer.atomize` for the Generate Area — one call for both Live Preview (`dryRun: true`)
  * and Execute (`dryRun: false`), see ADR-0055. The per-request `signal` (routed by Rust as a raw
  * `$/cancelRequest`, mirroring `validation.online`/`validation.cancel`) is passed straight into
- * `atomize()`'s options, so a caller-initiated cancel starts no further Story or Task — see
+ * `atomize()`'s options, so a caller-initiated cancel starts no further Parent Work Item or Task — see
  * ADR-0057. Requests already sent finish, Tasks already created are kept, and the run is still
- * answered: its report carries `stopped` and the Stories left `stoppedEarly`.
+ * answered: its report carries `stopped` and the Parent Work Items left `stoppedEarly`.
  */
 export async function runGenerate(params: GenerateRunParams, library: SidecarTemplateLibrary, notify: SidecarServices["notify"], signal: AbortSignal): Promise<{ report: AtomizationReport }> {
   const template = await resolveGenerateTemplate(params.source, library);
@@ -429,8 +429,8 @@ export async function runGenerate(params: GenerateRunParams, library: SidecarTem
       dryRun: params.dryRun,
       continueOnError: params.continueOnError,
       templateSource: templateSourceOf(params.source),
-      storyIds: params.scope.kind === "stories" ? params.scope.storyIds : undefined,
-      resume: params.scope.kind === "stories" && params.scope.resume === true,
+      parentIds: params.scope.kind === "parents" ? params.scope.parentIds : undefined,
+      resume: params.scope.kind === "parents" && params.scope.resume === true,
       onProgress: (event) => notify({ jsonrpc: "2.0", method: "generate.progress", params: { runId: params.runId, event } }),
       signal,
       // Also settles a cancelled run whose last requests never come back, so Studio isn't left waiting.
@@ -458,7 +458,7 @@ function workItemUrl(connection: GroundingConnection, id: string): string {
 const toTaskWire = (connection: GroundingConnection, task: UndoTask): UndoTaskWire => ({
   id: task.id,
   title: task.title,
-  storyId: task.storyId,
+  parentId: task.parentId,
   createdAt: task.createdAt.toISOString(),
   url: workItemUrl(connection, task.id),
 });
@@ -617,16 +617,16 @@ const handlers: { [M in SidecarMethod]: Handler<M> } = {
   "ai.cancel": (params, services) => cancelDraft(params, services),
   "ai.authStatus": (_params, services) => services.checkCopilotAuth(),
   "template.resolveLocal": ({ path }, services) => resolveLocalTemplate(path, services),
-  "generate.queryStories": (params, services) => services.queryGenerateStories(params),
+  "generate.queryParents": (params, services) => services.queryGenerateParents(params),
   "generate.run": (params, services, signal) => services.runGenerate(params, signal),
   "undo.list": (params, services, signal) => services.listUndoRuns(params, signal),
   "undo.plan": (params, services, signal) => services.planUndo(params, signal),
   "undo.execute": (params, services, signal) => services.executeUndo(params, signal),
   "preview.inspect": async ({ source }, services) => inspectTemplate(await resolvePreviewSource(source, services)),
-  "preview.mockStory": async ({ source, mockStory }, services) => {
-    try { parseMockStory(mockStory); }
-    catch (error) { throw Object.assign(new Error(getErrorMessage(error)), { code: "MOCK_STORY_INVALID" }); }
-    return await runPreview(await resolvePreviewSource(source, services), mockStory);
+  "preview.mockParent": async ({ source, mockParent }, services) => {
+    try { parseMockParent(mockParent); }
+    catch (error) { throw Object.assign(new Error(getErrorMessage(error)), { code: "MOCK_PARENT_INVALID" }); }
+    return await runPreview(await resolvePreviewSource(source, services), mockParent);
   },
   "telemetry.report": async ({ event }, services) => {
     services.telemetry.report(event);
@@ -648,7 +648,7 @@ function parseParams<M extends SidecarMethod>(method: M, params: unknown): Sidec
 
 /**
  * Methods still answered after `$/cancelRequest`: a cancelled Generation Run stops starting new
- * work and settles with the report of what it did, which Studio needs to show the Stories left
+ * work and settles with the report of what it did, which Studio needs to show the Parent Work Items left
  * partly created. Every other cancelled request's response is suppressed (ADR-0054).
  */
 const ANSWERS_AFTER_CANCEL: ReadonlySet<string> = new Set(["generate.run", "undo.execute"]);

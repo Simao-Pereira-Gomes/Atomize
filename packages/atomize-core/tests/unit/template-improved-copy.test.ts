@@ -9,7 +9,7 @@ name: Backend API
 description: Standard backend work
 
 filter:
-  workItemTypes: ["User Story"] # stories only
+  workItemTypes: ["User Story"] # Parent Work Items only
   states:
     - Active
 

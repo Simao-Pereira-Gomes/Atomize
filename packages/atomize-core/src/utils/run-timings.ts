@@ -1,5 +1,5 @@
 /**
- * Where a Generation Run spends its wall-clock time: phases, each Story's slot wait, calculation and
+ * Where a Generation Run spends its wall-clock time: phases, each Parent's slot wait, calculation and
  * creation, and every platform request with its time queued and in flight. Opt-in (the CLI's
  * `generate --timings <file>`); without a RunTimings nothing is recorded. The record's format is not
  * stable: `version` says which one a file follows.
@@ -31,21 +31,21 @@ export interface RequestRecord {
 export interface RunInfo {
   template?: string;
   dryRun?: boolean;
-  storyConcurrency?: number;
+  parentConcurrency?: number;
   taskConcurrency?: number;
   dependencyConcurrency?: number;
-  /** Whether Tasks were created one request each, or in batches per Story (#337). */
+  /** Whether Tasks were created one request each, or in batches per Parent (#337). */
   taskCreation?: "single" | "batch";
-  stories?: number;
+  parents?: number;
 }
 
-export type StoryOutcome = "success" | "failed" | "skipped" | "stopped";
+export type ParentOutcome = "success" | "failed" | "skipped" | "stopped";
 
-/** A Story's timings, as the atomizer reports them. */
-export interface StoryTimer {
+/** A Parent's timings, as the atomizer reports them. */
+export interface ParentTimer {
   /** Its Tasks are calculated and creation starts. */
   planned(): void;
-  end(outcome: StoryOutcome): void;
+  end(outcome: ParentOutcome): void;
 }
 
 /** Milliseconds over a set of durations; percentiles are nearest-rank. */
@@ -62,7 +62,7 @@ export interface TimingsRecord {
   run: RunInfo & { totalMs: number };
   /** `unfinished`: still running when the record was written (a run given up on); it ends then. */
   phases: Array<{ name: PhaseName; startMs: number; endMs: number; unfinished?: true }>;
-  stories: Array<{ id: string; readyMs: number; startMs: number; plannedMs?: number; endMs?: number; outcome?: StoryOutcome }>;
+  parents: Array<{ id: string; readyMs: number; startMs: number; plannedMs?: number; endMs?: number; outcome?: ParentOutcome }>;
   requests: Array<{
     method: string;
     queuedMs: number;
@@ -72,7 +72,7 @@ export interface TimingsRecord {
   summary: {
     /** Total milliseconds per phase name. */
     phases: Partial<Record<PhaseName, number>>;
-    stories: { count: number; slotWait: DurationStats; calculate: DurationStats; create: DurationStats };
+    parents: { count: number; slotWait: DurationStats; calculate: DurationStats; create: DurationStats };
     requests: {
       total: number;
       failed: number;
@@ -81,18 +81,18 @@ export interface TimingsRecord {
     /** Attempts answered 429/503 or with Retry-After. */
     throttleEvents: number;
     peakInFlight: number;
-    /** Mean requests in flight during the processStories phase; absent without that phase. */
+    /** Mean requests in flight during the processParents phase; absent without that phase. */
     avgInFlightWhileProcessing?: number;
-    /** The most requests the pools allow at once: Story × Task concurrency, or Story concurrency when batching. */
+    /** The most requests the pools allow at once: Parent Work Item × Task concurrency, or Parent concurrency when batching. */
     nominalInFlight?: number;
   };
 }
 
 /**
- * The phases of a Generation Run: connecting, loading the field schema, querying Stories, and
- * processing them. The in-flight average in the summary covers processStories.
+ * The phases of a Generation Run: connecting, loading the field schema, querying Parent Work Items, and
+ * processing them. The in-flight average in the summary covers processParents.
  */
-export type PhaseName = "connect" | "fieldSchema" | "storyQuery" | "processStories";
+export type PhaseName = "connect" | "fieldSchema" | "parentQuery" | "processParents";
 
 /** Runs `work` as phase `name` of `timings`, or just runs it when the run isn't timed. */
 export function timePhase<T>(timings: RunTimings | undefined, name: PhaseName, work: () => Promise<T>): Promise<T> {
@@ -108,7 +108,7 @@ export class RunTimings {
   private run: RunInfo = {};
   /** In start order; `end` is unset while the phase runs. */
   private readonly phases: Array<{ name: PhaseName; start: number; end?: number }> = [];
-  private readonly stories: Array<{ id: string; ready: number; start: number; planned?: number; end?: number; outcome?: StoryOutcome }> = [];
+  private readonly parents: Array<{ id: string; ready: number; start: number; planned?: number; end?: number; outcome?: ParentOutcome }> = [];
   private readonly requests: RequestRecord[] = [];
 
   constructor(options: { now?: () => number } = {}) {
@@ -132,17 +132,17 @@ export class RunTimings {
     }
   }
 
-  /** `readyAt`: when the Story could have started had a slot been free. */
-  startStory(id: string, readyAt: number): StoryTimer {
-    const story: (typeof this.stories)[number] = { id, ready: readyAt, start: this.now() };
-    this.stories.push(story);
+  /** `readyAt`: when the Parent Work Item could have started had a slot been free. */
+  startParent(id: string, readyAt: number): ParentTimer {
+    const parent: (typeof this.parents)[number] = { id, ready: readyAt, start: this.now() };
+    this.parents.push(parent);
     return {
       planned: () => {
-        story.planned = this.now();
+        parent.planned = this.now();
       },
       end: (outcome) => {
-        story.end = this.now();
-        story.outcome = outcome;
+        parent.end = this.now();
+        parent.outcome = outcome;
       },
     };
   }
@@ -152,18 +152,18 @@ export class RunTimings {
     this.requests.push(record);
   }
 
-  /** The record so far, with its summary; a Story still running has no end. */
+  /** The record so far, with its summary; a Parent Work Item still running has no end. */
   toJSON(): TimingsRecord {
     const writtenAt = this.now();
     const at = (time: number) => time - this.origin;
     const phases = this.phases.map((phase) => ({ name: phase.name, start: phase.start, end: phase.end ?? writtenAt, unfinished: phase.end === undefined }));
-    const stories = this.stories.map((story) => ({
-      id: story.id,
-      readyMs: at(story.ready),
-      startMs: at(story.start),
-      ...(story.planned !== undefined ? { plannedMs: at(story.planned) } : {}),
-      ...(story.end !== undefined ? { endMs: at(story.end) } : {}),
-      ...(story.outcome ? { outcome: story.outcome } : {}),
+    const parents = this.parents.map((parent) => ({
+      id: parent.id,
+      readyMs: at(parent.ready),
+      startMs: at(parent.start),
+      ...(parent.planned !== undefined ? { plannedMs: at(parent.planned) } : {}),
+      ...(parent.end !== undefined ? { endMs: at(parent.end) } : {}),
+      ...(parent.outcome ? { outcome: parent.outcome } : {}),
     }));
     return {
       version: 1,
@@ -174,7 +174,7 @@ export class RunTimings {
         endMs: at(phase.end),
         ...(phase.unfinished ? { unfinished: true as const } : {}),
       })),
-      stories,
+      parents,
       requests: this.requests.map((request) => ({
         method: request.method,
         queuedMs: at(request.queuedAt),
@@ -196,12 +196,12 @@ export class RunTimings {
     const phases: Partial<Record<PhaseName, number>> = {};
     for (const phase of closedPhases) phases[phase.name] = (phases[phase.name] ?? 0) + phase.end - phase.start;
 
-    const ended = this.stories.filter((story) => story.end !== undefined);
-    const stories = {
-      count: this.stories.length,
-      slotWait: stats(this.stories.map((story) => story.start - story.ready)),
-      calculate: stats(ended.map((story) => (story.planned ?? (story.end as number)) - story.start)),
-      create: stats(ended.flatMap((story) => (story.planned !== undefined ? [(story.end as number) - story.planned] : []))),
+    const ended = this.parents.filter((parent) => parent.end !== undefined);
+    const parents = {
+      count: this.parents.length,
+      slotWait: stats(this.parents.map((parent) => parent.start - parent.ready)),
+      calculate: stats(ended.map((parent) => (parent.planned ?? (parent.end as number)) - parent.start)),
+      create: stats(ended.flatMap((parent) => (parent.planned !== undefined ? [(parent.end as number) - parent.planned] : []))),
     };
 
     const methods = new Map<string, RequestRecord[]>();
@@ -217,13 +217,13 @@ export class RunTimings {
     }
 
     const attempts = this.requests.flatMap((request) => request.attempts);
-    const processing = closedPhases.find((phase) => phase.name === "processStories");
-    const { storyConcurrency, taskConcurrency, taskCreation } = this.run;
-    // A batched run sends one request per Story at a time; otherwise each Story sends up to taskConcurrency.
-    const perStory = taskCreation === "batch" ? 1 : taskConcurrency;
+    const processing = closedPhases.find((phase) => phase.name === "processParents");
+    const { parentConcurrency, taskConcurrency, taskCreation } = this.run;
+    // A batched run sends one request per Parent at a time; otherwise each Parent Work Item sends up to taskConcurrency.
+    const perParent = taskCreation === "batch" ? 1 : taskConcurrency;
     return {
       phases,
-      stories,
+      parents,
       requests: { total: this.requests.length, failed: this.requests.filter((request) => !request.ok).length, byMethod },
       throttleEvents: attempts.filter(
         (attempt) => (attempt.status !== undefined && THROTTLE_STATUSES.has(attempt.status)) || (attempt.retryAfterMs ?? 0) > 0,
@@ -232,8 +232,8 @@ export class RunTimings {
       ...(processing && processing.end > processing.start
         ? { avgInFlightWhileProcessing: round(busyTime(attempts, processing.start, processing.end) / (processing.end - processing.start)) }
         : {}),
-      ...(storyConcurrency !== undefined && perStory !== undefined
-        ? { nominalInFlight: storyConcurrency * perStory }
+      ...(parentConcurrency !== undefined && perParent !== undefined
+        ? { nominalInFlight: parentConcurrency * perParent }
         : {}),
     };
   }

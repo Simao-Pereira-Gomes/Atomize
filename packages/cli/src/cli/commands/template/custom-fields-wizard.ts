@@ -11,7 +11,7 @@ import { assertNotCancelled, selectOrAutocomplete } from "@/cli/utilities/prompt
  */
 export async function configureCustomFields(
   fieldSchemas: ADoFieldSchema[] | undefined,
-  storyFieldSchemas: ADoFieldSchema[] | undefined,
+  parentFieldSchemas: ADoFieldSchema[] | undefined,
   subject = "this task",
 ): Promise<Record<string, string | number | boolean>> {
   const result: Record<string, string | number | boolean> = {};
@@ -32,7 +32,7 @@ export async function configureCustomFields(
 
     if (!field) break;
 
-    const value = await promptFieldValue(field, storyFieldSchemas);
+    const value = await promptFieldValue(field, parentFieldSchemas);
     if (value === null) {
       const tryAgain = assertNotCancelled(
         await confirm({ message: "Skip this field and add another?", initialValue: true }),
@@ -93,22 +93,22 @@ export async function pickFieldOnline(
  */
 async function promptFieldValue(
   field: ADoFieldSchema,
-  storyFieldSchemas: ADoFieldSchema[] | undefined,
+  parentFieldSchemas: ADoFieldSchema[] | undefined,
 ): Promise<string | number | boolean | null> {
-  const canInterpolate = shouldOfferStoryValueInterpolation(
+  const canInterpolate = shouldOfferParentValueInterpolation(
     field.referenceName,
-    storyFieldSchemas,
+    parentFieldSchemas,
   );
 
   if (canInterpolate) {
     const useInterpolation = assertNotCancelled(
       await confirm({
-        message: `Use parent story's value for "${field.name}"? ({{ story.customFields['${field.referenceName}'] }})`,
+        message: `Use Parent Work Item's value for "${field.name}"? ({{ parent.customFields['${field.referenceName}'] }})`,
         initialValue: false,
       }),
     );
     if (useInterpolation) {
-      return `{{ story.customFields['${field.referenceName}'] }}`;
+      return `{{ parent.customFields['${field.referenceName}'] }}`;
     }
   }
 
@@ -119,11 +119,11 @@ async function promptFieldValue(
   return promptTypedValue(field);
 }
 
-export function shouldOfferStoryValueInterpolation(
+export function shouldOfferParentValueInterpolation(
   referenceName: string,
-  storyFieldSchemas: ADoFieldSchema[] | undefined,
+  parentFieldSchemas: ADoFieldSchema[] | undefined,
 ): boolean {
-  return storyFieldSchemas?.some((f) => f.referenceName === referenceName) ?? false;
+  return parentFieldSchemas?.some((f) => f.referenceName === referenceName) ?? false;
 }
 
 export async function promptPicklistValue(field: ADoFieldSchema): Promise<string | number | null> {

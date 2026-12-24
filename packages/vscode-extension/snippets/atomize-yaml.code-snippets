@@ -46,7 +46,7 @@
       "    operator: ${5|contains,not-contains|}",
       "    value: \"${6:backend}\""
     ],
-    "description": "Atomize task that is only created when the parent story has (or doesn't have) a tag. Tags only support contains/not-contains; use atm-condition-field, atm-condition-number or atm-condition-custom for other fields."
+    "description": "Atomize task that is only created when the Parent Work Item has (or doesn't have) a tag. Tags only support contains/not-contains; use atm-condition-field, atm-condition-number or atm-condition-custom for other fields."
   },
 
   "Atomize Repeated Task": {
@@ -91,11 +91,11 @@
     "body": [
       "filter:",
       "  savedQuery:",
-      "    path: \"${1:Shared Queries/Teams/Backend Team/Sprint Active Stories}\"",
+      "    path: \"${1:Shared Queries/Teams/Backend Team/Sprint Active Work Items}\"",
       "  workItemTypes: [\"${2:User Story}\"]",
       "  excludeIfHasTasks: ${3|true,false|}"
     ],
-    "description": "Azure DevOps saved query filter. Use when story selection is delegated to an existing flat saved query. workItemTypes declares which types the query returns (for field lookups and validation); it does not filter."
+    "description": "Azure DevOps saved query filter. Use when parent selection is delegated to an existing flat saved query. workItemTypes declares which types the query returns (for field lookups and validation); it does not filter."
   },
 
   "Atomize Filter Tags": {
@@ -132,7 +132,7 @@
       "  minimumTaskEstimate: ${3:0.5}",
       "  ifParentHasNoEstimation: ${4|warn,skip,use-default|}"
     ],
-    "description": "Converts the Story Estimate with a factor before splitting it across tasks (e.g. 1 story point = 4 hours)."
+    "description": "Converts the Parent Estimate with a factor before splitting it across tasks (e.g. 1 story point = 4 hours)."
   },
 
   "Atomize Estimation Table Conversion": {
@@ -199,9 +199,9 @@
     "body": [
       "customFields:",
       "  Custom.ClientTier: \"${1:Enterprise}\"",
-      "  Custom.ReleaseVersion: \"{{ story.customFields['${2:Custom.ReleaseVersion}'] }}\""
+      "  Custom.ReleaseVersion: \"{{ parent.customFields['${2:Custom.ReleaseVersion}'] }}\""
     ],
-    "description": "Task custom fields keyed by Azure DevOps reference name, including parent story custom-field interpolation."
+    "description": "Task custom fields keyed by Azure DevOps reference name, including Parent Work Item custom-field interpolation."
   },
 
   "Atomize Condition": {
@@ -212,7 +212,7 @@
       "  operator: ${1|contains,not-contains|}",
       "  value: \"${2:backend}\""
     ],
-    "description": "Condition on the parent story's tags. Tags are multi-value, so only contains/not-contains are supported."
+    "description": "Condition on the Parent Work Item's tags. Tags are multi-value, so only contains/not-contains are supported."
   },
 
   "Atomize Condition (text field)": {
@@ -223,7 +223,7 @@
       "  operator: ${2|equals,not-equals,contains,not-contains|}",
       "  value: \"${3:value}\""
     ],
-    "description": "Condition on a built-in text field of the parent story. contains/not-contains match a substring; equals/not-equals ignore case."
+    "description": "Condition on a built-in text field of the Parent Work Item. contains/not-contains match a substring; equals/not-equals ignore case."
   },
 
   "Atomize Condition (number)": {
@@ -234,7 +234,7 @@
       "  operator: ${2|gte,gt,lte,lt,equals,not-equals|}",
       "  value: ${3:5}"
     ],
-    "description": "Numeric condition on the parent story. estimation is the raw Story Estimate (before conversion); for categories such as T-shirt sizes use equals/not-equals with the size, e.g. value: L."
+    "description": "Numeric condition on the Parent Work Item. estimation is the raw Parent Estimate (before conversion); for categories such as T-shirt sizes use equals/not-equals with the size, e.g. value: L."
   },
 
   "Atomize Condition (custom field)": {
@@ -245,7 +245,7 @@
       "  operator: ${2|equals,not-equals,contains,not-contains,gt,lt,gte,lte|}",
       "  value: \"${3:Enterprise}\""
     ],
-    "description": "Condition on a parent story custom field by reference name. Use gt/lt/gte/lte only for numeric fields."
+    "description": "Condition on a Parent Work Item custom field by reference name. Use gt/lt/gte/lte only for numeric fields."
   },
 
   "Atomize Condition (all)": {

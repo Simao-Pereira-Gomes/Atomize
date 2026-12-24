@@ -1,6 +1,6 @@
 import { chmod, writeFile } from "node:fs/promises";
 import type { WorkItem } from "../platforms/interfaces/work-item.interface";
-import type { AtomizationReport, StoryAtomizationResult } from "./atomizer";
+import type { AtomizationReport, ParentAtomizationResult } from "./atomizer";
 
 function sanitizeWorkItem(item: WorkItem): WorkItem {
   const { description: _d, customFields: _cf, platformSpecific: _ps, children, ...safe } = item;
@@ -10,9 +10,9 @@ function sanitizeWorkItem(item: WorkItem): WorkItem {
 export function sanitizeReport(report: AtomizationReport): AtomizationReport {
   return {
     ...report,
-    results: report.results.map((result: StoryAtomizationResult) => ({
+    results: report.results.map((result: ParentAtomizationResult) => ({
       ...result,
-      story: sanitizeWorkItem(result.story),
+      parent: sanitizeWorkItem(result.parent),
       tasksCreated: result.tasksCreated.map(sanitizeWorkItem),
     })),
   };

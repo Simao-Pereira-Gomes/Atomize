@@ -6,6 +6,6 @@ description: "Base template extended with security mixin"
 
 tasks:
   - id: "security-review"
-    title: "Security Audit: ${story.title}"
+    title: "Security Audit: ${parent.title}"
     description: "Overridden security task from mixin"
     estimationPercent: 8

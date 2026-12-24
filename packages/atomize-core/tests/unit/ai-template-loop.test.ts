@@ -69,20 +69,20 @@ describe("draftTemplate", () => {
   test("returns the Template when the first attempt is valid", async () => {
     const { session, calls } = scriptedSession([VALID]);
 
-    const result = await draftTemplate(session, { prose: "Backend API stories" });
+    const result = await draftTemplate(session, { prose: "Backend API Parent Work Items" });
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.template.name).toBe("Backend API");
     expect(result.attempts).toBe(1);
     expect(calls).toHaveLength(1);
-    expect(calls[0]?.userPrompt).toContain("Backend API stories");
+    expect(calls[0]?.userPrompt).toContain("Backend API Parent Work Items");
   });
 
   test("writes the draft in the current format, first, even when the model omits formatVersion", async () => {
     const { session } = scriptedSession([VALID]);
 
-    const result = await draftTemplate(session, { prose: "Backend API stories" });
+    const result = await draftTemplate(session, { prose: "Backend API Parent Work Items" });
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -103,7 +103,7 @@ describe("draftTemplate", () => {
   test("re-prompts with the validation errors and returns the repaired Template", async () => {
     const { session, calls } = scriptedSession([SHAPED_BUT_INVALID, VALID]);
 
-    const result = await draftTemplate(session, { prose: "Backend API stories" });
+    const result = await draftTemplate(session, { prose: "Backend API Parent Work Items" });
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -482,19 +482,19 @@ describe("improveTemplate grounding", () => {
     expect(calls[0]?.userPrompt).toContain("PROJECT-MARKER");
   });
 
-  test("never sends Stories, and no project metadata without grounding", async () => {
+  test("never sends Parent Work Items, and no project metadata without grounding", async () => {
     const { session, calls } = scriptedSession([VALID]);
     await improveTemplate(session, { template: plain, resolvedTemplate: plain });
-    expect(calls[0]?.userPrompt).not.toContain("Stories");
+    expect(calls[0]?.userPrompt).not.toContain("Parent Work Items");
     expect(calls[0]?.userPrompt).not.toContain("Project metadata");
   });
 });
 
-describe("draftTemplate and Stories", () => {
-  test("a draft never carries Stories", async () => {
+describe("draftTemplate and Parent Work Items", () => {
+  test("a draft never carries Parent Work Items", async () => {
     const { session, calls } = scriptedSession(['version: "1.0"\nname: "X"\nfilter:\n  workItemTypes: ["User Story"]\ntasks:\n  - title: "Build"\n    estimationPercent: 100\n']);
     await draftTemplate(session, { prose: "Bug triage" });
-    expect(calls[0]?.userPrompt).not.toContain("Stories");
+    expect(calls[0]?.userPrompt).not.toContain("Parent Work Items");
   });
 });
 

@@ -4,7 +4,7 @@ description: A complete Atomize Template that combines filters, tasks, condition
 editUrl: false
 ---
 
-This Template brings together the parts described in the other Template guides. Preview it with a Mock Story before you adapt it, and check each field in the Schema Reference, such as [`filter`](/reference/templates/schema/#template.filter), [`tasks`](/reference/templates/schema/#template.tasks), and [`estimation`](/reference/templates/schema/#template.estimation).
+This Template brings together the parts described in the other Template guides. Preview it with a Mock Parent before you adapt it, and check each field in the Schema Reference, such as [`filter`](/reference/templates/schema/#template.filter), [`tasks`](/reference/templates/schema/#template.tasks), and [`estimation`](/reference/templates/schema/#template.estimation).
 
 <!-- atomize:include template-example -->
 

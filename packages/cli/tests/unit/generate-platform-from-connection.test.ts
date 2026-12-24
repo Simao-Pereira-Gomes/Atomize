@@ -128,4 +128,9 @@ describe("generate takes the platform from the connection", () => {
     expect(answers.templatePath).toBeUndefined();
     expect(answers.platform).toBe("azure-devops");
   });
+
+  test("--json takes the default platform instead of asking, so stdout stays JSON", async () => {
+    const answers = await promptMissingArgs("template:x", { platform: undefined, execute: false, machineOutput: true });
+    expect(answers.platform).toBe("azure-devops");
+  });
 });

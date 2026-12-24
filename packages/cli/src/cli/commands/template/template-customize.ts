@@ -131,11 +131,11 @@ export async function customizeTemplate(
     throw new ConfigurationError(`${message}${hint}`);
   }
 
-  let storyFieldSchemas: ADoFieldSchema[] = [];
-  let storySchemasFetched = false;
+  let parentFieldSchemas: ADoFieldSchema[] = [];
+  let parentSchemasFetched = false;
   // A saved-query filter names no work item type, so estimation falls back to every field in the project.
   const estimationContext = async (): Promise<EstimationWizardContext> => ({
-    storyFields: storyFieldSchemas.length ? storyFieldSchemas : await adapterForWizard.getFieldSchemas(),
+    parentFields: parentFieldSchemas.length ? parentFieldSchemas : await adapterForWizard.getFieldSchemas(),
     workItemTypes: filterCtx.workItemTypes,
     defaults: estimationDefaults,
     getTaskFields: (type) => adapterForWizard.getFieldSchemas(type),
@@ -165,44 +165,44 @@ export async function customizeTemplate(
             );
           }
         }
-        storySchemasFetched = false;
+        parentSchemasFetched = false;
         break;
       }
       case "taskDefaults": {
         output.print(chalk.cyan("\nEditing Task Defaults\n"));
-        if (!storySchemasFetched) {
+        if (!parentSchemasFetched) {
           const wit = template.filter.workItemTypes?.[0];
-          storyFieldSchemas = wit ? await adapterForWizard.getFieldSchemas(wit) : [];
-          storySchemasFetched = true;
+          parentFieldSchemas = wit ? await adapterForWizard.getFieldSchemas(wit) : [];
+          parentSchemasFetched = true;
         }
         template.taskDefaults = await configureTaskDefaults(
           fieldSchemas,
-          storyFieldSchemas,
+          parentFieldSchemas,
           template.taskDefaults,
         );
         break;
       }
       case "tasks": {
         output.print(chalk.cyan("\nEditing Tasks\n"));
-        if (!storySchemasFetched) {
+        if (!parentSchemasFetched) {
           const wit = template.filter.workItemTypes?.[0];
-          storyFieldSchemas = wit ? await adapterForWizard.getFieldSchemas(wit) : [];
-          storySchemasFetched = true;
+          parentFieldSchemas = wit ? await adapterForWizard.getFieldSchemas(wit) : [];
+          parentSchemasFetched = true;
         }
         template.tasks = await editTasksInteractively(
           template.tasks,
           fieldSchemas,
-          storyFieldSchemas,
+          parentFieldSchemas,
           template.taskDefaults,
         );
         break;
       }
       case "estimation": {
         output.print(chalk.cyan("\nEditing Estimation Settings\n"));
-        if (!storySchemasFetched) {
+        if (!parentSchemasFetched) {
           const wit = template.filter.workItemTypes?.[0];
-          storyFieldSchemas = wit ? await adapterForWizard.getFieldSchemas(wit) : [];
-          storySchemasFetched = true;
+          parentFieldSchemas = wit ? await adapterForWizard.getFieldSchemas(wit) : [];
+          parentSchemasFetched = true;
         }
         const { estimation, taskType } = await configureEstimation(
           template.estimation,
@@ -242,9 +242,9 @@ export async function customizeTemplate(
     }
   }
 
-  if (!storySchemasFetched) {
+  if (!parentSchemasFetched) {
     const wit = template.filter.workItemTypes?.[0];
-    storyFieldSchemas = wit ? await adapterForWizard.getFieldSchemas(wit) : [];
+    parentFieldSchemas = wit ? await adapterForWizard.getFieldSchemas(wit) : [];
   }
 
   output.print(chalk.green("\n✓ Template customized successfully!\n"));
@@ -253,7 +253,7 @@ export async function customizeTemplate(
   const wizardCtx: TemplateWizardContext = {
     filterCtx,
     fieldSchemas,
-    storyFieldSchemas,
+    parentFieldSchemas,
     workItemType: template.filter.workItemTypes?.[0],
     estimationCtx: await estimationContext(),
   };

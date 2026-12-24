@@ -12,7 +12,7 @@ Describe the Template you need and let Copilot write the first draft, or ask it 
 - **Project Grounding (optional):** a [Connection Profile](/connections/profiles/#atomize-studio) chosen as the Work Project, with the [Project and Team (Read) scope](/connections/#required-permissions). Without one you can still draft and improve ungrounded.
 - **Wiki pages (optional):** the optional **Wiki (Read)** scope on the same token. Local Markdown and text files need no connection.
 
-You choose the Grounding for every run. Copilot receives your description or focus, the Template being improved, the Work Project's names and allowed values, and the Reference Documents you leave ticked. It never receives your token, Stories, or other work items.
+You choose the Grounding for every run. Copilot receives your description or focus, the Template being improved, the Work Project's names and allowed values, and the Reference Documents you leave ticked. It never receives your token, Parent Work Items, or other work items.
 
 <!-- atomize:include studio-ai -->
 

@@ -229,7 +229,7 @@ describe("Schema Validation", () => {
 
     test("should accept savedQuery with path", () => {
       const result = FilterCriteriaSchema.safeParse({
-        savedQuery: { path: "Shared Queries/Sprint Active Stories" },
+        savedQuery: { path: "Shared Queries/Sprint Active Work Items" },
       });
       expect(result.success).toBe(true);
     });
@@ -245,7 +245,7 @@ describe("Schema Validation", () => {
       const result = FilterCriteriaSchema.safeParse({
         savedQuery: {
           id: "a1b2c3d4-e5f6-47b8-8901-234567890123",
-          path: "Shared Queries/Sprint Active Stories",
+          path: "Shared Queries/Sprint Active Work Items",
         },
       });
       expect(result.success).toBe(false);
@@ -400,7 +400,7 @@ describe("Schema Validation", () => {
       const task = {
         title: "Task",
         estimationPercent: 50,
-        condition: `\${story.tags} CONTAINS "security"`,
+        condition: `\${parent.tags} CONTAINS "security"`,
       };
 
       const result = TaskDefinitionSchema.safeParse(task);
@@ -758,13 +758,13 @@ describe("Schema Validation", () => {
         tasks: [
           {
             id: "design",
-            title: `Custom Design: \${story.title}`,
+            title: `Custom Design: \${parent.title}`,
             description: "Overridden design task",
             estimationPercent: 15,
           },
           {
             id: "deploy",
-            title: `Deploy: \${story.title}`,
+            title: `Deploy: \${parent.title}`,
             description: "Deployment phase",
             estimationPercent: 5,
           },

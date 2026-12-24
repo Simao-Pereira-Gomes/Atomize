@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
-import { WorkItemErrorPolicy } from "azure-devops-node-api/interfaces/WorkItemTrackingInterfaces";
+import { formatProvenanceMarker } from "@sppg2001/atomize-core/core/provenance";
+import { planUndo } from "@sppg2001/atomize-core/core/undo";
 import {
   AzureDevOpsAdapter,
   type AzureDevOpsConfig,
 } from "@sppg2001/atomize-core/platforms/adapters/azure-devops/azure-devops.adapter";
 import { hasChildRelations } from "@sppg2001/atomize-core/platforms/adapters/azure-devops/work-item-mapper";
-import { formatProvenanceMarker } from "@sppg2001/atomize-core/core/provenance";
-import { planUndo } from "@sppg2001/atomize-core/core/undo";
 import { PlatformError } from "@sppg2001/atomize-core/utils/errors";
 import { RunTimings } from "@sppg2001/atomize-core/utils/run-timings";
+import { WorkItemErrorPolicy } from "azure-devops-node-api/interfaces/WorkItemTrackingInterfaces";
 
 const validConfig: AzureDevOpsConfig = {
   type: "azure-devops",
@@ -382,7 +382,7 @@ describe("AzureDevOpsAdapter", () => {
       );
     });
 
-    test("fails naming the ID when getWorkItems returns null for the only story ID", async () => {
+    test("fails naming the ID when getWorkItems returns null for the only parent ID", async () => {
       // biome-ignore lint/suspicious/noExplicitAny : simulating ADO SDK returning null at runtime despite typed return
       mockWorkItemTrackingApi.getWorkItems.mockResolvedValueOnce(null as any);
       await expect(adapter.queryWorkItems({ workItemIds: ["99999"] })).rejects.toThrow(/99999/);
@@ -774,7 +774,7 @@ describe("AzureDevOpsAdapter", () => {
       });
     }
 
-    test("creates a Story's Tasks in one $batch request, linking new Tasks to each other by temporary ID", async () => {
+    test("creates a Parent's Tasks in one $batch request, linking new Tasks to each other by temporary ID", async () => {
       const adapter = new AzureDevOpsAdapter(batchConfig);
       await adapter.authenticate();
       const reported: Array<[string, number]> = [];
@@ -1334,10 +1334,10 @@ describe("AzureDevOpsAdapter current and next sprint", () => {
     const adapter = new AzureDevOpsAdapter(validConfig);
     await adapter.authenticate();
     mockWorkItemTrackingApi.queryByWiql.mockClear();
-    const stories = await adapter.searchStories({ limit: 50, currentAndNextSprint: true });
+    const parents = await adapter.searchWorkItems({ limit: 50, currentAndNextSprint: true });
     // biome-ignore lint/suspicious/noExplicitAny: mock call arguments are untyped
     const calls = mockWorkItemTrackingApi.queryByWiql.mock.calls as any[];
-    return { stories, wiql: calls[0]?.[0]?.query as string | undefined, queries: calls.length };
+    return { parents, wiql: calls[0]?.[0]?.query as string | undefined, queries: calls.length };
   }
 
   test("lists the current and next sprint when both exist", async () => {
@@ -1349,14 +1349,14 @@ describe("AzureDevOpsAdapter current and next sprint", () => {
   });
 
   test("lists the current sprint without failing when there is no next sprint", async () => {
-    const { wiql, stories } = await sprintSearch([{ path: "SampleProject\\Sprint 1", attributes: { timeFrame: 1 } }]);
+    const { wiql, parents } = await sprintSearch([{ path: "SampleProject\\Sprint 1", attributes: { timeFrame: 1 } }]);
     expect(wiql).toContain("[System.IterationPath] IN ('SampleProject\\Sprint 1')");
-    expect(stories.length).toBeGreaterThan(0);
+    expect(parents.length).toBeGreaterThan(0);
   });
 
   test("lists nothing, without failing, when there is no current sprint", async () => {
-    const { stories, queries } = await sprintSearch([]);
-    expect(stories).toEqual([]);
+    const { parents, queries } = await sprintSearch([]);
+    expect(parents).toEqual([]);
     expect(queries).toBe(0);
   });
 });
@@ -1374,9 +1374,9 @@ describe("AzureDevOpsAdapter closed states", () => {
     mockWorkItemTrackingApi.queryByWiql.mockClear();
 
     const search = { limit: 10, excludeClosed: true, workItemTypes: ["User Story"] };
-    await adapter.searchStories(search);
+    await adapter.searchWorkItems(search);
     fail = false;
-    await adapter.searchStories(search);
+    await adapter.searchWorkItems(search);
 
     // biome-ignore lint/suspicious/noExplicitAny: mock call arguments are untyped
     const queries = (mockWorkItemTrackingApi.queryByWiql.mock.calls as any[]).map((call) => call[0].query as string);

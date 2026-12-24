@@ -6,11 +6,11 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Node Version](https://img.shields.io/node/v/@sppg2001/atomize)](https://nodejs.org)
 
-**Break down stories, build up velocity.**
+**Break down Parent Work Items, build up velocity.**
 
 <!-- atomize:section onboarding-overview -->
 
-Atomize turns Stories into consistent child Tasks using reusable YAML Templates. Capture your team's task breakdown once, then preview and reuse it as new Stories arrive.
+Atomize turns Parent Work Items into consistent child Tasks using reusable YAML Templates. Capture your team's task breakdown once, then preview and reuse it as new Parent Work Items arrive.
 
 Use <!-- atomize:feature studio -->Atomize Studio for a standalone visual workflow, <!-- /atomize:feature -->VS Code for guided authoring in your editor<!-- atomize:feature studio -->,<!-- /atomize:feature --> or the CLI for terminal workflows and automation. Connected generation supports Azure DevOps. Mock Preview lets you try a Template without a platform connection.
 
@@ -19,8 +19,8 @@ Use <!-- atomize:feature studio -->Atomize Studio for a standalone visual workfl
 ## What You Can Do
 
 - Author Atomize YAML with schema hovers, completions, snippets, diagnostics, and CodeLens actions in VS Code, or visually in Atomize Studio.
-- Preview task breakdowns with mock story data before connecting to a real platform.
-- Run live dry-runs against Azure DevOps stories before creating anything.
+- Preview task breakdowns with Mock Parent data before connecting to a real platform.
+- Run live dry-runs against Azure DevOps Parent Work Items before creating anything.
 - Generate child tasks only after reviewing the plan and confirming execution.
 - Reuse built-in, user, and project-scoped templates and mixins.
 - Create templates from the catalog, from scratch, or from an AI-assisted draft, and ask AI to propose improvements to existing ones.
@@ -33,7 +33,7 @@ Use <!-- atomize:feature studio -->Atomize Studio for a standalone visual workfl
 3. Run **Atomize: Validate**.
 4. Run **Atomize: Preview (Mock)** to test the template offline.
 5. Run **Atomize: Manage Profiles** when you are ready to connect Azure DevOps.
-6. Run **Atomize: Preview (Live)** to dry-run against a real story.
+6. Run **Atomize: Preview (Live)** to dry-run against a real Parent Work Item.
 7. Run **Atomize: Generate** to review the task plan and create tasks after confirmation.
 
 Use `.atomize.yaml`, `.atomize.yml`, or a first-line `# atomize-yaml` marker for the full editor experience. Full reference: [VS Code Extension](./docs/VS-Code-Extension.md).
@@ -43,7 +43,7 @@ Use `.atomize.yaml`, `.atomize.yml`, or a first-line `# atomize-yaml` marker for
 1. Download the installer for your OS from the latest [Studio release](./docs/Studio-Releases.md) (macOS, Windows, or experimental Linux) and launch Atomize Studio.
 2. In the **Templates** area, start from scratch, clone a Catalog template, open a local Atomize YAML file, or draft one with AI.
 3. Add a Connection Profile in **Global Settings** when you are ready to connect Azure DevOps.
-4. Use the **Generate** area to dry-run and, after confirmation, execute against a real story.
+4. Use the **Generate** area to dry-run and, after confirmation, execute against a real Parent Work Item.
 5. Use the **Catalog** area to install or remove templates for reuse.
 
 Full reference: [Atomize Studio](./docs/Atomize-Studio.md).
@@ -75,20 +75,20 @@ This performs Offline Validation. You do not need an Azure DevOps account or a C
 
 ### Run your first Mock Preview
 
-Pass a small Mock Story as JSON. Single quotes keep the JSON intact in Bash, Zsh, and PowerShell:
+Pass a small Mock Parent as JSON. Single quotes keep the JSON intact in Bash, Zsh, and PowerShell:
 
 ```bash
-atomize preview template:backend-api --mock-story '{"id":"123","title":"Add password reset","estimation":8}'
+atomize preview template:backend-api --mock-parent '{"id":"123","title":"Add password reset","estimation":8}'
 ```
 
-The command prints JSON containing three Tasks, each using the Mock Story's title. The Template converts the input Story Estimate of 8 into a 32-hour budget using its example conversion factor of 4, then splits it 20% / 50% / 30%. Here is a shortened transcript of the result:
+The command prints JSON containing three Tasks, each using the Mock Parent's title. The Template converts the input Parent Estimate of 8 into a 32-hour budget using its example conversion factor of 4, then splits it 20% / 50% / 30%. Here is a shortened transcript of the result:
 
 ```text
 tasks[0].title: Define API Behavior: Add password reset
 tasks[1].title: Implement API Change: Add password reset
 tasks[2].title: Verify API Behavior: Add password reset
 skippedTasks: []
-estimationSummary.storyEstimation: 32
+estimationSummary.parentEstimation: 32
 estimationSummary.totalTaskEstimation: 32
 estimationSummary.percentageUsed: 100
 ```
@@ -97,7 +97,7 @@ Change `title` or `estimation` in the command and run it again to see how the br
 
 ### Connect when you are ready
 
-To work with real Stories, [set up an Azure DevOps Connection Profile](./docs/Auth-Guide.md#quick-setup) and follow [connected generation](./docs/Workflows.md#generate-from-the-cli). A connected dry run reads Stories without creating Tasks. Task creation requires `--execute` and confirmation; `--auto-approve` skips the confirmation and is required when there is no terminal.
+To work with real Parent Work Items, [set up an Azure DevOps Connection Profile](./docs/Auth-Guide.md#quick-setup) and follow [connected generation](./docs/Workflows.md#generate-from-the-cli). A connected dry run reads Parent Work Items without creating Tasks. Task creation requires `--execute` and confirmation; `--auto-approve` skips the confirmation and is required when there is no terminal.
 
 See the [CLI Reference](./docs/Cli-Reference.md#preview) for preview options, or [create your own Template](./docs/Template-Creation.md).
 
@@ -154,11 +154,11 @@ filter:
   states: ["New", "Active"]
 
 tasks:
-  - title: "Design: ${story.title}"
+  - title: "Design: ${parent.title}"
     estimationPercent: 20
-  - title: "Build: ${story.title}"
+  - title: "Build: ${parent.title}"
     estimationPercent: 60
-  - title: "Validate: ${story.title}"
+  - title: "Validate: ${parent.title}"
     estimationPercent: 20
 ```
 

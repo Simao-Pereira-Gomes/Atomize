@@ -4,7 +4,7 @@ description: See which platforms Atomize supports, what works without a connecti
 editUrl: false
 ---
 
-You can author Templates and run Mock Preview without any connection. Connect a project when you want to preview real Stories, validate against project fields, or create Tasks.
+You can author Templates and run Mock Preview without any connection. Connect a project when you want to preview real Parent Work Items, validate against project fields, or create Tasks.
 
 ## Supported platforms
 

@@ -1,6 +1,6 @@
 import { CURRENT_ITERATION, TEAM_AREAS } from "../../../templates/schema";
 import type { FilterCriteria } from "../../interfaces/filter.interface";
-import type { StorySearch } from "../../interfaces/story-search.interface";
+import type { WorkItemSearch } from "../../interfaces/work-item-search.interface";
 
 const CURRENT_ITERATION_OFFSET_RE = /^@CurrentIteration\s*([+-])\s*(\d+)$/i;
 const DATE_MACRO_RE =
@@ -98,7 +98,7 @@ export function buildWorkItemWiqlQuery(
  * @CurrentIteration + 1 macros, which make Azure DevOps reject the whole query when the team has
  * no next (or no current) sprint.
  */
-export function buildStorySearchWiql(search: StorySearch, project: string, sprintIterations: string[] = []): string {
+export function buildWorkItemSearchWiql(search: WorkItemSearch, project: string, sprintIterations: string[] = []): string {
   const conditions: string[] = [`[System.TeamProject] = '${wiqlEscape(project)}'`];
 
   const text = search.text?.trim();

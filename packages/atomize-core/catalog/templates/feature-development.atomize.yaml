@@ -10,14 +10,14 @@ filter:
 
 tasks:
   - id: "design"
-    title: "Design: ${story.title}"
+    title: "Design: ${parent.title}"
     description: "Describe the intended outcome and an approach suited to this change."
     estimationPercent: 15
     activity: "Design"
     assignTo: "@ParentAssignee"
 
   - id: "implement"
-    title: "Implement: ${story.title}"
+    title: "Implement: ${parent.title}"
     description: "Implement the feature according to the agreed design."
     estimationPercent: 50
     activity: "Development"
@@ -25,7 +25,7 @@ tasks:
     dependsOn: ["design"]
 
   - id: "review"
-    title: "Review: ${story.title}"
+    title: "Review: ${parent.title}"
     description: "Review the change and address feedback relevant to your project."
     estimationPercent: 10
     activity: "Development"
@@ -33,7 +33,7 @@ tasks:
     dependsOn: ["implement"]
 
   - id: "test"
-    title: "Test: ${story.title}"
+    title: "Test: ${parent.title}"
     description: "Write and execute tests to validate the feature against acceptance criteria."
     estimationPercent: 20
     activity: "Testing"
@@ -41,7 +41,7 @@ tasks:
     dependsOn: ["implement"]
 
   - id: "deploy"
-    title: "Deliver: ${story.title}"
+    title: "Deliver: ${parent.title}"
     description: "Complete the handoff or release steps relevant to this change."
     estimationPercent: 5
     activity: "Development"
@@ -66,4 +66,4 @@ metadata:
     These steps demonstrate task dependencies, not a required delivery process.
     Copy and adapt the Work Item type, tasks, dependencies, and estimates.
     Activities and assignment tokens are examples. Match activities to your
-    project and choose which tasks inherit the Story assignee or stay unassigned.
+    project and choose which tasks inherit the Parent assignee or stay unassigned.

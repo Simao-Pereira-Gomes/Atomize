@@ -9,7 +9,7 @@ const clause = (field: string): Extract<Condition, { field: string }> => ({
   value: "",
 });
 
-describe("operatorsForCondition — hardcoded story fields", () => {
+describe("operatorsForCondition — hardcoded parent fields", () => {
   it("restricts tags to contains/not-contains", () => {
     expect(operatorsForCondition(clause("tags"))).toEqual(["contains", "not-contains"]);
   });

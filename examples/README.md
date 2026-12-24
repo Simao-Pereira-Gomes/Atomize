@@ -2,7 +2,7 @@
 
 <!-- atomize:section examples-guide -->
 
-Real-world Atomize template examples. Each file is a working template you can validate immediately and dry-run against either matching work items or explicit mock stories.
+Real-world Atomize template examples. Each file is a working template you can validate immediately and dry-run against either matching work items or the Mock platform's sample Work Items.
 
 ## Files
 
@@ -11,12 +11,12 @@ Real-world Atomize template examples. Each file is a working template you can va
 | [`backend.atomize.yaml`](#backendatomizeyaml) | Standard backend API workflow with task dependencies |
 | [`frontend.yaml`](#frontendyaml) | React component development workflow |
 | [`fullstack.atomize.yaml`](#fullstackatomizeyaml) | Combined backend + frontend with a branching task graph |
-| [`conditional-dependencies-template.atomize.yaml`](#conditional-dependencies-templateatomizeyaml) | Conditional tasks: tasks that only appear when a story meets specific criteria |
-| [`conditional-percentage-template.atomize.yaml`](#conditional-percentage-templateatomizeyaml) | Conditional estimation: task weights that adapt to story size and tags |
+| [`conditional-dependencies-template.atomize.yaml`](#conditional-dependencies-templateatomizeyaml) | Conditional tasks: tasks that only appear when a Parent Work Item meets specific criteria |
+| [`conditional-percentage-template.atomize.yaml`](#conditional-percentage-templateatomizeyaml) | Conditional estimation: task weights that adapt to Parent Work Item size and tags |
 | [`advanced-filtering.atomize.yaml`](#advanced-filteringatomizeyaml) | Full filter criteria showcase: state exclusion, historical states, area/iteration hierarchy, date filters, team override |
 | [`custom-location.atomize.yaml`](#custom-locationatomizeyaml) | A template stored outside a standard `templates/`/`atomize/` directory: the `.atomize.yaml` extension alone is a durable VS Code opt-in regardless of file location |
-| [`points-to-hours.atomize.yaml`](#points-to-hoursatomizeyaml) | Estimation conversion with a factor: 1 story point = 4 hours, plus rounding, a minimum, and skipping unestimated Stories |
-| [`fibonacci-hours-table.atomize.yaml`](#fibonacci-hours-tableatomizeyaml) | A numeric conversion table for points that don't scale linearly, with a default Story Estimate and a point-based condition |
+| [`points-to-hours.atomize.yaml`](#points-to-hoursatomizeyaml) | Estimation conversion with a factor: 1 story point = 4 hours, plus rounding, a minimum, and skipping unestimated Parent Work Items |
+| [`fibonacci-hours-table.atomize.yaml`](#fibonacci-hours-tableatomizeyaml) | A numeric conversion table for points that don't scale linearly, with a default Parent Estimate and a point-based condition |
 | [`tshirt-size-estimation.atomize.yaml`](#tshirt-size-estimationatomizeyaml) | T-shirt sizes from a custom picklist field: `source`, a size table, fractional sizes like `0.5XL`, and size conditions |
 | [`custom-fields-and-task-type.atomize.yaml`](#custom-fields-and-task-typeatomizeyaml) | A customised process: categorical complexity in, a custom child work item type (`taskType`) and effort field (`targetFields`) out |
 | [`repeated-review-tasks.atomize.yaml`](#repeated-review-tasksatomizeyaml) | One review Task per developer from a single definition with `repeat`, alongside ordinary dependent tasks |
@@ -80,7 +80,7 @@ A combined backend + frontend template for end-to-end features. Uses a branching
 **Tasks (9):**
 1. Technical Design: 10%
 2. Backend API Implementation: 20% *(depends on design)*
-3. Database Implementation: 15% *(conditional: only if story has `database` tag)*
+3. Database Implementation: 15% *(conditional: only if Parent Work Item has `database` tag)*
 4. Backend Tests: 10% *(depends on backend API)*
 5. Frontend Components: 20% *(depends on design)*
 6. Styling & Responsive Design: 10%
@@ -91,7 +91,7 @@ A combined backend + frontend template for end-to-end features. Uses a branching
 **Try it:**
 ```bash
 atomize validate examples/fullstack.atomize.yaml
-atomize generate examples/fullstack.atomize.yaml --platform mock --story STORY-004
+atomize generate examples/fullstack.atomize.yaml --platform mock --parent STORY-004
 ```
 
 <!-- atomize:example fullstack.atomize.yaml -->
@@ -100,14 +100,14 @@ atomize generate examples/fullstack.atomize.yaml --platform mock --story STORY-0
 
 ## conditional-dependencies-template.atomize.yaml
 
-Demonstrates **conditional tasks**: tasks that are only created when a story meets specific criteria. When a conditional task is skipped, its estimation is redistributed to the remaining tasks.
+Demonstrates **conditional tasks**: tasks that are only created when a Parent Work Item meets specific criteria. When a conditional task is skipped, its estimation is redistributed to the remaining tasks.
 
 **Matches:** User Stories tagged `development`.
 
 **Key features shown:**
 - `condition` field with tag-based rules (`CONTAINS "backend"`, `CONTAINS "frontend"`, `CONTAINS "security"`)
 - `condition` with compound logic (`AND`, `OR`, `NOT CONTAINS`)
-- `condition` based on numeric fields (`${story.estimation} >= 13`)
+- `condition` based on numeric fields (`estimation >= 13`)
 - Dependencies that span conditional tasks (e.g., `unit-tests` depends on `backend-api` and `frontend-ui`: whichever were created)
 
 **Tasks (9, most conditional):**
@@ -115,20 +115,20 @@ Demonstrates **conditional tasks**: tasks that are only created when a story mee
 | Task | Created when |
 |------|-------------|
 | UI/UX Design | Always |
-| Backend API | Story has `backend` tag |
-| Frontend UI | Story has `frontend` tag |
-| Accessibility Testing | Story has `frontend` tag OR doesn't have `legacy` tag |
-| Security Review | Story has `security` tag AND priority ≤ 2 |
+| Backend API | Parent Work Item has `backend` tag |
+| Frontend UI | Parent Work Item has `frontend` tag |
+| Accessibility Testing | Parent Work Item has `frontend` tag OR doesn't have `legacy` tag |
+| Security Review | Parent Work Item has `security` tag AND priority ≤ 2 |
 | Unit Tests | Always *(depends on whichever of backend/frontend exist)* |
 | Integration Tests | Always *(depends on unit tests)* |
-| Performance Testing | Story estimation ≥ 13 points |
+| Performance Testing | Parent estimation ≥ 13 points |
 | Documentation | Always *(depends on unit tests)* |
 | Deployment | Always *(depends on integration tests + docs)* |
 
 **Try it:**
 ```bash
 atomize validate examples/conditional-dependencies-template.atomize.yaml
-atomize generate examples/conditional-dependencies-template.atomize.yaml --platform mock --story STORY-004
+atomize generate examples/conditional-dependencies-template.atomize.yaml --platform mock --parent STORY-004
 ```
 
 <!-- atomize:example conditional-dependencies-template.atomize.yaml -->
@@ -137,7 +137,7 @@ atomize generate examples/conditional-dependencies-template.atomize.yaml --platf
 
 ## conditional-percentage-template.atomize.yaml
 
-Demonstrates **`estimationPercentCondition`**: each task's percentage of the story adapts based on the story's size and tags. This is useful when the same task represents different amounts of work depending on story complexity.
+Demonstrates **`estimationPercentCondition`**: each task's percentage of the Parent Work Item adapts based on the Parent's size and tags. This is useful when the same task represents different amounts of work depending on Parent Work Item complexity.
 
 **Matches:** All User Stories without existing tasks.
 
@@ -153,7 +153,7 @@ Demonstrates **`estimationPercentCondition`**: each task's percentage of the sto
 |------|-----------|-------------------|
 | Technical Design | 10% | ≥ 13 pts → 20%, ≥ 5 pts → 15% |
 | Backend Implementation | 60% | `fullstack` tag → 40%, ≥ 5 pts → 50% |
-| Frontend Implementation | 30% | `complex-ui` tag → 40%: *only created for `fullstack` stories* |
+| Frontend Implementation | 30% | `complex-ui` tag → 40%: *only created for `fullstack` Parent Work Items* |
 | Testing & QA | 20% | `critical` + ≥ 8 pts → 30%, `critical` alone → 25% |
 | Code Review | 5% | Always 5% |
 
@@ -203,11 +203,11 @@ A reference template that demonstrates every available filter option. Use it as 
 **Try it:**
 ```bash
 atomize validate examples/advanced-filtering.atomize.yaml
-atomize generate examples/advanced-filtering.atomize.yaml --platform mock --story STORY-001
+atomize generate examples/advanced-filtering.atomize.yaml --platform mock --parent STORY-001
 
 # Dry-run the estimation configuration examples
 for f in examples/points-to-hours.atomize.yaml examples/fibonacci-hours-table.atomize.yaml examples/tshirt-size-estimation.atomize.yaml examples/custom-fields-and-task-type.atomize.yaml; do
-  atomize generate "$f" --platform mock --story STORY-003,STORY-005   # commas or spaces both work
+  atomize generate "$f" --platform mock --parent STORY-003,STORY-005   # commas or spaces both work
 done
 ```
 
@@ -237,11 +237,11 @@ atomize generate examples/custom-location.atomize.yaml --platform mock
 
 ## points-to-hours.atomize.yaml
 
-The simplest **Estimation Conversion**: every story point is worth the same number of hours. The Story Estimate is read from the platform default (on Azure DevOps: Story Points, then Effort, then Size), multiplied by the `factor`, and then split across tasks by percentage. Rounding and the minimum apply to each task afterwards.
+The simplest **Estimation Conversion**: every story point is worth the same number of hours. The Parent Estimate is read from the platform default (on Azure DevOps: Story Points, then Effort, then Size), multiplied by the `factor`, and then split across tasks by percentage. Rounding and the minimum apply to each task afterwards.
 
 **Key features shown:** `conversion.factor`, `rounding`, `minimumTaskEstimate`, `ifParentHasNoEstimation: skip`.
 
-| Story | Converted | Design 10% | Implement 60% | Test 25% | Review 5% |
+| Parent Work Item | Converted | Design 10% | Implement 60% | Test 25% | Review 5% |
 |-------|-----------|------------|---------------|----------|-----------|
 | 3 points | 12 h | 1 h | 7 h | 3 h | 0.5 h |
 | 13 points | 52 h | 5 h | 31 h | 13 h | 2.5 h |
@@ -249,7 +249,7 @@ The simplest **Estimation Conversion**: every story point is worth the same numb
 **Try it:**
 ```bash
 atomize validate examples/points-to-hours.atomize.yaml
-atomize generate examples/points-to-hours.atomize.yaml --platform mock --story STORY-003 STORY-005
+atomize generate examples/points-to-hours.atomize.yaml --platform mock --parent STORY-003 STORY-005
 ```
 
 <!-- atomize:example points-to-hours.atomize.yaml -->
@@ -258,7 +258,7 @@ atomize generate examples/points-to-hours.atomize.yaml --platform mock --story S
 
 ## fibonacci-hours-table.atomize.yaml
 
-For teams whose hours grow faster than their points. A numeric `conversion.table` gives each Fibonacci value its own hours, so a 13-point Story is 80 hours rather than 13 × a fixed factor. A value that isn't in the table (often a typo, such as `4`) is never guessed: with `use-default` it is treated as the default Story Estimate.
+For teams whose hours grow faster than their points. A numeric `conversion.table` gives each Fibonacci value its own hours, so a 13-point Parent Work Item is 80 hours rather than 13 × a fixed factor. A value that isn't in the table (often a typo, such as `4`) is never guessed: with `use-default` it is treated as the default Parent Estimate.
 
 **Key features shown:**
 - `conversion.table` with numeric keys (`1: 2`, `2: 4`, `3: 8`, `5: 16`, `8: 40`, `13: 80`)
@@ -268,7 +268,7 @@ For teams whose hours grow faster than their points. A numeric `conversion.table
 **Try it:**
 ```bash
 atomize validate examples/fibonacci-hours-table.atomize.yaml
-atomize generate examples/fibonacci-hours-table.atomize.yaml --platform mock --story STORY-003 STORY-005
+atomize generate examples/fibonacci-hours-table.atomize.yaml --platform mock --parent STORY-003 STORY-005
 ```
 
 <!-- atomize:example fibonacci-hours-table.atomize.yaml -->
@@ -278,38 +278,38 @@ STORY-003 (13 points) becomes 80 hours and gets the Architecture review; STORY-0
 
 ## tshirt-size-estimation.atomize.yaml
 
-Stories sized with T-shirt sizes in a custom picklist field. `estimation.source` names that field. When it is set, Atomize reads only that field, never falling back to story points. The `table` turns each size into hours, and `multipliers: true` also accepts fractional sizes, so `0.5XL` is half the XL hours.
+Parent Work Items sized with T-shirt sizes in a custom picklist field. `estimation.source` names that field. When it is set, Atomize reads only that field, never falling back to story points. The `table` turns each size into hours, and `multipliers: true` also accepts fractional sizes, so `0.5XL` is half the XL hours.
 
 **Key features shown:**
 - `estimation.source: Custom.TShirtSize` (replace with your field's reference name)
 - A size `table` (`XS: 2` … `XL: 40`) with `multipliers: true`
-- `defaultParentEstimation: "M"`: unsized Stories are treated as M
-- Size conditions with `equals` (an Architecture review for `L` or `XL` Stories); use `equals`/`not-equals` for categories, never `gt`/`lt`
+- `defaultParentEstimation: "M"`: unsized Parent Work Items are treated as M
+- Size conditions with `equals` (an Architecture review for `L` or `XL` Parent Work Items); use `equals`/`not-equals` for categories, never `gt`/`lt`
 
-| Story size | Converted | Build 60% | Test 25% | Review 10% | Architecture review 5% |
+| Parent Work Item size | Converted | Build 60% | Test 25% | Review 10% | Architecture review 5% |
 |------------|-----------|-----------|----------|------------|------------------------|
 | M | 8 h | 5 h | 2 h | 1 h |: |
 | L | 20 h | 12 h | 5 h | 2 h | 1 h |
 | 0.5XL | 20 h | 12.5 h | 5 h | 2 h |: |
 
-When the Architecture review is skipped, its 5% is redistributed across the other tasks. Note that `0.5XL` converts like half an XL, but it does **not** match the `equals XL` condition, because conditions compare the raw Story Estimate exactly.
+When the Architecture review is skipped, its 5% is redistributed across the other tasks. Note that `0.5XL` converts like half an XL, but it does **not** match the `equals XL` condition, because conditions compare the raw Parent Estimate exactly.
 
 Run Online Validation (`--profile <name>`) to check that the table covers every value of your picklist. It warns about sizes with no conversion and about table keys that aren't real picklist values.
 
 **Try it:**
 ```bash
 atomize validate examples/tshirt-size-estimation.atomize.yaml
-atomize generate examples/tshirt-size-estimation.atomize.yaml --platform mock --story STORY-003
+atomize generate examples/tshirt-size-estimation.atomize.yaml --platform mock --parent STORY-003
 ```
 
 <!-- atomize:example tshirt-size-estimation.atomize.yaml -->
-The mock Stories have no T-shirt size field, so this dry run shows the fallback: each Story is treated as `M` (8 hours) and a warning explains why.
+The Mock platform's sample Work Items have no T-shirt size field, so this dry run shows the fallback: each Parent Work Item is treated as `M` (8 hours) and a warning explains why.
 
 ---
 
 ## custom-fields-and-task-type.atomize.yaml
 
-For a customised process that doesn't use the platform's standard estimation fields. The Story Estimate comes from a categorical `Custom.Complexity` field, tasks are created as a custom `Deliverable` work item type, and the effort is written to `Custom.Effort` instead of Remaining Work / Original Estimate.
+For a customised process that doesn't use the platform's standard estimation fields. The Parent Estimate comes from a categorical `Custom.Complexity` field, tasks are created as a custom `Deliverable` work item type, and the effort is written to `Custom.Effort` instead of Remaining Work / Original Estimate.
 
 **Key features shown:**
 - `taskType`: the child work item type (defaults to `Task` on Azure DevOps)
@@ -322,7 +322,7 @@ Online Validation checks that `Deliverable` exists in the project and that `Cust
 **Try it:**
 ```bash
 atomize validate examples/custom-fields-and-task-type.atomize.yaml
-atomize generate examples/custom-fields-and-task-type.atomize.yaml --platform mock --story STORY-003 STORY-005
+atomize generate examples/custom-fields-and-task-type.atomize.yaml --platform mock --parent STORY-003 STORY-005
 ```
 
 <!-- atomize:example custom-fields-and-task-type.atomize.yaml -->
@@ -339,14 +339,14 @@ One review conclusions Task per developer, written once. `repeat: 4` creates fou
 - `validation.totalEstimationMustBe` and `maxTasks`, which count each copy (6 Tasks are generated)
 - Ordinary `dependsOn` on the other tasks. A repeated task can't use `dependsOn`, and no task can depend on it
 
-| Story | Design 10% | Implement 50% | Each review copy 10% |
+| Parent Work Item | Design 10% | Implement 50% | Each review copy 10% |
 |-------|------------|---------------|----------------------|
 | 13 points | 1.3 | 6.5 | 1.3 (× 4) |
 
 **Try it:**
 ```bash
 atomize validate examples/repeated-review-tasks.atomize.yaml
-atomize generate examples/repeated-review-tasks.atomize.yaml --platform mock --story STORY-003
+atomize generate examples/repeated-review-tasks.atomize.yaml --platform mock --parent STORY-003
 ```
 
 <!-- atomize:example repeated-review-tasks.atomize.yaml -->
@@ -369,9 +369,9 @@ for f in examples/backend.atomize.yaml examples/frontend.yaml examples/condition
 done
 
 # Dry-run examples whose filters are intentionally more specific than the mock dataset
-atomize generate examples/fullstack.atomize.yaml --platform mock --story STORY-004
-atomize generate examples/conditional-dependencies-template.atomize.yaml --platform mock --story STORY-004
-atomize generate examples/advanced-filtering.atomize.yaml --platform mock --story STORY-001
+atomize generate examples/fullstack.atomize.yaml --platform mock --parent STORY-004
+atomize generate examples/conditional-dependencies-template.atomize.yaml --platform mock --parent STORY-004
+atomize generate examples/advanced-filtering.atomize.yaml --platform mock --parent STORY-001
 ```
 
 <!-- /atomize:section -->

@@ -5,7 +5,7 @@ import { WorkItemErrorPolicy, WorkItemExpand } from "azure-devops-node-api/inter
 
 const item = (id: number, children = 0) => ({
   id,
-  fields: { "System.Title": `Story ${id}`, "System.WorkItemType": "User Story", "System.State": "Active" },
+  fields: { "System.Title": `Parent Work Item ${id}`, "System.WorkItemType": "User Story", "System.State": "Active" },
   relations: Array.from({ length: children }, (_, index) => ({
     rel: "System.LinkTypes.Hierarchy-Forward",
     url: `https://x/_apis/wit/workItems/${id * 100 + index}`,
@@ -41,39 +41,39 @@ describe("AzureDevOpsWorkItemRetrieval.query with a limit", () => {
   test("fetches only up to the limit when nothing is filtered out after fetching", async () => {
     const { api, batches, tops } = stubApi(range(2000));
 
-    const stories = await retrieval(api).query({ limit: 10 });
+    const parents = await retrieval(api).query({ limit: 10 });
 
-    expect(stories.map((s) => s.id)).toEqual(range(2000).slice(0, 10).map(String));
+    expect(parents.map((s) => s.id)).toEqual(range(2000).slice(0, 10).map(String));
     expect(batches.map((b) => b.length)).toEqual([10]);
     expect(tops).toEqual([10]);
   });
 
   test("with excludeIfHasTasks, stops fetching once the limit is filled", async () => {
-    // Every Story has no Tasks, so the first 200 fill a limit of 10.
+    // Every Parent Work Item has no Tasks, so the first 200 fill a limit of 10.
     const { api, batches, tops } = stubApi(range(2000));
 
-    const stories = await retrieval(api).query({ limit: 10, excludeIfHasTasks: true });
+    const parents = await retrieval(api).query({ limit: 10, excludeIfHasTasks: true });
 
-    expect(stories).toHaveLength(10);
+    expect(parents).toHaveLength(10);
     expect(batches.map((b) => b.length)).toEqual([200]);
     expect(tops).toEqual([undefined]);
   });
 
-  test("with excludeIfHasTasks, keeps fetching until enough Stories without Tasks are found", async () => {
-    // Only every 300th Story is free of Tasks.
+  test("with excludeIfHasTasks, keeps fetching until enough Parent Work Items without Tasks are found", async () => {
+    // Only every 300th Parent Work Item is free of Tasks.
     const { api } = stubApi(range(2000), (id) => (id % 300 === 0 ? 0 : 1));
 
-    const stories = await retrieval(api).query({ limit: 3, excludeIfHasTasks: true });
+    const parents = await retrieval(api).query({ limit: 3, excludeIfHasTasks: true });
 
-    expect(stories.map((s) => s.id)).toEqual(["1800", "1500", "1200"]);
+    expect(parents.map((s) => s.id)).toEqual(["1800", "1500", "1200"]);
   });
 
-  test("applies the limit to explicit Story IDs too", async () => {
+  test("applies the limit to explicit Parent IDs too", async () => {
     const { api, batches } = stubApi([]);
 
-    const stories = await retrieval(api).query({ workItemIds: ["5", "6", "7"], limit: 2 });
+    const parents = await retrieval(api).query({ workItemIds: ["5", "6", "7"], limit: 2 });
 
-    expect(stories.map((s) => s.id)).toEqual(["5", "6"]);
+    expect(parents.map((s) => s.id)).toEqual(["5", "6"]);
     expect(batches).toEqual([[5, 6]]);
   });
 });
@@ -82,16 +82,16 @@ describe("AzureDevOpsWorkItemRetrieval.query without a limit", () => {
   test("fetches every match in 200-item chunks, a few at a time, keeping query order", async () => {
     const { api, batches, peak } = stubApi(range(1000), () => 0, 5);
 
-    const stories = await retrieval(api).query({});
+    const parents = await retrieval(api).query({});
 
     expect(batches.map((b) => b.length)).toEqual([200, 200, 200, 200, 200]);
     expect(peak()).toBe(3);
-    expect(stories.map((s) => s.id)).toEqual(range(1000).map(String));
+    expect(parents.map((s) => s.id)).toEqual(range(1000).map(String));
   });
 });
 
-describe("AzureDevOpsWorkItemRetrieval Story fetch", () => {
-  test("asks only for fields and relations, and still gives each Story a link", async () => {
+describe("AzureDevOpsWorkItemRetrieval Parent Work Item fetch", () => {
+  test("asks only for fields and relations, and still gives each Parent Work Item a link", async () => {
     const expands: unknown[] = [];
     const api = {
       queryByWiql: async () => ({ workItems: [{ id: 42 }] }),
@@ -101,24 +101,24 @@ describe("AzureDevOpsWorkItemRetrieval Story fetch", () => {
       },
     };
 
-    const [story] = await new AzureDevOpsWorkItemRetrieval(api as never, {
+    const [parent] = await new AzureDevOpsWorkItemRetrieval(api as never, {
       project: "P",
       team: "T",
       organizationUrl: "https://dev.azure.com/org",
     }).query({});
 
     expect(expands).toEqual([WorkItemExpand.Relations]);
-    expect(story?.url).toBe("https://dev.azure.com/org/P/_workitems/edit/42");
+    expect(parent?.url).toBe("https://dev.azure.com/org/P/_workitems/edit/42");
   });
 });
 
 /**
- * Stories 1..n by ID, whose children are listed in `childrenOf` as [id, title, type]. Child Work
+ * Parent Work Items 1..n by ID, whose children are listed in `childrenOf` as [id, title, type]. Child Work
  * Items are served by the same getWorkItems; `childFetches` records each request for children.
  */
-function storiesWithChildren(childrenOf: Record<number, Array<[number, string, string]>>) {
+function parentsWithChildren(childrenOf: Record<number, Array<[number, string, string]>>) {
   const children = new Map(Object.values(childrenOf).flat().map(([id, title, type]) => [id, { title, type }]));
-  const storyFetches: number[][] = [];
+  const parentFetches: number[][] = [];
   const childFetches: number[][] = [];
   const api = {
     getWorkItems: async (requested: number[]) => {
@@ -129,10 +129,10 @@ function storiesWithChildren(childrenOf: Record<number, Array<[number, string, s
           fields: { "System.Title": children.get(id)?.title, "System.WorkItemType": children.get(id)?.type, "System.State": "New" },
         }));
       }
-      storyFetches.push(requested);
+      parentFetches.push(requested);
       return requested.map((id) => ({
         id,
-        fields: { "System.Title": `Story ${id}`, "System.WorkItemType": "User Story", "System.State": "Active" },
+        fields: { "System.Title": `Parent Work Item ${id}`, "System.WorkItemType": "User Story", "System.State": "Active" },
         relations: (childrenOf[id] ?? []).map(([childId]) => ({
           rel: "System.LinkTypes.Hierarchy-Forward",
           url: `https://x/_apis/wit/workItems/${childId}`,
@@ -140,7 +140,7 @@ function storiesWithChildren(childrenOf: Record<number, Array<[number, string, s
       }));
     },
   };
-  return { api, storyFetches, childFetches };
+  return { api, parentFetches, childFetches };
 }
 
 describe("AzureDevOpsWorkItemRetrieval.query counting child Tasks by type", () => {
@@ -150,21 +150,21 @@ describe("AzureDevOpsWorkItemRetrieval.query counting child Tasks by type", () =
     3: [],
   };
 
-  test("with excludeIfHasTasks, keeps a Story whose only children aren't of the Task type", async () => {
-    const { api } = storiesWithChildren(childrenOf);
+  test("with excludeIfHasTasks, keeps a Parent Work Item whose only children aren't of the Task type", async () => {
+    const { api } = parentsWithChildren(childrenOf);
 
-    const stories = await retrieval(api).query({ workItemIds: ["1", "2", "3"], excludeIfHasTasks: true, taskWorkItemTypes: ["Task"] });
+    const parents = await retrieval(api).query({ workItemIds: ["1", "2", "3"], excludeIfHasTasks: true, taskWorkItemTypes: ["Task"] });
 
-    expect(stories.map((s) => s.id)).toEqual(["1", "3"]);
+    expect(parents.map((s) => s.id)).toEqual(["1", "3"]);
   });
 
-  test("hands each excluded Story to onExcluded with its child Tasks only", async () => {
-    const { api } = storiesWithChildren(childrenOf);
+  test("hands each excluded Parent Work Item to onExcluded with its child Tasks only", async () => {
+    const { api } = parentsWithChildren(childrenOf);
     const excluded: WorkItem[] = [];
 
     await retrieval(api).query(
       { workItemIds: ["1", "2", "3"], excludeIfHasTasks: true, taskWorkItemTypes: ["Task"] },
-      { onExcluded: (story) => excluded.push(story) },
+      { onExcluded: (parent) => excluded.push(parent) },
     );
 
     expect(excluded.map((s) => [s.id, s.children?.map((c) => [c.id, c.title, c.type])])).toEqual([
@@ -172,20 +172,31 @@ describe("AzureDevOpsWorkItemRetrieval.query counting child Tasks by type", () =
     ]);
   });
 
-  test("with includeTaskChildren, fills in each Story's child Tasks and excludes nothing", async () => {
-    const { api } = storiesWithChildren(childrenOf);
+  test("with includeTaskChildren, fills in each Parent's child Tasks and excludes nothing", async () => {
+    const { api } = parentsWithChildren(childrenOf);
 
-    const stories = await retrieval(api).query({ workItemIds: ["1", "2", "3"], includeTaskChildren: true, taskWorkItemTypes: ["Task"] });
+    const parents = await retrieval(api).query({ workItemIds: ["1", "2", "3"], includeTaskChildren: true, taskWorkItemTypes: ["Task"] });
 
-    expect(stories.map((s) => [s.id, s.children?.map((c) => c.title)])).toEqual([
+    expect(parents.map((s) => [s.id, s.children?.map((c) => c.title)])).toEqual([
       ["1", []],
       ["2", ["Design"]],
       ["3", []],
     ]);
   });
 
+  test("with keepChildCount, childCount stays the count of every child relation", async () => {
+    const { api } = parentsWithChildren(childrenOf);
+    const query = { workItemIds: ["1", "2", "3"], includeTaskChildren: true, taskWorkItemTypes: ["Task"] };
+
+    const kept = await retrieval(api).query({ ...query, keepChildCount: true });
+    const relationCounts = await retrieval(api).query({ workItemIds: ["1", "2", "3"] });
+
+    expect(kept.map((p) => p.childCount)).toEqual(relationCounts.map((p) => p.childCount));
+    expect(kept.map((p) => p.children?.length)).toEqual([0, 1, 0]);
+  });
+
   test("with includeTaskChildren, reads each child with its relations so its parent-link comment (provenance) comes back", async () => {
-    const { api } = storiesWithChildren(childrenOf);
+    const { api } = parentsWithChildren(childrenOf);
     const childExpands: unknown[] = [];
     const withComment = {
       getWorkItems: async (requested: number[], _f: unknown, _a: unknown, expand: unknown) => {
@@ -193,33 +204,39 @@ describe("AzureDevOpsWorkItemRetrieval.query counting child Tasks by type", () =
         if (requested.includes(201)) childExpands.push(expand);
         return items.map((item) =>
           item.id === 201 && expand === WorkItemExpand.Relations
-            ? { ...item, relations: [{ rel: "System.LinkTypes.Hierarchy-Reverse", url: "https://x/_apis/wit/workItems/2", attributes: { comment: "Atomize 1 · template:x · run ab12cd34" } }] }
+            ? {
+                ...item,
+                fields: { ...item.fields, "Microsoft.VSTS.Scheduling.OriginalEstimate": 6 },
+                relations: [{ rel: "System.LinkTypes.Hierarchy-Reverse", url: "https://x/_apis/wit/workItems/2", attributes: { comment: "Atomize 1 · template:x · run ab12cd34" } }],
+              }
             : item,
         );
       },
     };
 
-    const stories = await retrieval(withComment).query({ workItemIds: ["2"], includeTaskChildren: true, taskWorkItemTypes: ["Task"] });
+    const parents = await retrieval(withComment).query({ workItemIds: ["2"], includeTaskChildren: true, taskWorkItemTypes: ["Task"] });
 
     expect(childExpands).toEqual([WorkItemExpand.Relations]);
-    expect(stories[0]?.children?.[0]?.parentLinkComment).toBe("Atomize 1 · template:x · run ab12cd34");
+    expect(parents[0]?.children?.[0]?.parentLinkComment).toBe("Atomize 1 · template:x · run ab12cd34");
+    // The planned-estimate field Plan Drift compares.
+    expect(parents[0]?.children?.[0]?.customFields?.["Microsoft.VSTS.Scheduling.OriginalEstimate"]).toBe(6);
   });
 
   test("gives each child Task its web link, built from the organization and project", async () => {
-    const { api } = storiesWithChildren(childrenOf);
+    const { api } = parentsWithChildren(childrenOf);
     const withProject = {
       getWorkItems: async (requested: number[]) =>
         (await api.getWorkItems(requested)).map((item) => ({ ...item, fields: { ...item.fields, "System.TeamProject": "P" } })),
     };
     const linked = new AzureDevOpsWorkItemRetrieval(withProject as never, { project: "P", team: "T", organizationUrl: "https://dev.azure.com/org" });
 
-    const stories = await linked.query({ workItemIds: ["2"], includeTaskChildren: true, taskWorkItemTypes: ["Task"] });
+    const parents = await linked.query({ workItemIds: ["2"], includeTaskChildren: true, taskWorkItemTypes: ["Task"] });
 
-    expect(stories[0]?.children?.[0]?.url).toBe("https://dev.azure.com/org/P/_workitems/edit/201");
+    expect(parents[0]?.children?.[0]?.url).toBe("https://dev.azure.com/org/P/_workitems/edit/201");
   });
 
-  test("reads children only for Stories that have some, in one batch", async () => {
-    const { api, childFetches } = storiesWithChildren(childrenOf);
+  test("reads children only for Parent Work Items that have some, in one batch", async () => {
+    const { api, childFetches } = parentsWithChildren(childrenOf);
 
     await retrieval(api).query({ workItemIds: ["1", "2", "3"], excludeIfHasTasks: true, taskWorkItemTypes: ["Task"] });
 
@@ -227,24 +244,24 @@ describe("AzureDevOpsWorkItemRetrieval.query counting child Tasks by type", () =
   });
 
   test("without Task types, counts every child as before and reads no children", async () => {
-    const { api, childFetches } = storiesWithChildren(childrenOf);
+    const { api, childFetches } = parentsWithChildren(childrenOf);
 
-    const stories = await retrieval(api).query({ workItemIds: ["1", "2", "3"], excludeIfHasTasks: true });
+    const parents = await retrieval(api).query({ workItemIds: ["1", "2", "3"], excludeIfHasTasks: true });
 
-    expect(stories.map((s) => s.id)).toEqual(["3"]);
+    expect(parents.map((s) => s.id)).toEqual(["3"]);
     expect(childFetches).toEqual([]);
   });
 
-  test("with a limit, stops reading Stories once enough without Tasks are kept", async () => {
+  test("with a limit, stops reading Parent Work Items once enough without Tasks are kept", async () => {
     const many: Record<number, Array<[number, string, string]>> = {};
     for (let id = 1; id <= 600; id++) many[id] = id % 2 === 0 ? [[10_000 + id, "Design", "Task"]] : [[10_000 + id, "Bug", "Bug"]];
-    const { api, storyFetches } = storiesWithChildren(many);
+    const { api, parentFetches } = parentsWithChildren(many);
     const ids = Array.from({ length: 600 }, (_, index) => String(index + 1));
 
-    const stories = await retrieval(api).query({ workItemIds: ids, limit: 50, excludeIfHasTasks: true, taskWorkItemTypes: ["Task"] });
+    const parents = await retrieval(api).query({ workItemIds: ids, limit: 50, excludeIfHasTasks: true, taskWorkItemTypes: ["Task"] });
 
-    expect(stories).toHaveLength(50);
-    expect(storyFetches.map((b) => b.length)).toEqual([200]);
+    expect(parents).toHaveLength(50);
+    expect(parentFetches.map((b) => b.length)).toEqual([200]);
   });
 });
 
@@ -266,12 +283,12 @@ describe("AzureDevOpsWorkItemRetrieval fetch by ID with missing IDs", () => {
 
   test("processes the IDs that exist and reports the missing one", async () => {
     const missing: number[] = [];
-    const stories = await retrieval(apiWithExisting([1, 2, 4, 5])).query(
+    const parents = await retrieval(apiWithExisting([1, 2, 4, 5])).query(
       { workItemIds: ids },
       { onMissing: (found) => missing.push(...found) },
     );
 
-    expect(stories.map((story) => story.id)).toEqual(["1", "2", "4", "5"]);
+    expect(parents.map((parent) => parent.id)).toEqual(["1", "2", "4", "5"]);
     expect(missing).toEqual([3]);
   });
 
@@ -284,12 +301,12 @@ describe("AzureDevOpsWorkItemRetrieval fetch by ID with missing IDs", () => {
 
   test("reports nothing when every ID exists", async () => {
     const missing: number[] = [];
-    const stories = await retrieval(apiWithExisting([1, 2, 3, 4, 5])).query(
+    const parents = await retrieval(apiWithExisting([1, 2, 3, 4, 5])).query(
       { workItemIds: ids },
       { onMissing: (found) => missing.push(...found) },
     );
 
-    expect(stories).toHaveLength(5);
+    expect(parents).toHaveLength(5);
     expect(missing).toEqual([]);
   });
 });

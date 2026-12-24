@@ -35,7 +35,7 @@ function largeProject(): ProjectGrounding {
     savedQueries: Array.from({ length: 300 }, (_, i) => ({ id: `q${i}`, path: `Shared Queries/Query ${i}` })),
     taskFields: common,
     fieldsByWorkItemType,
-    estimation: { taskWorkItemType: "Task", taskEstimateFields: [], storyEstimateFields: [], unitLabel: "hours" } as unknown as ProjectGrounding["estimation"],
+    estimation: { taskWorkItemType: "Task", taskEstimateFields: [], parentEstimateFields: [], unitLabel: "hours" } as unknown as ProjectGrounding["estimation"],
   };
 }
 

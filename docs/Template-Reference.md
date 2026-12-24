@@ -27,8 +27,8 @@ documents `main`; the Schema Reference inside Studio and VS Code matches the ins
   - [Repeated Tasks](#repeated-tasks)
 - [estimation](#estimation)
   - [Estimation Terms](#estimation-terms)
-  - [From Story Estimate To Task Estimate](#from-story-estimate-to-task-estimate)
-  - [Unresolvable Story Estimates](#unresolvable-story-estimates)
+  - [From Parent Estimate To Task Estimate](#from-parent-estimate-to-task-estimate)
+  - [Unresolvable Parent Estimates](#unresolvable-parent-estimates)
   - [Estimation Field Mapping](#estimation-field-mapping)
   - [Check Estimation Against Your Project](#check-estimation-against-your-project)
 - [validation](#validation)
@@ -85,7 +85,7 @@ If a file has neither the `.atomize.yaml` extension nor the modeline, the extens
 
 ## Overview
 
-Templates are YAML files that define how Atomize breaks down user stories into tasks. Each template specifies:
+Templates are YAML files that define how Atomize breaks down Work Items into tasks. Each template specifies:
 
 1. **Which work items to target** (via `filter`)
 2. **What tasks to create** (via `tasks`)
@@ -289,7 +289,7 @@ Reference by path (human-readable, matches the query browser hierarchy):
 ```yaml
 filter:
   savedQuery:
-    path: "Shared Queries/Teams/Backend Team/Sprint Active Stories"
+    path: "Shared Queries/Teams/Backend Team/Sprint Active Work Items"
 ```
 
 **Rules:**
@@ -305,7 +305,7 @@ filter:
 ```yaml
 filter:
   savedQuery:
-    path: "Shared Queries/All Active Stories"
+    path: "Shared Queries/All Active Work Items"
   excludeIfHasTasks: true
 ```
 
@@ -341,7 +341,7 @@ Defines the tasks to create for each matching work item. Tasks are created as ch
 ```yaml
 tasks:
   - id: "design"
-    title: "Design: ${story.title}"
+    title: "Design: ${parent.title}"
     description: "Design and planning phase"
     estimationPercent: 20
     activity: "Design"
@@ -360,35 +360,35 @@ for field types, constraints, estimation options and runtime rules.
 
 ### Variable Interpolation
 
-Use story data dynamically in task titles and descriptions:
+Use parent data dynamically in task titles and descriptions:
 
 | Variable | Description |
 |----------|-------------|
-| `${story.title}` | Story title |
-| `${story.id}` | Story ID (e.g., `STORY-123`) |
-| `${story.description}` | Story description |
-| `${story.estimation}` | Story Estimate |
-| `${story.tags}` | Story tags (semicolon-separated) |
+| `${parent.title}` | Parent title |
+| `${parent.id}` | Parent ID (e.g., `STORY-123`) |
+| `${parent.description}` | Parent description |
 
 **Example:**
 
 ```yaml
 tasks:
-  - title: "Design API: ${story.title}"
+  - title: "Design API: ${parent.title}"
     description: |
-      Design the REST API for: ${story.title}
+      Design the REST API for: ${parent.title}
 
-      Story ID: ${story.id}
-      Estimation: ${story.estimation} points
+      Parent ID: ${parent.id}
 ```
 
-Task custom field values also support story custom-field interpolation using moustache syntax:
+`story` is also accepted in place of `parent`, as in `${story.title}`, so Templates written before the
+rename keep working. Use `parent` in new Templates.
+
+Task custom field values also support parent custom-field interpolation using moustache syntax:
 
 ```yaml
 tasks:
   - title: "Backend Implementation"
     customFields:
-      Custom.ReleaseVersion: "{{ story.customFields['Custom.ReleaseVersion'] }}"
+      Custom.ReleaseVersion: "{{ parent.customFields['Custom.ReleaseVersion'] }}"
 ```
 
 ### Assignment Patterns
@@ -397,7 +397,7 @@ The `assignTo` field supports special patterns in addition to email addresses:
 
 | Value | Behavior |
 |-------|----------|
-| `@ParentAssignee` | Inherit assignment from the parent story |
+| `@ParentAssignee` | Inherit assignment from the Parent Work Item |
 | `@Inherit` | Same as `@ParentAssignee` |
 | `@Me` | Assign to the currently authenticated user |
 | `@Unassigned` | Leave the task unassigned |
@@ -406,7 +406,7 @@ The `assignTo` field supports special patterns in addition to email addresses:
 ```yaml
 tasks:
   - title: "Implementation"
-    assignTo: "@ParentAssignee"   # Inherit from story
+    assignTo: "@ParentAssignee"   # Inherit from Parent Work Item
 
   - title: "Code Review"
     assignTo: "lead@company.com"  # Specific person
@@ -425,7 +425,7 @@ tasks:
     title: "Backend Implementation"
     customFields:
       Custom.ClientTier: "Enterprise"
-      Custom.ReleaseVersion: "{{ story.customFields['Custom.ReleaseVersion'] }}"
+      Custom.ReleaseVersion: "{{ parent.customFields['Custom.ReleaseVersion'] }}"
       Custom.IsBillable: true
       Custom.TierRank: 3
       Custom.ReleaseDate: "@Today"
@@ -446,7 +446,7 @@ Use `atomize fields list` to browse available field names and types for a projec
 When most Tasks repeat the same attribute, declare it once in `taskDefaults` on a Template or Mixin instead of on every Task. Each Task this Template produces receives it, including Tasks inherited through `extends` and Tasks contributed by a Mixin. Use `taskDefaults.tags` for tags on Tasks. The top-level `tags` field is for Catalog discovery and never reaches a Task.
 
 - `tags` are combined: the Task's own tags first, then the defaults', with duplicates removed.
-- `customFields` are combined by reference name. The Task's own value wins for a key both set, and the Task still receives the other defaults. Values support Story interpolation.
+- `customFields` are combined by reference name. The Task's own value wins for a key both set, and the Task still receives the other defaults. Values support Parent interpolation.
 - `assignTo`, `priority` and `activity` fill in only where the Task leaves them unset. A Task opts out of the default assignment with `assignTo: "@Unassigned"`.
 
 The closest value wins: the Task's own value, then its Mixin's Task Defaults, then the Template's, then the `extends` parent's. A Mixin's Task Defaults apply only to the Mixin's Tasks. A child Task that replaces a Mixin Task by `id` is the Template's Task and does not receive the Mixin's defaults.
@@ -480,7 +480,7 @@ filter:
 taskDefaults:
   assignTo: "@ParentAssignee"
   customFields:
-    Custom.Release: "{{ story.customFields['Custom.Release'] }}"
+    Custom.Release: "{{ parent.customFields['Custom.Release'] }}"
 tasks:
   - id: "review"
     title: "Review"
@@ -492,7 +492,7 @@ tasks:
     assignTo: "@Unassigned"        # opts out of the default assignment
 ```
 
-Here "Design" is tagged `team-payments`, has activity `Development`, goes to the Story's assignee and carries the Story's release. "Security scan" is tagged `security` and `team-payments`. "Review" goes to the lead and keeps the other defaults. "Update docs" stays unassigned but is still tagged and carries the release. Mock Preview, Live Preview, Generate and `atomize template resolve` all show these effective values, and `template resolve` omits the `taskDefaults` block.
+Here "Design" is tagged `team-payments`, has activity `Development`, goes to the Parent's assignee and carries the Parent's release. "Security scan" is tagged `security` and `team-payments`. "Review" goes to the lead and keeps the other defaults. "Update docs" stays unassigned but is still tagged and carries the release. Mock Preview, Live Preview, Generate and `atomize template resolve` all show these effective values, and `template resolve` omits the `taskDefaults` block.
 
 `taskDefaults` is part of format 1.0 and was added without a format bump. It was first released in CLI 5.5.0, VS Code extension 0.9.0<!-- atomize:feature studio --> and Atomize Studio 0.9.0<!-- /atomize:feature -->. A release older than those rejects the file with `Unrecognized key: "taskDefaults"`; upgrade Atomize to read it. From the release that added it onwards, any unknown field is reported as `unknown field "x": check the spelling, or upgrade Atomize if this field was added in a newer release`.
 
@@ -502,7 +502,7 @@ Here "Design" is tagged `team-payments`, has activity `Development`, goes to the
 
 ### Conditional Tasks
 
-Tasks with a `condition` are only created when the condition evaluates to `true`. Conditions are structured objects evaluated against the parent story at generate time. When a conditional task is skipped, its estimation is redistributed to other tasks proportionally.
+Tasks with a `condition` are only created when the condition evaluates to `true`. Conditions are structured objects evaluated against the Parent Work Item at generate time. When a conditional task is skipped, its estimation is redistributed to other tasks proportionally.
 
 ```yaml
 tasks:
@@ -528,7 +528,7 @@ tasks:
 See the [condition field reference](https://atomize-docs.pages.dev/schema#template.tasks[].condition)
 for simple and compound clause shapes, comparison values and supported operators.
 
-`field: estimation` compares against the **raw Story Estimate**, before any `conversion`, read from `estimation.source` when one is set. Existing point-based conditions keep their meaning, and categories work with `equals`/`not-equals`, e.g. `{ field: estimation, operator: equals, value: L }`. A numeric operator (`gt`, `lt`, `gte`, `lte`) against a non-numeric Story Estimate such as `L` is an evaluation error: the task is skipped and the reason is reported.
+`field: estimation` compares against the **raw Parent Estimate**, before any `conversion`, read from `estimation.source` when one is set. Existing point-based conditions keep their meaning, and categories work with `equals`/`not-equals`, e.g. `{ field: estimation, operator: equals, value: L }`. A numeric operator (`gt`, `lt`, `gte`, `lte`) against a non-numeric Parent Estimate such as `L` is an evaluation error: the task is skipped and the reason is reported.
 
 **Compound clauses:**
 - `{ all: [...] }` means every nested clause must match
@@ -551,7 +551,7 @@ tasks:
 
 ### Conditional Estimation
 
-Use `estimationPercentCondition` to adapt a task's percentage based on story properties. Rules are evaluated in order; the first matching rule wins. The `estimationPercent` field serves as the fallback.
+Use `estimationPercentCondition` to adapt a task's percentage based on parent properties. Rules are evaluated in order; the first matching rule wins. The `estimationPercent` field serves as the fallback.
 
 ```yaml
 tasks:
@@ -562,17 +562,17 @@ tasks:
           field: "tags"
           operator: "contains"
           value: "critical"
-        percent: 60             # Higher weight for critical stories
+        percent: 60             # Higher weight for critical Parent Work Items
       - condition:
           field: "estimation"
           operator: "gte"
           value: 13
-        percent: 55             # More work for large stories
+        percent: 55             # More work for large Parent Work Items
       - condition:
           field: "tags"
           operator: "contains"
           value: "fullstack"
-        percent: 40             # Less backend work for fullstack stories
+        percent: 40             # Less backend work for fullstack Parent Work Items
 ```
 
 **Key behaviors:**
@@ -593,7 +593,7 @@ When several tasks share a condition, write it once and reuse it with a standard
 tasks:
   - title: "Security Review"
     estimationPercent: 10
-    condition: &security-story        # define the condition and name it
+    condition: &security-parent        # define the condition and name it
       any:
         - field: "tags"
           operator: "contains"
@@ -604,12 +604,12 @@ tasks:
 
   - title: "Penetration Test"
     estimationPercent: 10
-    condition: *security-story        # same condition, no copy to keep in sync
+    condition: *security-parent        # same condition, no copy to keep in sync
 
   - title: "Implementation"
     estimationPercent: 80
     estimationPercentCondition:
-      - condition: *security-story    # anchors work in percentage rules too
+      - condition: *security-parent    # anchors work in percentage rules too
         percent: 70
 ```
 
@@ -666,7 +666,7 @@ Set `repeat` to create several identical Tasks from one task definition, for exa
 ```yaml
 tasks:
   - id: "implement"
-    title: "Implement: ${story.title}"
+    title: "Implement: ${parent.title}"
     estimationPercent: 60
 
   - title: "Add review conclusions"
@@ -674,13 +674,13 @@ tasks:
     repeat: 4                  # creates 4 Tasks
 ```
 
-Each copy's title ends with its position, so the Story above gets "Add review conclusions (1)" to "Add review conclusions (4)". With `repeat` unset or `1`, the task creates one Task and its title is unchanged.
+Each copy's title ends with its position, so the Parent Work Item above gets "Add review conclusions (1)" to "Add review conclusions (4)". With `repeat` unset or `1`, the task creates one Task and its title is unchanged.
 
 How a repeated task behaves:
 
 - **Every copy is identical.** All copies share the same description, tags, activity, assignee and custom fields. Write separate tasks when copies need to differ.
-- **Each copy gets the full percentage.** Four copies at 10% take 40% of the Story Estimate together. The template above sums to 60% + 4 × 10% = 100%.
-- **A condition applies to all copies.** The task's `condition` is checked once against the Story, so either every copy is created or none is.
+- **Each copy gets the full percentage.** Four copies at 10% take 40% of the Parent Estimate together. The template above sums to 60% + 4 × 10% = 100%.
+- **A condition applies to all copies.** The task's `condition` is checked once against the Parent Work Item, so either every copy is created or none is.
 - **Validation counts copies.** `totalEstimationMustBe`, `totalEstimationRange`, `minTasks` and `maxTasks` count each copy, so they describe what generation produces. `requiredTasks` still matches the task's own title, without the position suffix.
 - **Previews show every copy.** Mock Preview, Live Preview and a dry run list each copy with its title and estimate.
 
@@ -690,7 +690,7 @@ Rules:
 - A repeated task can't use `dependsOn`, and no task can list a repeated task in its `dependsOn`. A dependency links two single Work Items, and the copies have no single Work Item to link.
 - `repeat` can be at most 20, which guards against a typo creating many Tasks on a live platform. A template that genuinely needs more raises its own limit with [`validation.maxRepeat`](https://atomize-docs.pages.dev/schema#template.validation.maxRepeat).
 
-The count is a fixed number written in the template. It can't come from a Story field and can't be set at generate time.
+The count is a fixed number written in the template. It can't come from a Parent field and can't be set at generate time.
 
 **Authoring:**
 - **CLI wizard:** the advanced task options ask how many identical Tasks to create.
@@ -708,18 +708,18 @@ The full decision record is [ADR-0067](./adr/0067-task-repeat-count-is-a-schema-
 
 <!-- atomize:section template-estimation -->
 
-Translates the Story Estimate into the Task's unit, then distributes it across Tasks.
+Translates the Parent Estimate into the Task's unit, then distributes it across Tasks.
 
 ```yaml
 estimation:
   strategy: "percentage"      # How to calculate task points
-  source: "Custom.TShirtSize" # Optional: Story field holding the Story Estimate
-  conversion:                 # Optional: Story unit → Task unit (omit for one-to-one)
+  source: "Custom.TShirtSize" # Optional: Parent field holding the Parent Estimate
+  conversion:                 # Optional: Parent unit → Task unit (omit for one-to-one)
     table: { S: 2, M: 4, L: 5, XL: 13 }   # or `factor: 4` for 1 point = 4 hours
   rounding: "nearest"         # How to round calculated values
   minimumTaskEstimate: 0.5    # Minimum Task Estimate, in the Task's unit
   ifParentHasNoEstimation: "use-default"   # warn (default) | skip | use-default
-  defaultParentEstimation: "M"  # Story Estimate to assume when the real one is missing
+  defaultParentEstimation: "M"  # Parent Estimate to assume when the real one is missing
 ```
 
 See the [estimation field reference](https://atomize-docs.pages.dev/schema#template.estimation) for field details, defaults and constraints.
@@ -732,22 +732,22 @@ See the [estimation field reference](https://atomize-docs.pages.dev/schema#templ
 
 | Term | Meaning | Set with |
 | --- | --- | --- |
-| **Story Estimate** | The size recorded on a Story, in the Story's own unit: points, a T-shirt size, hours, or any other scale your process uses. | `source` chooses the Story field. |
+| **Parent Estimate** | The size recorded on a Parent Work Item, in the Parent's own unit: points, a T-shirt size, hours, or any other scale your process uses. | `source` chooses the Parent field. |
 | **Task Estimate** | The effort Atomize writes on each generated Task, in the Task's own unit (hours on Azure DevOps). | `estimationPercent` or `estimationFixed` on each task. |
-| **Estimation Conversion** | The rule that translates a Story Estimate into the Task's unit before it is distributed: a `factor` or a value-by-value `table`. Without one, the Story Estimate is used one-to-one. | `conversion` |
-| **Unresolvable Story Estimate** | A Story Estimate that is missing, or that the conversion can't translate. Atomize never guesses one. | `ifParentHasNoEstimation` and `defaultParentEstimation` |
-| **Estimation Field Mapping** | Which Story field supplies the Story Estimate, which Work Item type the Tasks are created as, and which Task fields receive the Task Estimate. | `source`, `taskType` and `targetFields` |
+| **Estimation Conversion** | The rule that translates a Parent Estimate into the Task's unit before it is distributed: a `factor` or a value-by-value `table`. Without one, the Parent Estimate is used one-to-one. | `conversion` |
+| **Unresolvable Parent Estimate** | A Parent Estimate that is missing, or that the conversion can't translate. Atomize never guesses one. | `ifParentHasNoEstimation` and `defaultParentEstimation` |
+| **Estimation Field Mapping** | Which Parent field supplies the Parent Estimate, which Work Item type the Tasks are created as, and which Task fields receive the Task Estimate. | `source`, `taskType` and `targetFields` |
 
-### From Story Estimate To Task Estimate
+### From Parent Estimate To Task Estimate
 
-For each Story, Atomize:
+For each Parent Work Item, Atomize:
 
-1. Reads the Story Estimate from the `source` field, or from the platform's default fields when `source` is not set.
+1. Reads the Parent Estimate from the `source` field, or from the platform's default fields when `source` is not set.
 2. Converts it to the Task's unit with `conversion`. A `table` matches values exactly; with `multipliers: true`, a value such as `0.3XL` is also accepted as 0.3 × the `XL` entry.
 3. Splits the result across the active tasks by their percentages. When the percentages don't add up to 100%, `normalize` decides whether they are scaled.
 4. Applies `rounding`, then `minimumTaskEstimate`.
 
-Conversion happens before percentage distribution. For example, a 5-point Story
+Conversion happens before percentage distribution. For example, a 5-point Parent Work Item
 with `factor: 4` becomes 20 hours; a Task weighted at 20% receives 4 hours before
 rounding and the minimum. A fixed estimate is written as supplied and bypasses
 percentage rounding and the minimum.
@@ -756,16 +756,16 @@ See the [conversion reference](https://atomize-docs.pages.dev/schema#template.es
 and [rounding reference](https://atomize-docs.pages.dev/schema#template.estimation.rounding)
 for lookup and rounding rules.
 
-### Unresolvable Story Estimates
+### Unresolvable Parent Estimates
 
-If a Story has no estimate, or a conversion table cannot resolve it, Atomize applies
+If a Parent Work Item has no estimate, or a conversion table cannot resolve it, Atomize applies
 the chosen unresolvable-estimate policy; it never guesses a size.
 
 | `ifParentHasNoEstimation` | What happens |
 | --- | --- |
-| `warn` (default) | The Story's Tasks are created with blank Task Estimates, never 0, and a warning is reported. |
-| `skip` | No Tasks are created for that Story, and the reason is reported. |
-| `use-default` | Atomize uses `defaultParentEstimation` as the Story Estimate, in the Story's unit, and converts it like a real one. Without a `defaultParentEstimation`, it behaves like `warn`. |
+| `warn` (default) | The Parent's Tasks are created with blank Task Estimates, never 0, and a warning is reported. |
+| `skip` | No Tasks are created for that Parent Work Item, and the reason is reported. |
+| `use-default` | Atomize uses `defaultParentEstimation` as the Parent Estimate, in the Parent's unit, and converts it like a real one. Without a `defaultParentEstimation`, it behaves like `warn`. |
 
 A `defaultParentEstimation` must itself be convertible: a number when there is no table, or a table key (including an enabled multiple).
 
@@ -773,16 +773,16 @@ A `defaultParentEstimation` must itself be convertible: a number when there is n
 
 Each platform supplies a default mapping, and a Template can override each part using the platform's own field names:
 
-- `source`: the Story field that holds the Story Estimate. It replaces the default fields, with no fallback, so a Story with that field blank has an Unresolvable Story Estimate.
+- `source`: the Parent field that holds the Parent Estimate. It replaces the default fields, with no fallback, so a Parent Work Item with that field blank has an Unresolvable Parent Estimate.
 - `taskType`: the Work Item type Tasks are created as.
 - `targetFields`: the Task fields that receive the Task Estimate. They replace all the default writes, and values are written exactly as calculated.
 
-On Azure DevOps, the Story Estimate defaults to the first of `Microsoft.VSTS.Scheduling.StoryPoints`, `Effort`, `Size` and `OriginalEstimate` that has a value; Tasks are created as `Task`; and the Task Estimate is written to `RemainingWork` and `OriginalEstimate`, with `CompletedWork` set to 0. See [Task Creation](./Platform-Guide.md#task-creation) for every field Atomize writes on Azure DevOps.
+On Azure DevOps, the Parent Estimate defaults to the first of `Microsoft.VSTS.Scheduling.StoryPoints`, `Effort`, `Size` and `OriginalEstimate` that has a value; Tasks are created as `Task`; and the Task Estimate is written to `RemainingWork` and `OriginalEstimate`, with `CompletedWork` set to 0. See [Task Creation](./Platform-Guide.md#task-creation) for every field Atomize writes on Azure DevOps.
 
 ### Check Estimation Against Your Project
 
 **Online Validation** (`atomize validate --profile <name>`, or Online in VS Code<!-- atomize:feature studio --> and Studio<!-- /atomize:feature -->) checks estimation overrides against the project:
-- **Errors:** `source` is missing on a filtered Story type; `taskType` does not exist; a `targetFields` entry is missing on the child type or is not numeric.
+- **Errors:** `source` is missing on a filtered Parent type; `taskType` does not exist; a `targetFields` entry is missing on the child type or is not numeric.
 - **Warnings** (errors in strict mode): picklist values of `source` that `conversion.table` does not cover; table keys that are not allowed values (often typos); a `source` field that accepts free text or is a *suggested* picklist, because values outside the table leave Task Estimates blank; numeric operators on `estimation` when `source` holds text.
 
 <!-- /atomize:section -->
@@ -825,7 +825,7 @@ normalized to 25% each pass. Task Estimate rounding in hours or points does not
 change this percentage constraint. Fixed estimates are excluded.
 Each repeated copy is checked separately. Offline and Online Validation check
 unconditional allocations on the Resolved Template (including inherited and Mixin
-tasks). Story-dependent conditions and percentage overrides defer this check to
+tasks). Parent-dependent conditions and percentage overrides defer this check to
 preview and generation, with an informational warning; the final active allocation
 is checked before any Tasks are created. Violations are errors in both lenient and
 strict mode. Normalization never clamps percentages to satisfy the bounds.
@@ -839,7 +839,7 @@ Optional metadata to help others discover and use your template.
 ```yaml
 metadata:
   category: "Backend"
-  estimationGuidelines: "Based on typical backend API workflows for 5-13 point stories."
+  estimationGuidelines: "Based on typical backend API workflows for 5-13 point Work Items."
   notes: "Owned by the platform team."
 ```
 
@@ -891,7 +891,7 @@ filter:
 
 tasks:
   - id: "design"
-    title: "Design API: ${story.title}"
+    title: "Design API: ${parent.title}"
     description: "Design REST endpoints, request/response schemas, and error handling"
     estimationPercent: 15
     activity: "Design"
@@ -912,7 +912,7 @@ tasks:
     dependsOn: ["design"]
 
   - id: "implement"
-    title: "Implement Core Logic: ${story.title}"
+    title: "Implement Core Logic: ${parent.title}"
     description: "Implement business logic, validation, and API endpoints"
     estimationPercent: 35
     activity: "Development"
@@ -966,7 +966,7 @@ validation:
 
 metadata:
   category: "Backend"
-  estimationGuidelines: "Works best with stories between 5-13 story points."
+  estimationGuidelines: "Works best with Parent Work Items between 5-13 story points."
 ```
 
 <!-- /atomize:section -->

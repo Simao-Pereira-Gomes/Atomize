@@ -15,32 +15,32 @@ const seconds = (ms: number | undefined) => (ms === undefined ? "–" : (ms / 10
 /** One Markdown table comparing the runs, in the order given. */
 export function summariseTimings(runs: Array<{ label: string; record: TimingsRecord }>): string {
   const header = [
-    "Run", "Concurrency (S/T/D)", "Creation", "Stories", "Total s", "Connect s", "Field schema s", "Story query s", "Processing s",
+    "Run", "Concurrency (S/T/D)", "Creation", "Parent Work Items", "Total s", "Connect s", "Field schema s", "Parent query s", "Processing s",
     "Requests", "Create p50/p95 ms", "Queued p95 ms", "Avg in flight / nominal", "Peak in flight",
     "Slot wait p50/p95 s", "Throttled",
   ];
   const rows = runs.map(({ label, record }) => {
     if (record.version !== 1) throw new Error(`${label}: unsupported timings version ${record.version}`);
     const { run, summary } = record;
-    // One request per Task, or one per batch of a Story's Tasks.
+    // One request per Task, or one per batch of a Parent's Tasks.
     const create = summary.requests.byMethod.createWorkItem ?? summary.requests.byMethod.workItemBatch;
     const queuedP95 = Math.max(0, ...Object.values(summary.requests.byMethod).map((method) => method.queued.p95));
     return [
       label,
-      `${run.storyConcurrency ?? "?"}/${run.taskConcurrency ?? "?"}/${run.dependencyConcurrency ?? "?"}`,
+      `${run.parentConcurrency ?? "?"}/${run.taskConcurrency ?? "?"}/${run.dependencyConcurrency ?? "?"}`,
       run.taskCreation ?? "single",
-      String(run.stories ?? summary.stories.count),
+      String(run.parents ?? summary.parents.count),
       seconds(run.totalMs),
       seconds(summary.phases.connect),
       seconds(summary.phases.fieldSchema),
-      seconds(summary.phases.storyQuery),
-      seconds(summary.phases.processStories),
+      seconds(summary.phases.parentQuery),
+      seconds(summary.phases.processParents),
       String(summary.requests.total),
       create ? `${create.inFlight.p50}/${create.inFlight.p95}` : "–",
       String(queuedP95),
       `${summary.avgInFlightWhileProcessing ?? "–"} / ${summary.nominalInFlight ?? "–"}`,
       String(summary.peakInFlight),
-      `${seconds(summary.stories.slotWait.p50)}/${seconds(summary.stories.slotWait.p95)}`,
+      `${seconds(summary.parents.slotWait.p50)}/${seconds(summary.parents.slotWait.p95)}`,
       String(summary.throttleEvents),
     ];
   });

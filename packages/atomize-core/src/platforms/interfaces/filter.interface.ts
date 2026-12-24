@@ -56,6 +56,8 @@ export interface FilterCriteria {
 
 	/** Fill in each returned Work Item's `children` with its child Tasks (id, title, type and fields) */
 	includeTaskChildren?: boolean;
+	/** With `includeTaskChildren`, `childCount` stays the platform's count of every child, not the count of Tasks. */
+	keepChildCount?: boolean;
 
 	/** Date range filter */
 	dateRange?: {

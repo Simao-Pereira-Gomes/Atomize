@@ -1,6 +1,6 @@
 formatVersion: "1.0"
 name: "Backend API Development"
-description: "Example API task breakdown with Story Estimate conversion. Adapt it to your interface, implementation, and verification needs."
+description: "Example API task breakdown with Parent Estimate conversion. Adapt it to your interface, implementation, and verification needs."
 author: "Atomize"
 tags: ["example", "api"]
 
@@ -11,14 +11,14 @@ filter:
 
 tasks:
   - id: "design"
-    title: "Define API Behavior: ${story.title}"
+    title: "Define API Behavior: ${parent.title}"
     description: "Describe the inputs, outputs, and expected behavior relevant to this change."
     estimationPercent: 20
     activity: "Design"
     assignTo: "@ParentAssignee"
 
   - id: "implement"
-    title: "Implement API Change: ${story.title}"
+    title: "Implement API Change: ${parent.title}"
     description: "Make the changes needed for the agreed behavior."
     estimationPercent: 50
     activity: "Development"
@@ -26,7 +26,7 @@ tasks:
     dependsOn: ["design"]
 
   - id: "verify"
-    title: "Verify API Behavior: ${story.title}"
+    title: "Verify API Behavior: ${parent.title}"
     description: "Check expected results, error cases, and compatibility where relevant."
     estimationPercent: 30
     activity: "Testing"
@@ -35,7 +35,7 @@ tasks:
 
 estimation:
   strategy: "percentage"
-  # Example: one Story Estimate unit becomes four Task Estimate units.
+  # Example: one Parent Estimate unit becomes four Task Estimate units.
   conversion:
     factor: 4
   # Alternative for a discrete or non-linear scale: replace factor with a table.
@@ -49,7 +49,7 @@ validation:
 
 metadata:
   category: "Examples"
-  estimationGuidelines: "The factor of 4 and 20/50/30 split are illustrative. Convert the Story Estimate first, distribute it, then round to the nearest half Task unit. Use the commented table alternative for a non-linear scale."
+  estimationGuidelines: "The factor of 4 and 20/50/30 split are illustrative. Convert the Parent Estimate first, distribute it, then round to the nearest half Task unit. Use the commented table alternative for a non-linear scale."
   notes: |
     Copy and adapt this example. It assumes no particular API style, database,
     test framework, documentation tool, or workflow state. Activity names and

@@ -1,8 +1,9 @@
+import type { DriftedTask, ParentPlanDrift, PlanDrift } from "@sppg2001/atomize-core/core/plan-drift";
 // Real Generate types/parsers for Live Preview + Execute (issue #138) — the sidecar-agnostic
 // counterpart to preview.ts's Mock Preview types. Frontend-local mirrors of atomize-core's
-// WorkItem/AtomizationReport/ProgressEvent shapes, since atomize-studio doesn't depend on atomize-core.
+// WorkItem/AtomizationReport/ProgressEvent shapes as they arrive over JSON; Plan Drift's types are atomize-core's.
 
-/** `taskCount`: how many child Tasks the Story has, when Azure DevOps reported it. */
+/** `taskCount`: how many child Tasks the Parent Work Item has, when Azure DevOps reported it. */
 export type GenerateWorkItem = { id: string; title: string; url?: string; type?: string; state?: string; areaPath?: string; taskCount?: number };
 
 /** A Task a dry run would create; atomize-core reports these as `tasksCalculated`, leaving `tasksCreated` empty. */
@@ -11,52 +12,58 @@ export type GeneratePlannedTask = { title: string; estimation?: number };
 /** A child Task a resume found for a planned Task, or a child no planned Task matched. `url` opens it. */
 export type GenerateExistingTask = { title: string; workItemId: string; url?: string };
 
-/** A resumed Story: the planned Tasks that already exist (the rest are `tasksPlanned`), children not in the plan, and whether nothing was missing. */
+/** A resumed Parent Work Item: the planned Tasks that already exist (the rest are `tasksPlanned`), children not in the plan, and whether nothing was missing. */
 export type GenerateResumePlan = { existing: GenerateExistingTask[]; notInPlan: GenerateExistingTask[]; complete: boolean };
 
 export type GenerateResultRow = {
-  story: GenerateWorkItem;
+  parent: GenerateWorkItem;
   tasksCreated: GenerateWorkItem[];
   tasksPlanned: GeneratePlannedTask[];
   success: boolean;
   error?: string;
   estimateUnit?: string;
-  /** The run stopped while this Story's Tasks were being created; those created are kept. */
+  /** The run stopped while this Parent's Tasks were being created; those created are kept. */
   stoppedEarly?: boolean;
   resume?: GenerateResumePlan;
+  /** Dry runs only; absent when the Parent Work Item has no Atomize-created Tasks. */
+  planDrift?: PlanDrift;
 };
 
-/** Why a run stopped before finishing, and the Stories it never started. */
-export type GenerateStopped = { reason: "cancelled" | "timedOut"; message: string; storiesNotStarted: string[] };
+/** Why a run stopped before finishing, and the Parent Work Items it never started. */
+export type GenerateStopped = { reason: "cancelled" | "timedOut"; message: string; parentsNotStarted: string[] };
 
-/** A Story excludeIfHasTasks skipped that looks partly created: some planned Tasks exist, some don't. */
-export type GeneratePartlyCreated = { storyId: string; title: string; tasksExisting: number; tasksPlanned: number };
+/** A Parent Work Item excludeIfHasTasks skipped that looks partly created: some planned Tasks exist, some don't. */
+export type GeneratePartlyCreated = { parentId: string; title: string; tasksExisting: number; tasksPlanned: number };
 
 export type GenerateReport = {
-  storiesProcessed: number;
-  storiesSuccess: number;
-  storiesFailed: number;
+  parentsProcessed: number;
+  parentsSuccess: number;
+  parentsFailed: number;
   tasksCreated: number;
   tasksPlanned: number;
   results: GenerateResultRow[];
   stopped?: GenerateStopped;
   partlyCreated: GeneratePartlyCreated[];
-  /** Resume only: a note per Story whose Tasks record a different Template than the one used. Absent when none. */
+  /** Parent Work Items excludeIfHasTasks skipped, which have no result row. */
+  skippedPlanDrift: ParentPlanDrift[];
+  /** Dry runs only: how many matched Parent Work Items, skipped ones included, have any Plan Drift. */
+  parentsWithDrift?: number;
+  /** Resume only: a note per Parent whose Tasks record a different Template than the one used. Absent when none. */
   templateWarnings?: string[];
   /** The Generation Run's id, written on every Task it created; absent for a dry run. */
   runId?: string;
 };
 
 export type GenerateProgressEventType =
-  | "query_start" | "query_complete" | "story_start" | "story_complete" | "story_error" | "task_created";
+  | "query_start" | "query_complete" | "parent_start" | "parent_complete" | "parent_error" | "task_created";
 
 export type GenerateProgressEvent = {
   type: GenerateProgressEventType;
-  story?: GenerateWorkItem;
+  parent?: GenerateWorkItem;
   task?: GenerateWorkItem;
   error?: string;
-  totalStories?: number;
-  completedStories?: number;
+  totalParents?: number;
+  completedParents?: number;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -84,12 +91,12 @@ function parseWorkItems(value: unknown): GenerateWorkItem[] {
   });
 }
 
-/** Parses `generate_query_stories`' response into the Stories a Generate Scope's Story browser can pick from. */
-export function parseGenerateStories(value: unknown): GenerateWorkItem[] {
-  if (!isRecord(value) || !Array.isArray(value.stories)) {
-    throw new Error("Atomize Studio received an unexpected response while fetching Stories.");
+/** Parses `generate_query_parents`' response into the Parent Work Items a Generate Scope's Work Item Browser can pick from. */
+export function parseGenerateParents(value: unknown): GenerateWorkItem[] {
+  if (!isRecord(value) || !Array.isArray(value.parents)) {
+    throw new Error("Atomize Studio received an unexpected response while fetching Parent Work Items.");
   }
-  return parseWorkItems(value.stories);
+  return parseWorkItems(value.parents);
 }
 
 function parsePlannedTasks(value: unknown): GeneratePlannedTask[] {
@@ -111,21 +118,60 @@ function parseResumePlan(value: unknown): GenerateResumePlan | undefined {
   return { existing: parseExistingTasks(value.existing), notInPlan: parseExistingTasks(value.notInPlan), complete: value.complete === true };
 }
 
+function parseDriftedTask(value: unknown): DriftedTask | undefined {
+  return parseExistingTasks([value])[0];
+}
+
+function parsePlanDrift(value: unknown): PlanDrift | undefined {
+  if (!isRecord(value)) return undefined;
+  const list = (items: unknown): unknown[] => (Array.isArray(items) ? items : []);
+  const { revision, unresolvedEstimate: unresolved } = value;
+  return {
+    estimate: list(value.estimate).flatMap((entry) => {
+      const task = parseDriftedTask(entry);
+      if (!task || !isRecord(entry) || typeof entry.planned !== "number") return [];
+      return [{ ...task, ...(typeof entry.current === "number" ? { current: entry.current } : {}), planned: entry.planned }];
+    }),
+    ...(typeof value.estimateUnit === "string" ? { estimateUnit: value.estimateUnit } : {}),
+    ...(isRecord(revision) && typeof revision.current === "string"
+      ? { revision: { current: revision.current, recorded: list(revision.recorded).filter((r): r is string | null => r === null || typeof r === "string") } }
+      : {}),
+    missing: list(value.missing).flatMap((task) => (isRecord(task) && typeof task.title === "string" ? [{ title: task.title }] : [])),
+    notInPlan: parseExistingTasks(value.notInPlan),
+    ...(Array.isArray(value.coveredNotInPlan)
+      ? { coveredNotInPlan: value.coveredNotInPlan.filter((id): id is string => typeof id === "string") }
+      : {}),
+    otherTemplates: list(value.otherTemplates).filter((name): name is string => typeof name === "string"),
+    ...(isRecord(unresolved) && (unresolved.action === "blank" || unresolved.action === "skip") && typeof unresolved.reason === "string"
+      ? { unresolvedEstimate: { action: unresolved.action, reason: unresolved.reason } }
+      : {}),
+  };
+}
+
+function parseSkippedDrift(value: unknown): ParentPlanDrift[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((parent) => {
+    if (!isRecord(parent) || typeof parent.parentId !== "string" || typeof parent.title !== "string") return [];
+    const planDrift = parsePlanDrift(parent.planDrift);
+    return planDrift ? [{ parentId: parent.parentId, title: parent.title, planDrift }] : [];
+  });
+}
+
 function parseStopped(value: unknown): GenerateStopped | undefined {
   if (!isRecord(value) || (value.reason !== "cancelled" && value.reason !== "timedOut")) return undefined;
   return {
     reason: value.reason,
     message: typeof value.message === "string" ? value.message : "",
-    storiesNotStarted: Array.isArray(value.storiesNotStarted) ? value.storiesNotStarted.filter((id): id is string => typeof id === "string") : [],
+    parentsNotStarted: Array.isArray(value.parentsNotStarted) ? value.parentsNotStarted.filter((id): id is string => typeof id === "string") : [],
   };
 }
 
 function parsePartlyCreated(value: unknown): GeneratePartlyCreated[] {
   if (!Array.isArray(value)) return [];
-  return value.flatMap((story) => isRecord(story)
-    && typeof story.storyId === "string" && typeof story.title === "string"
-    && typeof story.tasksExisting === "number" && typeof story.tasksPlanned === "number"
-    ? [{ storyId: story.storyId, title: story.title, tasksExisting: story.tasksExisting, tasksPlanned: story.tasksPlanned }]
+  return value.flatMap((parent) => isRecord(parent)
+    && typeof parent.parentId === "string" && typeof parent.title === "string"
+    && typeof parent.tasksExisting === "number" && typeof parent.tasksPlanned === "number"
+    ? [{ parentId: parent.parentId, title: parent.title, tasksExisting: parent.tasksExisting, tasksPlanned: parent.tasksPlanned }]
     : []);
 }
 
@@ -135,10 +181,11 @@ function parseTemplateWarnings(value: unknown): string[] {
 
 function parseResultRow(value: unknown): GenerateResultRow | undefined {
   if (!isRecord(value)) return undefined;
-  const story = parseWorkItem(value.story);
-  if (!story) return undefined;
+  const parent = parseWorkItem(value.parent);
+  if (!parent) return undefined;
+  const planDrift = parsePlanDrift(value.planDrift);
   return {
-    story,
+    parent,
     tasksCreated: parseWorkItems(value.tasksCreated),
     tasksPlanned: parsePlannedTasks(value.tasksCalculated),
     success: value.success === true,
@@ -146,6 +193,7 @@ function parseResultRow(value: unknown): GenerateResultRow | undefined {
     estimateUnit: typeof value.estimateUnit === "string" ? value.estimateUnit : undefined,
     ...(value.stoppedEarly === true ? { stoppedEarly: true } : {}),
     ...(parseResumePlan(value.resume) ? { resume: parseResumePlan(value.resume) } : {}),
+    ...(planDrift ? { planDrift } : {}),
   };
 }
 
@@ -159,14 +207,16 @@ export function parseGenerateReport(value: unknown): GenerateReport {
     ? report.results.flatMap((row) => { const parsed = parseResultRow(row); return parsed ? [parsed] : []; })
     : [];
   return {
-    storiesProcessed: typeof report.storiesProcessed === "number" ? report.storiesProcessed : results.length,
-    storiesSuccess: typeof report.storiesSuccess === "number" ? report.storiesSuccess : results.filter((row) => row.success).length,
-    storiesFailed: typeof report.storiesFailed === "number" ? report.storiesFailed : results.filter((row) => !row.success).length,
+    parentsProcessed: typeof report.parentsProcessed === "number" ? report.parentsProcessed : results.length,
+    parentsSuccess: typeof report.parentsSuccess === "number" ? report.parentsSuccess : results.filter((row) => row.success).length,
+    parentsFailed: typeof report.parentsFailed === "number" ? report.parentsFailed : results.filter((row) => !row.success).length,
     tasksCreated: typeof report.tasksCreated === "number" ? report.tasksCreated : results.reduce((sum, row) => sum + row.tasksCreated.length, 0),
     tasksPlanned: typeof report.tasksCalculated === "number" ? report.tasksCalculated : results.reduce((sum, row) => sum + row.tasksPlanned.length, 0),
     results,
     ...(parseStopped(report.stopped) ? { stopped: parseStopped(report.stopped) } : {}),
     partlyCreated: parsePartlyCreated(report.partlyCreated),
+    skippedPlanDrift: parseSkippedDrift(report.skippedPlanDrift),
+    ...(typeof report.parentsWithDrift === "number" ? { parentsWithDrift: report.parentsWithDrift } : {}),
     ...(parseTemplateWarnings(report.templateWarnings).length > 0 ? { templateWarnings: parseTemplateWarnings(report.templateWarnings) } : {}),
     ...(typeof report.runId === "string" && report.runId !== "" ? { runId: report.runId } : {}),
   };
@@ -177,10 +227,10 @@ export function parseGenerateProgressEvent(value: unknown): GenerateProgressEven
   if (!isRecord(value) || typeof value.type !== "string") return undefined;
   return {
     type: value.type as GenerateProgressEventType,
-    story: parseWorkItem(value.story),
+    parent: parseWorkItem(value.parent),
     task: parseWorkItem(value.task),
     error: typeof value.error === "string" ? value.error : undefined,
-    totalStories: typeof value.totalStories === "number" ? value.totalStories : undefined,
-    completedStories: typeof value.completedStories === "number" ? value.completedStories : undefined,
+    totalParents: typeof value.totalParents === "number" ? value.totalParents : undefined,
+    completedParents: typeof value.completedParents === "number" ? value.completedParents : undefined,
   };
 }
