@@ -174,3 +174,54 @@ describe('renderLivePreviewLoading', () => {
 		expect(html).not.toContain('class="spinner"');
 	});
 });
+
+// ─── Plan Drift ───────────────────────────────────────────────────────────────
+
+const drift = {
+	estimate: [{ title: 'Build API', workItemId: '11', current: 3, planned: 8 }],
+	estimateUnit: 'hours',
+	missing: [{ title: 'Write tests' }],
+	notInPlan: [],
+	otherTemplates: [],
+};
+
+describe('Plan Drift in Live Preview', () => {
+	for (const mode of ['default', 'compact'] as const) {
+		it(`is shown with a Resume for the missing Tasks (${mode})`, () => {
+			const report = makeReport();
+			const [result] = report.results;
+			if (result) result.planDrift = drift;
+			const html = renderLivePreviewResults(report, mode, 'a.atomize.yaml');
+
+			expect(html).toContain('3 hours now, 8 hours planned');
+			expect(html).toContain('Write tests');
+			expect(html).toContain('data-finish="AB#4821"');
+			expect(html).toContain("type: 'finishParents'");
+		});
+	}
+
+	it('is shown when the Parent Work Item produced no Tasks', () => {
+		const report = makeReport({ tasksCalculated: [] });
+		const [result] = report.results;
+		if (result) result.planDrift = drift;
+		expect(renderLivePreviewResults(report, 'default', 'a.atomize.yaml')).toContain('Write tests');
+	});
+
+	it('is shown for a Parent Work Item excludeIfHasTasks skipped, which has no result', () => {
+		const html = renderLivePreviewResults(
+			{ parentsFailed: 0, results: [], skippedPlanDrift: [{ parentId: '9', title: 'Skipped one', planDrift: drift }] },
+			'default',
+			'a.atomize.yaml',
+		);
+
+		expect(html).toContain('Skipped one');
+		expect(html).toContain('excludeIfHasTasks');
+		expect(html).toContain('Write tests');
+		expect(html).toContain('data-finish="9"');
+	});
+
+	it('explains an empty preview when nothing was matched and there is no drift to show', () => {
+		const html = renderLivePreviewResults({ parentsFailed: 0, results: [] }, 'default', 'a.atomize.yaml');
+		expect(html).toContain('Nothing to preview');
+	});
+});
