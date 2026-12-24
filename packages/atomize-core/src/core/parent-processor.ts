@@ -7,6 +7,7 @@ import type { AtomizationOptions, ParentAtomizationResult } from "./atomizer";
 import { type CalculatedTask, EstimationCalculator } from "./estimation-calculator";
 import { type EstimationFieldMapping, resolveEstimationFieldMapping } from "./estimation-field-mapping";
 import { type PlanDrift, planDriftOf } from "./plan-drift";
+import { parseProvenanceMarker } from "./provenance";
 import { type ExistingTaskMatch, matchExistingTasks } from "./resume-matcher";
 import { TaskMaterializer } from "./task-materializer";
 
@@ -30,7 +31,7 @@ export class ParentProcessor {
    * What a Parent Work Item already skipped by excludeIfHasTasks says about its plan. `partlyCreated` is set
    * when some child Tasks match planned Tasks and some planned Tasks are missing; `planDrift` only on a dry run.
    */
-  checkExcluded(
+  describeExcluded(
     parent: WorkItem,
     orderedTasks: TemplateTaskDefinition[],
     template: TaskTemplate,
@@ -105,7 +106,7 @@ export class ParentProcessor {
       ...withParentEstimate(estimation.parentEstimate),
     };
     const planDrift = options.dryRun ? planDriftOf(parent, template, options.templateSource, estimation, fieldMapping) : undefined;
-    const drift = planDrift ? { planDrift } : {};
+    const drift = planDrift ? { planDrift: match ? { ...planDrift, ...coveredNotInPlan(match) } : planDrift } : {};
 
     logger.info(
       `Generated ${calculatedTasks.length} tasks, skipped ${skippedTasks.length} conditional tasks`,
@@ -185,6 +186,12 @@ export class ParentProcessor {
       estimationSummary: estimation.summary,
     };
   }
+}
+
+/** The Atomize-created children a Resume lists as not in the plan, which Plan Drift already covers. */
+function coveredNotInPlan(match: ExistingTaskMatch): Pick<PlanDrift, "coveredNotInPlan"> {
+  const ids = match.notInPlan.filter((child) => parseProvenanceMarker(child.parentLinkComment)).map((child) => child.id);
+  return ids.length > 0 ? { coveredNotInPlan: ids } : {};
 }
 
 /**

@@ -184,6 +184,17 @@ describe("AzureDevOpsWorkItemRetrieval.query counting child Tasks by type", () =
     ]);
   });
 
+  test("with keepChildCount, childCount stays the count of every child relation", async () => {
+    const { api } = parentsWithChildren(childrenOf);
+    const query = { workItemIds: ["1", "2", "3"], includeTaskChildren: true, taskWorkItemTypes: ["Task"] };
+
+    const kept = await retrieval(api).query({ ...query, keepChildCount: true });
+    const relationCounts = await retrieval(api).query({ workItemIds: ["1", "2", "3"] });
+
+    expect(kept.map((p) => p.childCount)).toEqual(relationCounts.map((p) => p.childCount));
+    expect(kept.map((p) => p.children?.length)).toEqual([0, 1, 0]);
+  });
+
   test("with includeTaskChildren, reads each child with its relations so its parent-link comment (provenance) comes back", async () => {
     const { api } = parentsWithChildren(childrenOf);
     const childExpands: unknown[] = [];

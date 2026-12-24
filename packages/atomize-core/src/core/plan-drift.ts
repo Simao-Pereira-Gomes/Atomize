@@ -41,6 +41,18 @@ export interface PlanDrift {
    * `skip`: there is no plan, so neither estimates nor `missing`/`notInPlan` were compared.
    */
   unresolvedEstimate?: { action: "blank" | "skip"; reason: string };
+  /**
+   * Resume dry runs only: IDs of the children in `resume.notInPlan` that Atomize created, which this Plan Drift
+   * covers (compared, or named under `otherTemplates`). Absent when there are none.
+   */
+  coveredNotInPlan?: string[];
+}
+
+/** A Parent Work Item and its Plan Drift. */
+export interface ParentPlanDrift {
+  parentId: string;
+  title: string;
+  planDrift: PlanDrift;
 }
 
 /** Whether there is anything to act on. An Unresolvable Parent Estimate alone is not drift. */
@@ -114,11 +126,18 @@ function estimateDriftOf(planned: CalculatedTask[], match: ExistingTaskMatch, fi
   return planned.flatMap((task, index) => {
     const child = match.existing[index];
     if (!child || match.ambiguous.has(index) || task.estimation === undefined) return [];
-    const value = child.customFields?.[field];
-    const current = typeof value === "number" ? value : undefined;
+    const current = estimateIn(child, field);
     if (current !== undefined && Math.abs(current - task.estimation) < 0.005) return [];
     return [{ ...driftedTask(child), ...(current === undefined ? {} : { current }), planned: task.estimation }];
   });
+}
+
+/** The number in the field, whose reference name Azure DevOps treats case-insensitively. */
+function estimateIn(workItem: WorkItem, field: string): number | undefined {
+  const wanted = field.toLowerCase();
+  const value = Object.entries(workItem.customFields ?? {}).find(([name]) => name.toLowerCase() === wanted)?.[1];
+  const number = typeof value === "string" && value.trim() !== "" ? Number(value) : value;
+  return typeof number === "number" && Number.isFinite(number) ? number : undefined;
 }
 
 function driftedTask(child: WorkItem): DriftedTask {

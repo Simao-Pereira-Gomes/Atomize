@@ -230,7 +230,7 @@ export class AzureDevOpsWorkItemRetrieval {
       const converted = convertWorkItem(item, this.config.organizationUrl);
       if (!readsChildren) return converted;
       const tasks = childTasks(item).map((child) => convertWorkItem(child, this.config.organizationUrl));
-      return { ...converted, children: tasks, childCount: tasks.length };
+      return { ...converted, children: tasks, ...(filter.keepChildCount ? {} : { childCount: tasks.length }) };
     };
     const hasTasks = (item: AzureWorkItem) => (readsChildren ? childTasks(item).length > 0 : hasChildRelations(item));
 

@@ -81,13 +81,13 @@ describe("Plan Drift in a dry run", () => {
     expect((await driftOf(three))?.missing).toEqual([{ title: "Design" }]);
   });
 
-  test("the report's Parent does not gain the child Tasks drift read", async () => {
+  test("the report's Parent does not gain the child Tasks drift read, and keeps its child count", async () => {
     const bare = new (class extends MockPlatformAdapter {
       override async queryWorkItems(...args: Parameters<MockPlatformAdapter["queryWorkItems"]>) {
         const parents = await super.queryWorkItems(...args);
         // Like Azure DevOps: children only come back when the query asks for them.
         if (args[0].includeTaskChildren || args[0].excludeIfHasTasks) return parents;
-        return parents.map(({ children, childCount, ...parent }) => parent);
+        return parents.map(({ children, ...parent }) => parent);
       }
     })();
     await bare.authenticate();
@@ -97,7 +97,45 @@ describe("Plan Drift in a dry run", () => {
 
     expect(report.results[0]?.planDrift?.notInPlan).toHaveLength(1);
     expect(report.results[0]?.parent).not.toHaveProperty("children");
-    expect(report.results[0]?.parent).not.toHaveProperty("childCount");
+    expect(report.results[0]?.parent.childCount).toBe(2);
+  });
+
+  test("the child count includes children that aren't Tasks, as without Plan Drift", async () => {
+    await execute();
+    await platform.createTask("STORY-001", { title: "A bug", workItemType: "Bug" });
+
+    const report = await dryRun(template(undefined, { taskType: "Task" }));
+
+    expect(report.results[0]?.parent.childCount).toBe(3);
+  });
+
+  test("a resume names the marked children Plan Drift covers, so they are not listed again", async () => {
+    await execute(template(["Old"], { name: "Other Template" }));
+    const created = (await execute()).results[0]?.tasksCreated ?? [];
+    const handMade = await platform.createTask("STORY-001", { title: "Spike" });
+
+    const report = await new Atomizer(platform).atomize(template(["Design"]), { parentIds, resume: true, dryRun: true });
+
+    const result = report.results[0];
+    const covered = result?.planDrift?.coveredNotInPlan ?? [];
+    expect(covered).toContain(created.find((t) => t.title === "Build")?.id as string);
+    expect(covered).toHaveLength(2);
+    expect(covered).not.toContain(handMade.id);
+    expect(result?.resume?.notInPlan.map((t) => t.title).sort()).toEqual(["Build", "Old", "Spike"]);
+  });
+
+  test("--limit bounds the skipped Parents' Plan Drift, not what is reported as partly created", async () => {
+    const ids = ["STORY-001", "STORY-002", "STORY-003"];
+    await new Atomizer(platform).atomize(template(), { parentIds: ids });
+    const tmpl = template(["Design", "Build", "Test"], { filter: { workItemTypes: ["User Story"], excludeIfHasTasks: true } });
+    const all = await new Atomizer(platform).atomize(tmpl, { dryRun: true });
+
+    const report = await new Atomizer(platform).atomize(tmpl, { dryRun: true, limit: 1 });
+
+    expect(all.skippedPlanDrift?.length).toBeGreaterThan(1);
+    expect(report.skippedPlanDrift).toHaveLength(1);
+    expect(report.parentsWithDrift).toBe(1);
+    expect(report.partlyCreated).toEqual(all.partlyCreated);
   });
 
   test("pre-provenance children are ignored", async () => {
@@ -247,6 +285,18 @@ describe("Plan Drift in a dry run", () => {
       await platform.updateWorkItem(created[1]?.id as string, { customFields: { estimation: 7 } });
 
       expect((await driftOf(tmpl))?.estimate).toMatchObject([{ workItemId: created[1]?.id, current: 7, planned: 8 }]);
+    });
+
+    test("the field reference name is matched in any case, and a numeric string is a number", async () => {
+      const tmpl = template(["Design"], { estimation: { strategy: "percentage", rounding: "none", targetFields: ["Custom.Effort"] } });
+      const created = (await execute(tmpl)).results[0]?.tasksCreated ?? [];
+      const id = created[0]?.id as string;
+
+      await platform.updateWorkItem(id, { customFields: { "custom.effort": "8" } });
+      expect(await driftOf(tmpl)).toEqual(none);
+
+      await platform.updateWorkItem(id, { customFields: { "custom.effort": " 3 " } });
+      expect((await driftOf(tmpl))?.estimate).toMatchObject([{ current: 3, planned: 8 }]);
     });
 
     test("a Task with no planned estimate on it is drift with no current value", async () => {

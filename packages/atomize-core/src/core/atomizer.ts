@@ -14,7 +14,7 @@ import { DependencyResolver } from "./dependency-resolver.js";
 import type { CalculatedTask } from "./estimation-calculator";
 import { FilterEngine } from "./filter-engine";
 import { ParentProcessor } from "./parent-processor";
-import { hasPlanDrift, type PlanDrift } from "./plan-drift";
+import { hasPlanDrift, type ParentPlanDrift, type PlanDrift } from "./plan-drift";
 import { formatProvenanceMarker, newRunId, provenanceTemplateOf, type TemplateSource } from "./provenance";
 import { differingTemplateWarnings } from "./resume-template";
 
@@ -294,7 +294,7 @@ export interface AtomizationReport {
    * Dry runs only: the Plan Drift of Parent Work Items excludeIfHasTasks skipped (they have no entry in
    * `results`) that have Atomize-created Tasks. Absent when there are none.
    */
-  skippedPlanDrift?: Array<{ parentId: string; title: string; planDrift: PlanDrift }>;
+  skippedPlanDrift?: ParentPlanDrift[];
   /**
    * Dry runs only: how many matched Parent Work Items, skipped ones included, have any Plan Drift.
    */
@@ -429,8 +429,11 @@ export class Atomizer {
 
     for (const parent of excluded) {
       try {
-        const { partlyCreated: partly, planDrift } = this.parentProcessor.checkExcluded(parent, orderedTasks, template, connectUserEmail, options);
-        if (planDrift) state.skippedPlanDrift.push({ parentId: parent.id, title: parent.title, planDrift });
+        const { partlyCreated: partly, planDrift } = this.parentProcessor.describeExcluded(parent, orderedTasks, template, connectUserEmail, options);
+        // --limit bounds how many skipped Parents' Plan Drift is reported; partlyCreated is not bounded by it.
+        if (planDrift && state.skippedPlanDrift.length < (platformFilter.limit || Number.POSITIVE_INFINITY)) {
+          state.skippedPlanDrift.push({ parentId: parent.id, title: parent.title, planDrift });
+        }
         if (!partly) continue;
         warnings.push(
           `${parent.id} skipped (excludeIfHasTasks): ${partly.tasksExisting} of ${partly.tasksPlanned} planned Tasks exist; resume it to create the rest`,
@@ -701,7 +704,10 @@ export class Atomizer {
       logger.info(`Resuming ${options.parentIds?.length} specific work item(s) by ID`);
       return { workItemIds: options.parentIds, includeTaskChildren: true, ...taskWorkItemTypes };
     }
-    const drift = withPlanDrift ? { includeTaskChildren: true, ...taskWorkItemTypes } : {};
+    // Under excludeIfHasTasks the child count is the Task count, with or without Plan Drift.
+    const drift = withPlanDrift
+      ? { includeTaskChildren: true, ...taskWorkItemTypes, ...(template.filter.excludeIfHasTasks ? {} : { keepChildCount: true }) }
+      : {};
     if (hasParentIds) {
       logger.info(`Fetching ${options.parentIds?.length} specific work item(s) by ID`);
       return {
@@ -724,7 +730,7 @@ export class Atomizer {
   }
 }
 
-function withoutChildren({ children, childCount, ...parent }: WorkItem): WorkItem {
+function withoutChildren({ children, ...parent }: WorkItem): WorkItem {
   return parent;
 }
 

@@ -550,7 +550,7 @@ function applyTaskChildren(items: WorkItem[], filter: FilterCriteria, options: Q
   const withTasks = (item: WorkItem): WorkItem => {
     if (!types) return item;
     const tasks = tasksOf(item);
-    return { ...item, children: tasks, childCount: tasks.length };
+    return { ...item, children: tasks, ...(filter.keepChildCount ? {} : { childCount: tasks.length }) };
   };
   if (!filter.excludeIfHasTasks) return filter.includeTaskChildren ? items.map(withTasks) : items;
   return items.flatMap((item) => {
