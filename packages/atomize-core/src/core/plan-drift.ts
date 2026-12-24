@@ -91,10 +91,10 @@ export function planDriftOf(
   const { unresolvedEstimate } = plan;
   const planned = plan.calculatedTasks;
   const match = own.length > 0 && unresolvedEstimate?.action !== "skip" ? matchExistingTasks(planned, own) : undefined;
-  // A title a hand-made child also covers isn't missing: Resume wouldn't create it. Marked children go
-  // first, so a hand-made one never takes the place of a marked one.
-  const unmarked = (parent.children ?? []).filter((child) => !parseProvenanceMarker(child.parentLinkComment));
-  const missing = match ? matchExistingTasks(planned, [...own, ...unmarked]).missing : [];
+  // A title any other child covers (hand-made, or another Template's) isn't missing: Resume wouldn't create
+  // it. This Template's children go first, so another child never takes the place of one of them.
+  const others = (parent.children ?? []).filter((child) => !own.includes(child));
+  const missing = match ? matchExistingTasks(planned, [...own, ...others]).missing : [];
   const estimate = match && !unresolvedEstimate && fieldMapping ? estimateDriftOf(planned, match, fieldMapping.plannedEstimateField) : [];
   const older = current.revision === undefined ? [] : [...recordedRevisions].filter((revision) => revision !== current.revision);
 

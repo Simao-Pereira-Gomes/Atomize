@@ -145,7 +145,8 @@ describe("Plan Drift in a dry run", () => {
     await execute(template(["Design"], { name: "Old Template" }));
     await execute(template(["Build"]));
 
-    expect(await driftOf()).toMatchObject({ missing: [{ title: "Design" }], notInPlan: [], otherTemplates: ['file "Old Template"'] });
+    // Design isn't missing: the other Template's Task covers it for Resume, which wouldn't create it.
+    expect(await driftOf()).toMatchObject({ missing: [], notInPlan: [], otherTemplates: ['file "Old Template"'] });
   });
 
   test("a Template name the marker had to sanitise still counts as the same Template", async () => {
