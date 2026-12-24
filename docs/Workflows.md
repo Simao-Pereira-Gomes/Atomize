@@ -306,13 +306,13 @@ Planned Tasks and existing ones are matched by title, the same way as a [Resume]
 | Kind | Meaning |
 |------|---------|
 | **Estimates** | A Task's planned estimate differs from the one today's plan gives it, shown as *current* now, *planned* planned. |
-| **Revision** | Tasks record a different Revision (the Template's `version`) than the Template has now, or none. A Template without a `version` has no Revision drift. |
+| **Revision** | Tasks record a different Revision (the Template's `version`) than the Template has now, or none. A Template without a `version` is never reported for its Revision. |
 | **Missing** | The plan has a Task that the Parent Work Item doesn't. |
 | **Not in plan** | An Atomize-created Task that today's plan no longer has. |
 
-A Parent Work Item whose Tasks match says so (**No Plan Drift**; the CLI lists them together as `No drift:`).
+A Parent Work Item whose Tasks match says so (**No Plan Drift**; the CLI lists them together as `No Plan Drift:`).
 
-**Estimates** are read from the field that holds the planned estimate (Original Estimate on Azure DevOps), not Remaining Work, so burning work down is not drift. A Template that sets its own `estimation.targetFields` is compared on the first of them. Today's value includes the Template's Estimation Conversion and rounding. A Task is not compared when the plan gives it no estimate, or when more than one child has its title.
+**Estimates** are read from the field that holds the planned estimate (Original Estimate on Azure DevOps), not Remaining Work, so burning work down is not Plan Drift. A Template that sets its own `estimation.targetFields` is compared on the first of them. Today's value includes the Template's Estimation Conversion and rounding. A Task is not compared when the plan gives it no estimate, or when more than one child has its title.
 
 **Renamed Tasks** show twice: the planned title as **Missing** and the existing Task as **Not in plan**. The same happens when a task title interpolates something that changed, such as the Parent's title. A Resume would then create a second Task for the same work, so check the list first.
 
@@ -329,7 +329,7 @@ Missing Tasks are the one thing Atomize can fix, with a [Resume](#a-run-stopped-
 ```text
 Plan Drift:
 
-  1 Parent Work Item has drifted
+  1 Parent Work Item has Plan Drift
 
   123: Implement user authentication API
     Estimates:
@@ -450,9 +450,9 @@ A dry run's JSON report carries [Plan Drift](#plan-drift). In the `--json-stream
 
 | Field | Contents |
 |-------|----------|
-| `parentsWithDrift` | How many Parent Work Items have drifted, skipped ones included. Tasks made by another Template count; an unresolvable Parent Estimate alone does not. |
-| `results[].planDrift` | One Parent's `estimate`, `missing`, `notInPlan` and `otherTemplates` lists, plus `revision` and `unresolvedEstimate` when they apply. Absent when the Parent has no Atomize-created Tasks; all four lists empty and no `revision` or `unresolvedEstimate` means no drift. |
-| `skippedPlanDrift` | `parentId`, `title` and `planDrift` for Parents that `excludeIfHasTasks` skipped, which have no entry in `results`. Absent when there are none. |
+| `parentsWithDrift` | How many Parent Work Items have Plan Drift, skipped ones included. Tasks made by another Template count; an unresolvable Parent Estimate alone does not. |
+| `results[].planDrift` | One Parent's `estimate`, `missing`, `notInPlan` and `otherTemplates` lists, plus `revision` and `unresolvedEstimate` when they apply. Absent when the Parent has no Atomize-created Tasks; all four lists empty and no `revision` or `unresolvedEstimate` means no Plan Drift. On a Resume, `coveredNotInPlan` holds the IDs in `resume.notInPlan` that Atomize created. |
+| `skippedPlanDrift` | `parentId`, `title` and `planDrift` for Parents that `excludeIfHasTasks` skipped, which have no entry in `results`. With `--limit <n>` (or the filter's `limit`), at most `n` are listed, and `parentsWithDrift` counts only those. Absent when there are none. |
 
 Plan Drift does not change the exit code, so a pipeline that should fail on it has to read the report. A run where `excludeIfHasTasks` skips every Parent Work Item still exits `2` and prints its report:
 
