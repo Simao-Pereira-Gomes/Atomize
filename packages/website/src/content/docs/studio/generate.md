@@ -4,7 +4,7 @@ description: Choose a Preview Source and Generate Scope, review the Live Preview
 editUrl: false
 ---
 
-Create Tasks from real Stories once your Template is ready. Studio previews the run against Azure DevOps first and asks for confirmation before it creates anything.
+Create Tasks from real Parent Work Items once your Template is ready. Studio previews the run against Azure DevOps first and asks for confirmation before it creates anything.
 
 Before you start, [set up a Connection Profile](/connections/profiles/#atomize-studio). Try the Template offline with [Mock Preview](/getting-started/studio/) first if you have not already.
 

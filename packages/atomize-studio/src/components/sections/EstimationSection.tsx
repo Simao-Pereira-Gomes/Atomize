@@ -32,12 +32,12 @@ export function EstimationSection(props: {
 
   // Prefer the curated estimation grounding; older grounding without it still lists every
   // type's fields, so apply the same shared rule (atomize-schema) to those.
-  const storyFields = createMemo((): GroundedEstimationField[] => {
+  const parentFields = createMemo((): GroundedEstimationField[] => {
     const options = props.grounding();
     if (!options) return [];
     const grounded = estimation();
     const byType: Record<string, GroundedEstimationField[]> =
-      grounded?.storyEstimateFieldsByWorkItemType ??
+      grounded?.parentEstimateFieldsByWorkItemType ??
       Object.fromEntries(
         Object.entries(options.fieldsByWorkItemType).map(([type, fields]) => [
           type,
@@ -49,12 +49,12 @@ export function EstimationSection(props: {
     const byRef = new Map(types.flatMap((type) => byType[type] ?? []).map((field) => [field.referenceName, field]));
     return sortEstimateFields([...byRef.values()]);
   });
-  const sourceField = () => storyFields().find((field) => field.referenceName === s.fields.source);
+  const sourceField = () => parentFields().find((field) => field.referenceName === s.fields.source);
   // A saved source the project doesn't list (e.g. typed earlier) opens in typing mode so it stays visible.
-  const [typingSource, setTypingSource] = createSignal(s.fields.source !== "" && !storyFields().some((field) => field.referenceName === s.fields.source));
+  const [typingSource, setTypingSource] = createSignal(s.fields.source !== "" && !parentFields().some((field) => field.referenceName === s.fields.source));
   const conversion = () => buildConversion(s.fields);
   const table = () => conversion()?.table ?? {};
-  /** The source field's allowed values when it is a grounded picklist; these replace free text wherever a Story Estimate is entered. */
+  /** The source field's allowed values when it is a grounded picklist; these replace free text wherever a Parent Estimate is entered. */
   const sourceValues = () => (sourceField()?.isPicklist ? sourceField()?.allowedValues ?? [] : []);
   const pickListValues = () => (s.fields.conversionKind === "table" ? sourceValues() : []);
   const uncovered = () => pickListValues().filter((value) => !Object.hasOwn(table(), value) && !coveredByMultiplier(value));
@@ -74,7 +74,7 @@ export function EstimationSection(props: {
   const addRow = (key = "") => change("tableRows", [...s.fields.tableRows, { key, hours: "" }]);
   const removeRow = (index: number) => change("tableRows", s.fields.tableRows.filter((_, i) => i !== index));
   const policy = (): Policy => s.fields.ifParentHasNoEstimation || "warn";
-  /** Values a Story Estimate can take here: the picklist when grounded, otherwise the table being edited. */
+  /** Values a Parent Estimate can take here: the picklist when grounded, otherwise the table being edited. */
   const estimateChoices = () => (sourceValues().length ? sourceValues() : Object.keys(table()));
   const rowValueOptions = (current: string) => {
     const used = new Set(s.fields.tableRows.map((row) => row.key.trim()).filter((key) => key !== current));
@@ -85,12 +85,12 @@ export function EstimationSection(props: {
 
   return (
     <div class="pl-3.5">
-      <Stage n={1} title="Read the Story Estimate" hint="Which Story field holds the size.">
+      <Stage n={1} title="Read the Parent Estimate" hint="Which Parent field holds the size.">
         <Show
           when={connected()}
           fallback={
             <TextField
-              label="Story field reference name" schemaPath="estimation.source"
+              label="Parent field reference name" schemaPath="estimation.source"
               value={s.fields.source}
               placeholder="Platform default, or e.g. Custom.TShirtSize"
               onInput={(v) => change("source", v)}
@@ -102,7 +102,7 @@ export function EstimationSection(props: {
             fallback={
               <div class="space-y-1">
                 <TextField
-                  label="Story field reference name" schemaPath="estimation.source"
+                  label="Parent field reference name" schemaPath="estimation.source"
                   value={s.fields.source}
                   placeholder="e.g. Custom.TShirtSize"
                   onInput={(v) => change("source", v)}
@@ -115,11 +115,11 @@ export function EstimationSection(props: {
           >
             <div class="space-y-1">
               <SearchableSelectField
-                label="Story field" schemaPath="estimation.source"
+                label="Parent field" schemaPath="estimation.source"
                 value={s.fields.source}
                 options={[
                   { value: "", label: "Platform default", description: "Story Points → Effort → Size" },
-                  ...storyFields().map((field) => ({
+                  ...parentFields().map((field) => ({
                     value: field.referenceName,
                     label: field.name,
                     description: field.isPicklist && field.allowedValues?.length
@@ -158,7 +158,7 @@ export function EstimationSection(props: {
         <div class="mt-4 space-y-4">
           <Show when={s.fields.conversionKind === "factor"}>
             <div class="max-w-xs">
-              <TextField label="Hours per unit of Story Estimate" schemaPath="estimation.conversion.factor" value={s.fields.factor} error={s.errors.factor} placeholder="e.g. 4" onInput={(v) => change("factor", v)} />
+              <TextField label="Hours per unit of Parent Estimate" schemaPath="estimation.conversion.factor" value={s.fields.factor} error={s.errors.factor} placeholder="e.g. 4" onInput={(v) => change("factor", v)} />
             </div>
           </Show>
           <Show when={s.fields.conversionKind === "table"}>
@@ -185,11 +185,11 @@ export function EstimationSection(props: {
                         <td class="py-1.5 pr-2">
                           <Show
                             when={sourceValues().length > 0}
-                            fallback={<input aria-label="Story Estimate value" class={`ui-input !w-28${s.errors[`tableRows.${index()}.key`] ? " ui-input--error" : ""}`} value={row.key} onInput={(e) => setRow(index(), "key", e.currentTarget.value)} />}
+                            fallback={<input aria-label="Parent Estimate value" class={`ui-input !w-28${s.errors[`tableRows.${index()}.key`] ? " ui-input--error" : ""}`} value={row.key} onInput={(e) => setRow(index(), "key", e.currentTarget.value)} />}
                           >
                             <div class="w-36">
                               <SelectField
-                                label="Story Estimate value"
+                                label="Parent Estimate value"
                                 hideLabel
                                 placeholder="Choose a value"
                                 value={row.key}
@@ -222,7 +222,7 @@ export function EstimationSection(props: {
                       <tr class="border-t border-dashed border-amber-300">
                         <td class="py-2 pl-2 font-semibold text-amber-800 dark:text-amber-200">{value}</td>
                         <td colspan="3" class="py-2 text-sm text-amber-800 dark:text-amber-200">
-                          No conversion: Stories sized {value} get blank estimates.{" "}
+                          No conversion: Parent Work Items sized {value} get blank estimates.{" "}
                           <button type="button" class="font-semibold underline" onClick={() => addRow(value)}>Add hours</button>
                         </td>
                       </tr>
@@ -299,15 +299,15 @@ export function EstimationSection(props: {
         <WriteTarget store={s} basicInfo={props.basicInfo} grounding={props.grounding} />
       </Stage>
 
-      <Stage n={4} title="When a Story's estimate can't be used" hint="Missing, or not covered by the conversion.">
+      <Stage n={4} title="When a Parent's estimate can't be used" hint="Missing, or not covered by the conversion.">
         <div class="flex flex-wrap items-start gap-4">
           <Segmented<Policy>
-            label="When a Story's estimate can't be used" schemaPath="estimation.ifParentHasNoEstimation"
+            label="When a Parent's estimate can't be used" schemaPath="estimation.ifParentHasNoEstimation"
             hideLabel
             value={policy()}
             options={[
               { value: "warn", label: "Blank estimates + warning" },
-              { value: "skip", label: "Skip the Story" },
+              { value: "skip", label: "Skip the Parent Work Item" },
               { value: "use-default", label: "Assume a default" },
             ]}
             onChange={(v) => change("ifParentHasNoEstimation", v === "warn" ? "" : v)}
@@ -318,7 +318,7 @@ export function EstimationSection(props: {
                 when={estimateChoices().length > 0}
                 fallback={
                   <TextField
-                    label="Default Story Estimate" schemaPath="estimation.defaultParentEstimation"
+                    label="Default Parent Estimate" schemaPath="estimation.defaultParentEstimation"
                     value={s.fields.defaultParentEstimation}
                     error={s.errors.defaultParentEstimation}
                     placeholder="e.g. 5 or M"
@@ -327,7 +327,7 @@ export function EstimationSection(props: {
                 }
               >
                 <SelectField
-                  label="Default Story Estimate" schemaPath="estimation.defaultParentEstimation"
+                  label="Default Parent Estimate" schemaPath="estimation.defaultParentEstimation"
                   value={s.fields.defaultParentEstimation}
                   error={s.errors.defaultParentEstimation}
                   placeholder="Choose a value"
@@ -405,7 +405,7 @@ function WorkedExample(props: {
   tasks: TasksStore;
   unit: string;
   conversion: ReturnType<typeof buildConversion>;
-  /** Grounded Story Estimate values to pick a sample from; free text when empty. */
+  /** Grounded Parent Estimate values to pick a sample from; free text when empty. */
   choices: string[];
 }) {
   const s = props.store;
@@ -435,11 +435,11 @@ function WorkedExample(props: {
         <span class="text-xs font-bold uppercase tracking-widest text-slate-400">Worked example</span>
         <Show
           when={props.choices.length > 0}
-          fallback={<input aria-label="Sample Story Estimate" class="ui-input !w-24" value={value()} onInput={(e) => setSample(e.currentTarget.value)} />}
+          fallback={<input aria-label="Sample Parent Estimate" class="ui-input !w-24" value={value()} onInput={(e) => setSample(e.currentTarget.value)} />}
         >
           <div class="w-32">
             <SelectField
-              label="Sample Story Estimate"
+              label="Sample Parent Estimate"
               hideLabel
               value={value()}
               options={props.choices.map((choice) => ({ value: choice, label: choice }))}
@@ -447,17 +447,17 @@ function WorkedExample(props: {
             />
           </div>
         </Show>
-        <span class="text-xs text-slate-500">sample Story Estimate</span>
+        <span class="text-xs text-slate-500">sample Parent Estimate</span>
       </div>
-      <Show when={tasks().length > 0} fallback={<p class="text-slate-500">Add tasks with an estimation percentage to see how a Story's estimate is split.</p>}>
+      <Show when={tasks().length > 0} fallback={<p class="text-slate-500">Add tasks with an estimation percentage to see how a Parent's estimate is split.</p>}>
         {(() => {
           const r = result();
-          if (r.kind === "skipped") return <p class="text-amber-800 dark:text-amber-200">“{value()}” can't be converted, so this Story would be skipped.</p>;
+          if (r.kind === "skipped") return <p class="text-amber-800 dark:text-amber-200">“{value()}” can't be converted, so this Parent Work Item would be skipped.</p>;
           if (r.kind === "blank") return <p class="text-amber-800 dark:text-amber-200">“{value()}” can't be converted, so tasks would be created with blank estimates.</p>;
           return (
             <>
-              <Show when={r.usedDefault}><p class="text-amber-800 dark:text-amber-200">“{value()}” can't be converted, so the default Story Estimate is used.</p></Show>
-              <p class="font-semibold">Story total: {formatEstimateValue(r.total)}{props.unit}</p>
+              <Show when={r.usedDefault}><p class="text-amber-800 dark:text-amber-200">“{value()}” can't be converted, so the default Parent Estimate is used.</p></Show>
+              <p class="font-semibold">Parent Work Item total: {formatEstimateValue(r.total)}{props.unit}</p>
               <ul class="space-y-0.5">
                 <For each={r.tasks}>
                   {(task) => (

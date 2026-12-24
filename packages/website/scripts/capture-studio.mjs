@@ -6,12 +6,12 @@ import { resolveResponse } from "./capture-protocol.mjs";
 
 const source = fileURLToPath(new URL("../../atomize-core/catalog/templates/backend-api.atomize.yaml", import.meta.url));
 const { template } = await new TemplateLibrary().loadSource(source);
-const story = { estimation: 8, type: "User Story" };
+const parent = { estimation: 8, type: "User Story" };
 const data = {
   catalog: [{ name: "backend-api", displayName: template.name, description: template.description, kind: "template", ref: "template:backend-api", scope: "builtin", content: template }],
   inspect: inspectTemplate(template),
-  preview: runPreview(template, JSON.stringify(story)),
-  stories: [
+  preview: runPreview(template, JSON.stringify(parent)),
+  parents: [
     { id: "1201", title: "Add password reset", type: "User Story", state: "Active", areaPath: "Website" },
     { id: "1202", title: "Export account data", type: "User Story", state: "Active", areaPath: "Website" },
     { id: "1203", title: "Rate-limit sign-in attempts", type: "User Story", state: "New", areaPath: "Website" },
@@ -74,18 +74,18 @@ try {
       if (command === 'connection_list_profiles') return sessionStorage.getItem('atomize-docs-profiles') ? data.profiles : [];
       if (command === 'catalog_list_items') return data.catalog;
       if (command === 'grounding_load' && args.profile === 'contoso-web') return { workItemTypes: ['User Story'], teams: ['Web Team'], areaPaths: ['Website'], iterationPaths: ['Website'] };
-      if (command === 'generate_query_stories' && args.source === 'template:backend-api') return { stories: data.stories };
+      if (command === 'generate_query_parents' && args.source === 'template:backend-api') return { parents: data.parents };
       if (command === 'generate_run' && args.source === 'template:backend-api') {
-        // The capture stops at confirmation; anything other than a dry run of the two picked Stories is a script error.
-        if (args.dryRun !== true || args.scope?.kind !== 'stories' || args.scope.storyIds.join() !== '1201,1202') throw Error('Screenshot run must be the documented dry run');
+        // The capture stops at confirmation; anything other than a dry run of the two picked Parent Work Items is a script error.
+        if (args.dryRun !== true || args.scope?.kind !== 'Parent Work Items' || args.scope.parentIds.join() !== '1201,1202') throw Error('Screenshot run must be the documented dry run');
         // atomize-core's dry-run shape: planned Tasks are reported as tasksCalculated and nothing as created.
-        const results = data.stories.slice(0, 2).map(story => ({ story, success: true, tasksCreated: [], estimateUnit: data.preview.estimateUnit, tasksCalculated: data.preview.tasks.map(task => ({ title: task.title, estimation: task.estimation })) }));
-        return { report: { storiesProcessed: 2, storiesSuccess: 2, storiesFailed: 0, tasksCreated: 0, tasksCalculated: results.length * data.preview.tasks.length, results } };
+        const results = data.parents.slice(0, 2).map(parent => ({ parent, success: true, tasksCreated: [], estimateUnit: data.preview.estimateUnit, tasksCalculated: data.preview.tasks.map(task => ({ title: task.title, estimation: task.estimation })) }));
+        return { report: { parentsProcessed: 2, parentsSuccess: 2, parentsFailed: 0, tasksCreated: 0, tasksCalculated: results.length * data.preview.tasks.length, results } };
       }
       if (command === 'preview_inspect' && args.source === 'template:backend-api') return data.inspect;
-      if (command === 'preview_mock_story' && args.source === 'template:backend-api') {
-        const story = JSON.parse(args.mockStory);
-        if(story.estimation !== 8 || story.type !== 'User Story') throw Error('Screenshot inputs do not match the documented Mock Story');
+      if (command === 'preview_mock_parent' && args.source === 'template:backend-api') {
+        const parent = JSON.parse(args.mockParent);
+        if(parent.estimation !== 8 || parent.type !== 'User Story') throw Error('Screenshot inputs do not match the documented Mock Parent');
         return data.preview;
       }
       throw Error('Unexpected screenshot IPC command: ' + command);
@@ -117,9 +117,9 @@ async function captureFlow(mode) {
   await evaluate(`document.querySelector('button[aria-label="Generate"]').click()`);
   await waitFor(`[...document.querySelectorAll('button')].some(button => button.textContent.includes('Backend API Development'))`);
   await evaluate(`[...document.querySelectorAll('button')].find(button => button.textContent.includes('Backend API Development')).click()`);
-  await waitFor(`document.body.innerText.includes('Mock Story inputs')`);
+  await waitFor(`document.body.innerText.includes('Mock Parent inputs')`);
   await evaluate(`(() => {
-    const values = ${JSON.stringify(story)};
+    const values = ${JSON.stringify(parent)};
     for(const label of document.querySelectorAll('label')) {
       const name = label.firstChild?.textContent.trim();
       if(!(name in values)) continue;
@@ -128,7 +128,7 @@ async function captureFlow(mode) {
     }
     [...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Run Mock Preview').click();
   })()`);
-  await waitFor(`document.body.innerText.includes('Define API Behavior: Mock Story') && document.body.innerText.includes('3 tasks')`);
+  await waitFor(`document.body.innerText.includes('Define API Behavior: Mock Parent') && document.body.innerText.includes('3 tasks')`);
   await capture(`mock-preview-${mode}`);
 }
 
@@ -174,17 +174,17 @@ async function captureLiveConfirmation(mode) {
   await clickButton("Backend API Development");
   await waitFor(hasButton("Live"));
   await clickButton("🚀 Live");
-  await waitFor(hasButton("Browse Stories"));
-  await clickButton("Browse Stories");
+  await waitFor(hasButton("Browse Parent Work Items"));
+  await clickButton("Browse Parent Work Items");
   await waitFor(`document.body.innerText.includes('Export account data')`);
   await evaluate(`(() => {
     for (const label of document.querySelectorAll('label')) if (/^(1201|1202) ·/.test(label.innerText.trim())) label.querySelector('input').click();
   })()`);
   await waitFor(`document.body.innerText.includes('2 selected')`);
   await clickButton("Continue →");
-  await waitFor(`document.body.innerText.includes('DRY RUN: nothing has been created yet') && document.body.innerText.includes('2 Stories · 6 Tasks total')`);
+  await waitFor(`document.body.innerText.includes('DRY RUN: nothing has been created yet') && document.body.innerText.includes('2 Parent Work Items · 6 Tasks total')`);
   await clickButton("Continue to Execute");
-  await waitFor(`document.body.textContent.includes('Live Execution Confirmation') && document.body.textContent.includes('2 Stories selected')`);
+  await waitFor(`document.body.textContent.includes('Live Execution Confirmation') && document.body.textContent.includes('2 Parent Work Items selected')`);
   await capture(`live-execution-confirmation-${mode}`);
   await evaluate(`sessionStorage.removeItem('atomize-docs-profiles')`);
 }

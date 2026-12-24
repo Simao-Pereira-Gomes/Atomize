@@ -12,7 +12,7 @@ Each workflow starts with the VS Code steps and gives the CLI equivalent. Connec
 
 ## Generate from the CLI
 
-Run a dry run against real Stories, then create Tasks after confirming: see [Generate Tasks from the CLI](/cli/generate/).
+Run a dry run against real Parent Work Items, then create Tasks after confirming: see [Generate Tasks from the CLI](/cli/generate/).
 
 <!-- atomize:include workflow-customize -->
 

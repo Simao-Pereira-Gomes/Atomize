@@ -9,30 +9,32 @@ For surface-specific language, see [CONTEXT-MAP.md](CONTEXT-MAP.md).
 **Work Item**:
 A platform-tracked planning item that Atomize can read, create, or link.
 
-**Story**:
-A Work Item selected as the parent for generated Tasks.
+**Parent Work Item**:
+A Work Item of any type (User Story, Bug, Spike, ...) selected as the parent for generated Tasks. "Parent" is the short form in compounds, such as Parent Estimate.
+_Avoid_: "Story" for this; a Story is only the platform type that carries that name, such as User Story.
 
 **Task**:
 A child Work Item produced from a Template task definition. A definition usually produces one Task, but a repeating definition produces several identical Tasks, each titled with its position.
 
 **Template**:
-A YAML-defined task breakdown recipe for matching Stories.
+A YAML-defined task breakdown recipe for matching Parent Work Items.
 
-**Story Estimate**:
-The size recorded on a Story, in the Story's own unit: points, a t-shirt size, hours, or any other scale the platform process uses.
-_Avoid_: "story points" when referring to the Story Estimate generically; points are only one possible unit.
+**Parent Estimate**:
+The size recorded on a Parent Work Item, in its own unit: points, a t-shirt size, hours, or any other scale the platform process uses.
+_Avoid_: "Story Estimate"; "story points" when referring to the Parent Estimate generically, since points are only one possible unit.
 
 **Task Estimate**:
-The effort assigned to a generated Task, in the Task's own unit (typically hours). Derived by converting the Story Estimate and distributing it across Tasks by percentage.
+The effort assigned to a generated Task, in the Task's own unit (typically hours). Derived by converting the Parent Estimate and distributing it across Tasks by percentage.
 
 **Estimation Conversion**:
-The rule that translates a Story Estimate into the Task's unit before distribution. Either a factor (a numeric multiplier, e.g. 1 point = 4 hours) or a table (a value-by-value mapping, e.g. L = 5 hours, also used for non-linear numeric scales). With no Estimation Conversion the Story Estimate is used one-to-one. A table may opt into multiplier values, where a number in front of a table value scales it (0.3XL = 0.3 × XL). A Story Estimate a table does not cover, exactly or as such a multiple, is never guessed.
+The rule that translates a Parent Estimate into the Task's unit before distribution. Either a factor (a numeric multiplier, e.g. 1 point = 4 hours) or a table (a value-by-value mapping, e.g. L = 5 hours, also used for non-linear numeric scales). With no Estimation Conversion the Parent Estimate is used one-to-one. A table may opt into multiplier values, where a number in front of a table value scales it (0.3XL = 0.3 × XL). A Parent Estimate a table does not cover, exactly or as such a multiple, is never guessed.
 
-**Unresolvable Story Estimate**:
-A Story Estimate that is missing or that the Estimation Conversion cannot translate. By default the Story's Tasks are still generated with their Task Estimates left blank (never zero) and a warning is reported; a Template may instead opt to skip the Story entirely or fall back to a default Story Estimate.
+**Unresolvable Parent Estimate**:
+A Parent Estimate that is missing or that the Estimation Conversion cannot translate. By default the Parent Work Item's Tasks are still generated with their Task Estimates left blank (never zero) and a warning is reported; a Template may instead opt to skip the Parent Work Item entirely or fall back to a default Parent Estimate.
+_Avoid_: "Unresolvable Story Estimate".
 
 **Estimation Field Mapping**:
-Which Story field supplies the Story Estimate, which child Work Item type the Tasks are created as, and which Task fields receive the Task Estimate. Each Platform Adapter supplies a default for its platform; a Template may override it using that platform's own field names.
+Which Parent field supplies the Parent Estimate, which child Work Item type the Tasks are created as, and which Task fields receive the Task Estimate. Each Platform Adapter supplies a default for its platform; a Template may override it using that platform's own field names.
 
 **Format Version**:
 The edition of the Atomize schema a Template or Mixin file follows, declared by `formatVersion`. A file without one is format 1.0.
@@ -50,7 +52,7 @@ Values a Template or Mixin declares once and applies to each of its Tasks: tags 
 _Avoid_: "template tags" for Task Defaults tags; a Template's top-level tags are Catalog discovery tags and never reach a Task.
 
 **Template Set**:
-An ordered list of Templates used together in one Generation Run: each Story is assigned to the first Template in the list whose filter it matches, and Stories matching more than one are reported as overlaps. A Template Set is itself a Catalog item.
+An ordered list of Templates used together in one Generation Run: each Parent Work Item is assigned to the first Template in the list whose filter it matches, and Parent Work Items matching more than one are reported as overlaps. A Template Set is itself a Catalog item.
 _Avoid_: "template group" or "bundle".
 
 **Mixin**:
@@ -103,30 +105,31 @@ The prose guide to how Atomize YAML Files behave: composition, interpolation, co
 **Platform Adapter**:
 A concrete adapter that lets Atomize read, create, and link Work Items on a work-tracking platform.
 
-**Mock Story**:
-A user-supplied JSON object of Story field values (using Work Item property names) used to simulate Task generation without a platform connection. Required fields (`id`, `title`, `type`, `state`) are silently defaulted if omitted.
+**Mock Parent**:
+A user-supplied JSON object of Parent Work Item field values (using Work Item property names) used to simulate Task generation without a platform connection. Required fields (`id`, `title`, `type`, `state`) are silently defaulted if omitted.
+_Avoid_: "Mock Story".
 
 **Mock Preview**:
-Offline Task generation evaluated against a Mock Story. Produces a resolved Task list (including skipped conditional Tasks and estimation breakdowns) without querying or creating Work Items on any platform.
+Offline Task generation evaluated against a Mock Parent. Produces a resolved Task list (including skipped conditional Tasks and estimation breakdowns) without querying or creating Work Items on any platform.
 
 **Live Preview**:
-Task generation dry-run evaluated against a real Story fetched from a Platform Adapter. Produces a resolved Task list without creating Work Items on any platform.
+Task generation dry-run evaluated against a real Parent Work Item fetched from a Platform Adapter. Produces a resolved Task list without creating Work Items on any platform.
 _Avoid_: "live run": Live Preview never creates Tasks.
 
 **Generation Run**:
-One confirmed execution of a Template or Template Set against a set of Stories, from confirmation until it completes, stops or fails.
+One confirmed execution of a Template or Template Set against a set of Parent Work Items, from confirmation until it completes, stops or fails.
 _Avoid_: calling a dry run, Live Preview or Mock Preview a Generation Run; none of them creates Tasks.
 
-**Partly Created Story**:
-A Story that a Generation Run stopped part-way through (cancelled, or given up after its stall deadline): some of its planned Tasks exist and the rest were never created. `excludeIfHasTasks` still skips it, since it has child Tasks, so finishing it takes a Resume.
-_Avoid_: "failed Story": nothing failed, the run stopped; a Story whose children were made by hand or by an older Template is not a Partly Created Story just because its children differ from the plan.
+**Partly Created Parent**:
+A Parent Work Item that a Generation Run stopped part-way through (cancelled, or given up after its stall deadline): some of its planned Tasks exist and the rest were never created. `excludeIfHasTasks` still skips it, since it has child Tasks, so finishing it takes a Resume.
+_Avoid_: "Partly Created Story"; "failed Parent": nothing failed, the run stopped; a Parent Work Item whose children were made by hand or by an older Template is not a Partly Created Parent just because its children differ from the plan.
 
 **Resume**:
-Finishing named Partly Created Stories: Atomize plans each Story's Tasks again from the Story as it is now and creates only the planned Tasks whose title isn't already among the Story's child Tasks of the Template's Task type. It never updates or deletes a child, and it only applies to Stories the user names, never to a whole filter.
-_Avoid_: "retry", which reruns a failed Story from scratch; "rebalance": a Resume keeps the estimates the plan gives the new Tasks.
+Finishing named Partly Created Parents: Atomize plans each Parent's Tasks again from the Parent Work Item as it is now and creates only the planned Tasks whose title isn't already among the Parent's child Tasks of the Template's Task type. It never updates or deletes a child, and it only applies to Parent Work Items the user names, never to a whole filter.
+_Avoid_: "retry", which reruns a failed Parent from scratch; "rebalance": a Resume keeps the estimates the plan gives the new Tasks.
 
 **Plan Drift**:
-The difference between a Story's existing Atomize-created Tasks and the plan Atomize would make for it today: a changed Story Estimate, a newer Template Revision, or missing or extra Tasks. Plan Drift is only reported, never corrected automatically.
+The difference between a Parent Work Item's existing Atomize-created Tasks and the plan Atomize would make for it today: a changed Parent Estimate, a newer Template Revision, or missing or extra Tasks. Plan Drift is only reported, never corrected automatically.
 _Avoid_: "drift" alone, or "out of sync".
 
 **Undo**:
@@ -162,13 +165,13 @@ _Avoid_: treating Project Reference Documents as automatically sent; they are a 
 **Document Grounding**:
 Grounding drawn from one or more Reference Documents. Unlike Project Grounding it needs no Connection Profile when the documents are local files, and it may accompany either AI action.
 
-**Story Browser**:
-The surface for finding and selecting one or more Stories from a platform, shared in behaviour by every Atomize surface that asks the user to pick Stories. It opens on a default list suited to the task at hand (for generation, open Stories without Tasks in the team's current and next sprint, of the Template's Work Item types) and can switch to a Story Search; Story IDs can always be entered directly.
-_Avoid_: asking users to type Story IDs blind where a Story Browser can be offered.
+**Work Item Browser**:
+The surface for finding and selecting one or more Parent Work Items from a platform, shared in behaviour by every Atomize surface that asks the user to pick them. It opens on a default list suited to the task at hand (for generation, open Work Items without Tasks in the team's current and next sprint, of the Template's Work Item types) and can switch to a Work Item Search; Work Item IDs can always be entered directly.
+_Avoid_: "Story Browser"; asking users to type Work Item IDs blind where a Work Item Browser can be offered.
 
-**Story Search**:
-A Template-independent query for Stories: free text matched against a Story's ID or title, narrowed by Work Item type, state, area path, and iteration. A Story Search is never part of a Template and is distinct from a Template's filter.
-_Avoid_: calling it a filter; "filter" refers to the Template's own selection criteria.
+**Work Item Search**:
+A Template-independent query for Parent Work Items: free text matched against a Work Item's ID or title, narrowed by Work Item type, state, area path, and iteration. A Work Item Search is never part of a Template and is distinct from a Template's filter.
+_Avoid_: "Story Search"; calling it a filter; "filter" refers to the Template's own selection criteria.
 
 **Grounded Draft**:
 An AI draft or improvement produced with Grounding.

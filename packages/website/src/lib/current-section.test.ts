@@ -40,14 +40,14 @@ test("scrolling through the end of the CLI reference highlights every final sect
   for (let distance = 800; distance >= 0; distance -= 100) {
     const offset = 800 - distance;
     const positions = [
-      { id: "no-matching-stories-found", top: 140 - offset },
+      { id: "no-matching-parent-work-items-found", top: 140 - offset },
       { id: "ai-template-generation-fails", top: 420 - offset },
       { id: "enable-debug-logging", top: 760 - offset },
     ];
     const id = currentSection(positions, readingLineFor(96, 800, distance), distance === 0);
     if (id) seen.add(id);
   }
-  expect([...seen]).toEqual(["no-matching-stories-found", "ai-template-generation-fails", "enable-debug-logging"]);
+  expect([...seen]).toEqual(["no-matching-parent-work-items-found", "ai-template-generation-fails", "enable-debug-logging"]);
 });
 
 test("a page that scrolls less than a screen moves the reading line over its whole scroll range", () => {

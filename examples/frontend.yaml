@@ -111,5 +111,5 @@ validation:
 metadata:
   category: "Frontend Development"
   estimationGuidelines: |
-    Best for stories sized 3-8 points.
+    Best for Parent Work Items sized 3-8 points.
     Complex UIs with animations may need additional tasks.

@@ -12,9 +12,9 @@ const event: TelemetryEventInput = {
 	mode: "dry-run",
 	output: "human",
 	continueOnError: false,
-	storyCount: 2,
+	parentCount: 2,
 	taskCount: 6,
-	failedStoryCount: 0,
+	failedParentCount: 0,
 };
 
 let dir: string;
@@ -100,7 +100,7 @@ describe("when enabled", () => {
 			$geoip_disable: true,
 			surface: "cli",
 			action: "generate",
-			storyCount: 2,
+			parentCount: 2,
 		});
 		expect(body.properties.anonymousId).toBeUndefined();
 	});
@@ -108,7 +108,7 @@ describe("when enabled", () => {
 	test("drops an event that fails the schema instead of sending it", async () => {
 		setConsent(true, { path: consentPath });
 		const { client, fetchMock } = setup();
-		client.track({ ...event, storyCount: -1 } as TelemetryEventInput);
+		client.track({ ...event, parentCount: -1 } as TelemetryEventInput);
 		client.track({ ...event, mode: "free text" } as unknown as TelemetryEventInput);
 		await client.flush(50);
 		expect(fetchMock).not.toHaveBeenCalled();

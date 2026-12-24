@@ -25,12 +25,12 @@ import {
 
 const output = createCommandOutput(resolveCommandOutputPolicy({}));
 
-/** Known story fields a condition clause can reference, with human-readable labels. */
-const STORY_FIELDS: Array<{ label: string; value: string }> = [
+/** Known parent fields a condition clause can reference, with human-readable labels. */
+const PARENT_FIELDS: Array<{ label: string; value: string }> = [
   { label: "Tags (array)", value: "tags" },
   { label: "Title", value: "title" },
   { label: "State", value: "state" },
-  { label: "Story Estimate (raw value, e.g. points or size)", value: "estimation" },
+  { label: "Parent Estimate (raw value, e.g. points or size)", value: "estimation" },
   { label: "Priority", value: "priority" },
   { label: "Description", value: "description" },
   { label: "Assigned To", value: "assignedTo" },
@@ -78,7 +78,7 @@ const OPERATORS: Record<OperatorSet, Array<{ label: string; value: string }>> = 
   ],
 };
 
-const STORY_FIELD_OPERATOR_SET: Record<string, OperatorSet> = {
+const PARENT_FIELD_OPERATOR_SET: Record<string, OperatorSet> = {
   tags:        "array",
   estimation:  "number",
   priority:    "number",
@@ -108,15 +108,15 @@ function operatorSetForSchema(schema: ADoFieldSchema): OperatorSet {
  * Interactively build a single Condition clause or compound condition.
  * Called recursively for compound conditions.
  *
- * @param storyFieldSchemas  Live ADO field schemas for the parent story WIT.
+ * @param parentFieldSchemas  Live ADO field schemas for the Parent Work Item WIT.
  *   Used to power the autocomplete picker and type-aware value prompts for
  *   the custom-field branch.  Pass an empty array when no schemas are available
  *   (e.g. no WIT was selected); the picker will fall back to free-text entry.
  */
-async function buildConditionNode(storyFieldSchemas: ADoFieldSchema[]): Promise<Condition> {
+async function buildConditionNode(parentFieldSchemas: ADoFieldSchema[]): Promise<Condition> {
   const conditionOptions = [
-    { label: "Story field  (tags, state, estimation, …)", value: "field" },
-    ...(hasPickableFields(storyFieldSchemas)
+    { label: "Parent field  (tags, state, estimation, …)", value: "field" },
+    ...(hasPickableFields(parentFieldSchemas)
       ? [{ label: "Custom ADO field", value: "customField" }]
       : []),
     { label: "ALL must be true  (AND)", value: "all" },
@@ -133,15 +133,15 @@ async function buildConditionNode(storyFieldSchemas: ADoFieldSchema[]): Promise<
   if (type === "field") {
     const field = assertNotCancelled(
       await select({
-        message: "Story field:",
-        options: STORY_FIELDS,
+        message: "Parent field:",
+        options: PARENT_FIELDS,
       }),
     ) as string;
 
     const operator = assertNotCancelled(
       await select({
         message: "Operator:",
-        options: OPERATORS[STORY_FIELD_OPERATOR_SET[field] ?? "string"],
+        options: OPERATORS[PARENT_FIELD_OPERATOR_SET[field] ?? "string"],
       }),
     ) as string;
 
@@ -164,8 +164,8 @@ async function buildConditionNode(storyFieldSchemas: ADoFieldSchema[]): Promise<
   }
 
   if (type === "customField") {
-    const fieldSchema = await pickFieldOnline(storyFieldSchemas);
-    if (!fieldSchema) return buildConditionNode(storyFieldSchemas); // unreachable in practice
+    const fieldSchema = await pickFieldOnline(parentFieldSchemas);
+    if (!fieldSchema) return buildConditionNode(parentFieldSchemas); // unreachable in practice
 
     const operator = assertNotCancelled(
       await select({
@@ -196,7 +196,7 @@ async function buildConditionNode(storyFieldSchemas: ADoFieldSchema[]): Promise<
           ? "  Add the second clause:"
           : `  Clause #${clauses.length + 1}:`,
     );
-    clauses.push(await buildConditionNode(storyFieldSchemas));
+    clauses.push(await buildConditionNode(parentFieldSchemas));
 
     if (clauses.length < 2) {
       // Need at least 2 clauses for a compound condition
@@ -217,7 +217,7 @@ async function buildConditionNode(storyFieldSchemas: ADoFieldSchema[]): Promise<
  */
 export async function configureBasicTaskInfo(
   isFirstTask: boolean,
-  storyFieldSchemas: ADoFieldSchema[],
+  parentFieldSchemas: ADoFieldSchema[],
   defaults?: TaskDefinition,
 ): Promise<
   Pick<
@@ -271,13 +271,13 @@ export async function configureBasicTaskInfo(
   const conditionalPercents = await promptOptionalFeature<
     EstimationPercentCondition[]
   >(
-    "Add conditional percentages (override based on story conditions)",
+    "Add conditional percentages (override based on Parent Work Item conditions)",
     async () =>
       promptMultipleItems<EstimationPercentCondition>(
         "conditional percentage",
         async (index) => {
           output.print(`  Configure condition #${index}:`);
-          const condition = await buildConditionNode(storyFieldSchemas);
+          const condition = await buildConditionNode(parentFieldSchemas);
           const percentRaw = assertNotCancelled(
             await text({
               message: `Percentage for condition #${index} (0-100):`,
@@ -409,7 +409,7 @@ export async function configureTaskTags(defaults?: string[]): Promise<string[] |
  * When `defaults` is supplied repeat, dependsOn and priority are pre-filled.
  */
 export async function configureAdvancedTaskOptions(
-  storyFieldSchemas: ADoFieldSchema[],
+  parentFieldSchemas: ADoFieldSchema[],
   defaults?: TaskDefinition,
 ): Promise<Pick<TaskDefinition, "repeat" | "dependsOn" | "condition" | "priority">> {
   const repeatRaw = assertNotCancelled(
@@ -441,7 +441,7 @@ export async function configureAdvancedTaskOptions(
 
   let condition: Condition | undefined;
   if (addCondition) {
-    condition = await buildConditionNode(storyFieldSchemas);
+    condition = await buildConditionNode(parentFieldSchemas);
   }
 
   const priorityRaw = assertNotCancelled(
@@ -472,11 +472,11 @@ export async function buildTaskDefinition(
   isFirstTask: boolean,
   includeAdvanced: boolean,
   fieldSchemas: ADoFieldSchema[],
-  storyFieldSchemas: ADoFieldSchema[],
+  parentFieldSchemas: ADoFieldSchema[],
   defaults?: TaskDefinition,
   taskDefaults?: TaskDefaults,
 ): Promise<TaskDefinition> {
-  const basic = await configureBasicTaskInfo(isFirstTask, storyFieldSchemas, defaults);
+  const basic = await configureBasicTaskInfo(isFirstTask, parentFieldSchemas, defaults);
 
   const taskDef: TaskDefinition = {
     id: basic.id,
@@ -506,14 +506,14 @@ export async function buildTaskDefinition(
     if (tags) {
       taskDef.tags = tags;
     }
-    const advanced = await configureAdvancedTaskOptions(storyFieldSchemas, defaults);
+    const advanced = await configureAdvancedTaskOptions(parentFieldSchemas, defaults);
     Object.assign(taskDef, advanced);
   } else if (defaults?.repeat !== undefined) {
     // Skipping the advanced options must not quietly turn a repeated task back into one Task.
     taskDef.repeat = defaults.repeat;
   }
 
-  const customFields = await configureCustomFields(fieldSchemas, storyFieldSchemas);
+  const customFields = await configureCustomFields(fieldSchemas, parentFieldSchemas);
   if (Object.keys(customFields).length > 0) {
     taskDef.customFields = customFields;
   }

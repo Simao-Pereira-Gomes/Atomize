@@ -11,31 +11,31 @@ const template = (name: string, tasks: TaskTemplate["tasks"]): TaskTemplate => (
   tasks,
 });
 
-describe("Resume uses the Template recorded on a Story's Tasks", () => {
+describe("Resume uses the Template recorded on a Parent's Tasks", () => {
   let platform: MockPlatformAdapter;
   beforeEach(async () => {
     platform = new MockPlatformAdapter();
     await platform.authenticate();
-    // The Mock adapter's Stories are static; show the Tasks it has created as their children, as a real platform does.
+    // The Mock adapter's Parent Work Items are static; show the Tasks it has created as their children, as a real platform does.
     const query = platform.queryWorkItems.bind(platform);
     platform.queryWorkItems = async (filter, options) =>
-      await Promise.all((await query(filter, options)).map(async (story) => ({ ...story, children: await platform.getChildren(story.id) })));
+      await Promise.all((await query(filter, options)).map(async (parent) => ({ ...parent, children: await platform.getChildren(parent.id) })));
   });
 
-  const generate = (story: string, name: string, source?: { kind: "catalog"; ref: string }) =>
+  const generate = (parent: string, name: string, source?: { kind: "catalog"; ref: string }) =>
     new Atomizer(platform).atomize(template(name, [{ title: `${name} task`, estimationPercent: 100 }]), {
-      storyIds: [story],
+      parentIds: [parent],
       ...(source ? { templateSource: source } : {}),
     });
   const resolve = (ids: string[], canResolve?: (ref: string) => Promise<boolean>) => resolveRecordedTemplate(platform, ids, { canResolve });
 
-  test("resolves the Catalog Template when every named Story records the same one", async () => {
+  test("resolves the Catalog Template when every named Parent Work Item records the same one", async () => {
     await generate("STORY-001", "Backend", { kind: "catalog", ref: "backend-api" });
     await generate("STORY-002", "Backend", { kind: "catalog", ref: "backend-api" });
     expect(await resolve(["STORY-001", "STORY-002"])).toEqual({ ok: true, ref: "template:backend-api" });
   });
 
-  test("refuses when the Stories record different Templates", async () => {
+  test("refuses when the Parent Work Items record different Templates", async () => {
     await generate("STORY-001", "Backend", { kind: "catalog", ref: "backend-api" });
     await generate("STORY-002", "Frontend", { kind: "catalog", ref: "frontend" });
     const result = await resolve(["STORY-001", "STORY-002"]);
@@ -57,18 +57,18 @@ describe("Resume uses the Template recorded on a Story's Tasks", () => {
     expect(!result.ok && result.message).toContain("gone");
   });
 
-  test("refuses when a Story records no marker at all", async () => {
+  test("refuses when a Parent Work Item records no marker at all", async () => {
     const result = await resolve(["STORY-003"]);
     expect(result.ok).toBe(false);
     expect(!result.ok && result.message).toContain("STORY-003");
   });
 
-  test("a named Template that differs from the recorded one resumes with a warning per Story", async () => {
+  test("a named Template that differs from the recorded one resumes with a warning per Parent", async () => {
     await generate("STORY-001", "Backend", { kind: "catalog", ref: "backend-api" });
     await generate("STORY-002", "Backend", { kind: "catalog", ref: "backend-api" });
     const report = await new Atomizer(platform).atomize(
       template("Frontend", [{ title: "Frontend task", estimationPercent: 50 }, { title: "Extra", estimationPercent: 50 }]),
-      { storyIds: ["STORY-001", "STORY-002"], resume: true, templateSource: { kind: "catalog", ref: "frontend" } },
+      { parentIds: ["STORY-001", "STORY-002"], resume: true, templateSource: { kind: "catalog", ref: "frontend" } },
     );
     expect(report.tasksCreated).toBe(4);
     const warned = report.warnings.filter((w) => w.includes("backend-api"));
@@ -78,11 +78,11 @@ describe("Resume uses the Template recorded on a Story's Tasks", () => {
     expect(report.templateWarnings).toEqual(warned);
   });
 
-  test("no warning when the named Template is the recorded one, or a Story records nothing", async () => {
+  test("no warning when the named Template is the recorded one, or a Parent Work Item records nothing", async () => {
     await generate("STORY-001", "Backend", { kind: "catalog", ref: "backend-api" });
     const report = await new Atomizer(platform).atomize(
       template("Backend", [{ title: "Backend task", estimationPercent: 50 }, { title: "Extra", estimationPercent: 50 }]),
-      { storyIds: ["STORY-001", "STORY-003"], resume: true, templateSource: { kind: "catalog", ref: "backend-api" } },
+      { parentIds: ["STORY-001", "STORY-003"], resume: true, templateSource: { kind: "catalog", ref: "backend-api" } },
     );
     expect(report.warnings.filter((w) => w.includes("recorded"))).toEqual([]);
   });

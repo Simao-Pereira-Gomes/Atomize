@@ -51,14 +51,14 @@ const SCENARIOS = [
 	},
 	{
 		name: 'Atomize project',
-		files: { 'templates/story.atomize.yaml': readFileSync(join(packageDir, 'e2e/fixtures/workspace/templates/valid.atomize.yaml'), 'utf8') },
+		files: { 'templates/parent.atomize.yaml': readFileSync(join(packageDir, 'e2e/fixtures/workspace/templates/valid.atomize.yaml'), 'utf8') },
 	},
 	// Runs a command twice after startup settles. The first run includes loading whatever the command
 	// needs on demand; the second is the warm cost, so first minus second is the lazy-load cost.
 	...['atomize.showResolvedTemplate', 'atomize.openSchemaReference'].map(command => ({
 		name: `Atomize project, first ${command}`,
-		files: { 'templates/story.atomize.yaml': readFileSync(join(packageDir, 'e2e/fixtures/workspace/templates/valid.atomize.yaml'), 'utf8') },
-		openFile: 'templates/story.atomize.yaml',
+		files: { 'templates/parent.atomize.yaml': readFileSync(join(packageDir, 'e2e/fixtures/workspace/templates/valid.atomize.yaml'), 'utf8') },
+		openFile: 'templates/parent.atomize.yaml',
 		command,
 	})),
 ];

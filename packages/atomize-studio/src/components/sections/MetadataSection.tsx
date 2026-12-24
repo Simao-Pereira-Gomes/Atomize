@@ -8,7 +8,7 @@ export function MetadataSection(props: { store: MetadataStore }) {
       <TextareaField
         label="Estimation guidelines" schemaPath="metadata.estimationGuidelines" value={s.fields.estimationGuidelines}
         onInput={(v) => s.set("estimationGuidelines", v)}
-        placeholder="Guidance on how to estimate stories before using this template…"
+        placeholder="Guidance on how to estimate Parent Work Items before using this template…"
       />
       <TextareaField
         label="Template notes" schemaPath="metadata.notes" value={s.fields.notes}

@@ -72,7 +72,7 @@ export default defineConfig({
       ] },
       { label: "Templates", items: [
         { label: "Template structure", slug: "reference/templates" },
-        { label: "Choose Stories with filters", slug: "reference/templates/filter" },
+        { label: "Choose Parent Work Items with filters", slug: "reference/templates/filter" },
         { label: "Define Tasks", slug: "reference/templates/tasks" },
         { label: "Add conditions", slug: "reference/templates/conditions" },
         { label: "Estimate Tasks", slug: "reference/templates/estimation" },

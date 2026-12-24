@@ -1,13 +1,13 @@
-# T-shirt sized Stories, read from a custom picklist field.
+# T-shirt sized Parent Work Items, read from a custom picklist field.
 #
-# `source` names the Story field that holds the size. When it is set, Atomize
+# `source` names the Parent field that holds the size. When it is set, Atomize
 # reads only that field (no fallback to story points). The conversion table
 # turns each size into hours; with `multipliers` a value like 0.3XL means
 # 0.3 × the XL hours. Validate online (`--profile`) to check the table covers
 # every value of the picklist.
 #
-#   L Story → 20 hours → Build 60% = 12 h, Test 25% = 5 h, ...
-#   0.5XL Story → 0.5 × 40 = 20 hours
+#   L Parent Work Item → 20 hours → Build 60% = 12 h, Test 25% = 5 h, ...
+#   0.5XL Parent Work Item → 0.5 × 40 = 20 hours
 formatVersion: "1.0"
 name: "T-shirt Size Estimation"
 description: "Estimates tasks from a T-shirt size field (XS–XL), including fractional sizes such as 0.5XL."
@@ -20,12 +20,12 @@ filter:
 
 tasks:
   - id: "build"
-    title: "Build: ${story.title}"
+    title: "Build: ${parent.title}"
     estimationPercent: 60
     activity: "Development"
 
   - id: "test"
-    title: "Test: ${story.title}"
+    title: "Test: ${parent.title}"
     estimationPercent: 25
     activity: "Testing"
     dependsOn: ["build"]
@@ -63,5 +63,5 @@ estimation:
     multipliers: true             # also accept 0.3XL, 0.5L, ...
   rounding: "nearest"
   minimumTaskEstimate: 0.5
-  ifParentHasNoEstimation: "use-default"  # unsized Stories...
+  ifParentHasNoEstimation: "use-default"  # unsized Parent Work Items...
   defaultParentEstimation: "M"            # ...are treated as M (8 h)

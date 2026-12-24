@@ -12,9 +12,9 @@ import { authFailureDetail } from '../profiles/auth-failure.js';
 import type { CredentialResolver } from '../profiles/credential-resolver.js';
 import { pickProfile } from '../profiles/profile-picker.js';
 import type { ProfileStore } from '../profiles/profile-store.js';
-import { browseStories, prepareTemplateStoryBrowser, type StoryPick } from '../stories/story-browser.js';
-import { parseStoryIds } from '../stories/story-browser-model.js';
 import { type Ending, telemetry } from '../telemetry/extension-telemetry.js';
+import { browseWorkItems, type ParentPick, prepareTemplateWorkItemBrowser } from '../work-items/work-item-browser.js';
+import { parseParentIds } from '../work-items/work-item-browser-model.js';
 import type { GenerateReport } from './generate-html.js';
 import {
 	renderGenerateBlocked,
@@ -31,15 +31,15 @@ interface SwitchModeMessage { type: 'switchMode'; mode: 'default' | 'compact'; }
 interface CreateTasksMessage { type: 'createTasks'; continueOnError: boolean; }
 interface ManageProfilesMessage { type: 'manageProfiles'; }
 interface OpenLinkMessage { type: 'openLink'; url: string; }
-/** Finish these Partly Created Stories: a resume dry run of them. */
-interface FinishStoriesMessage { type: 'finishStories'; storyIds: string[]; }
-/** Stop the live run: no new Story or Task starts, and the result shows what was done. */
+/** Finish these Partly Created Parents: a resume dry run of them. */
+interface FinishParentsMessage { type: 'finishParents'; parentIds: string[]; }
+/** Stop the live run: no new Parent Work Item or Task starts, and the result shows what was done. */
 interface CancelRunMessage { type: 'cancelRun'; }
-/** Run the dry run again with the same profile, Stories, and Finish setting. */
+/** Run the dry run again with the same profile, Parent Work Items, and Finish setting. */
 interface RerunDryRunMessage { type: 'rerunDryRun'; }
 /** Open Undo, previewing this panel's finished run. */
 interface UndoRunMessage { type: 'undoRun'; }
-type WebviewMessage = SwitchModeMessage | CreateTasksMessage | ManageProfilesMessage | OpenLinkMessage | FinishStoriesMessage | CancelRunMessage | RerunDryRunMessage | UndoRunMessage;
+type WebviewMessage = SwitchModeMessage | CreateTasksMessage | ManageProfilesMessage | OpenLinkMessage | FinishParentsMessage | CancelRunMessage | RerunDryRunMessage | UndoRunMessage;
 
 type GenerateOutcome = { report: AtomizationReport } | { error: 'auth' | 'blocked'; detail: string };
 
@@ -51,7 +51,7 @@ async function runAtomize(
 	credentialResolver: CredentialResolver,
 	profile: string,
 	fileUri: vscode.Uri,
-	options: { dryRun: boolean; continueOnError?: boolean; storyIds?: string[]; resume?: boolean; signal?: AbortSignal; onProgress?: (event: ProgressEvent) => void },
+	options: { dryRun: boolean; continueOnError?: boolean; parentIds?: string[]; resume?: boolean; signal?: AbortSignal; onProgress?: (event: ProgressEvent) => void },
 ): Promise<GenerateOutcome> {
 	const startedAt = Date.now();
 	try {
@@ -81,35 +81,35 @@ function reportGenerationRun(
 		mode: options.dryRun ? 'dry-run' as const : 'execute' as const,
 		output: 'human' as const,
 		continueOnError: options.continueOnError === true,
-		storyCount: clampCount(report?.storiesProcessed ?? 0),
+		parentCount: clampCount(report?.parentsProcessed ?? 0),
 		taskCount: clampCount((options.dryRun ? report?.tasksCalculated : report?.tasksCreated) ?? 0),
-		failedStoryCount: clampCount(report?.storiesFailed ?? 0),
+		failedParentCount: clampCount(report?.parentsFailed ?? 0),
 	};
 	const ending: Ending = report
 		? report.stopped
 			? report.stopped.reason === 'timedOut' ? { outcome: 'failure', errorCategory: 'timeout' } : { outcome: 'cancelled' }
-			: report.storiesFailed > 0 ? { outcome: 'failure' } : { outcome: 'success' }
+			: report.parentsFailed > 0 ? { outcome: 'failure' } : { outcome: 'success' }
 		: { error };
 	if (options.resume) telemetry.finished('generate.resume', props, ending, startedAt);
 	else telemetry.finished('generate', props, ending, startedAt);
 }
 
-type GenerateScope = 'filter' | 'stories';
+type GenerateScope = 'filter' | 'parents';
 type ScopeItem = vscode.QuickPickItem & { scope: GenerateScope };
 
 /** The scope chosen last in this VS Code session, offered first next time. */
 let lastScope: GenerateScope = 'filter';
 
-/** Asks whether to run on every Story the Template's filter matches or on Stories the user picks. */
+/** Asks whether to run on every Parent Work Item the Template's filter matches or on Parent Work Items the user picks. */
 function pickGenerateScope(): Promise<GenerateScope | undefined> {
 	return new Promise(resolve => {
 		const items: ScopeItem[] = [
-			{ scope: 'filter', label: "$(filter) Use the Template's filter", detail: 'Dry run on every Story the Template matches.' },
-			{ scope: 'stories', label: '$(checklist) Pick Stories…', detail: 'Choose Stories in the Story Browser, or finish ones a stopped run left partly created.' },
+			{ scope: 'filter', label: "$(filter) Use the Template's filter", detail: 'Dry run on every Parent Work Item the Template matches.' },
+			{ scope: 'parents', label: '$(checklist) Pick Parent Work Items…', detail: 'Choose Parent Work Items in the Work Item Browser, or finish ones a stopped run left partly created.' },
 		];
 		const picker = vscode.window.createQuickPick<ScopeItem>();
 		picker.title = 'Atomize: Generate';
-		picker.placeholder = 'Which Stories should this run use?';
+		picker.placeholder = 'Which Parent Work Items should this run use?';
 		picker.items = items;
 		picker.activeItems = items.filter(item => item.scope === lastScope);
 		let settled = false;
@@ -129,42 +129,42 @@ function pickGenerateScope(): Promise<GenerateScope | undefined> {
 	});
 }
 
-/** Typed Story IDs, when the Story Browser can't load; the dry run then reports why. */
-async function enterGenerateStoryIds(): Promise<string[] | undefined> {
+/** Typed Parent IDs, when the Work Item Browser can't load; the dry run then reports why. */
+async function enterGenerateParentIds(): Promise<string[] | undefined> {
 	const value = await vscode.window.showInputBox({
 		title: 'Atomize: Generate',
-		prompt: 'Story IDs, separated by commas or spaces',
+		prompt: 'Parent IDs, separated by commas or spaces',
 		placeHolder: '123, 456',
 		validateInput: (input): string | undefined => {
-			const parsed = parseStoryIds(input);
+			const parsed = parseParentIds(input);
 			return 'error' in parsed ? parsed.error : undefined;
 		},
 	});
 	if (value === undefined) return undefined;
-	const parsed = parseStoryIds(value);
+	const parsed = parseParentIds(value);
 	return 'ids' in parsed ? parsed.ids : undefined;
 }
 
 /**
- * Asks for the run's scope: the Template's filter (no Story IDs), or at least one Story picked in
- * the Story Browser, whose Finish toggle makes the run a Resume. Resolves undefined when dismissed.
+ * Asks for the run's scope: the Template's filter (no Parent IDs), or at least one Parent Work Item picked in
+ * the Work Item Browser, whose Finish toggle makes the run a Resume. Resolves undefined when dismissed.
  */
-async function pickGenerateStories(credentialResolver: CredentialResolver, profile: string, fileUri: vscode.Uri): Promise<StoryPick | undefined> {
+async function pickGenerateParents(credentialResolver: CredentialResolver, profile: string, fileUri: vscode.Uri): Promise<ParentPick | undefined> {
 	const scope = await pickGenerateScope();
 	if (scope === undefined) return undefined;
 	if (scope === 'filter') return { ids: [], resume: false };
-	const source = await prepareTemplateStoryBrowser(credentialResolver, profile, fileUri);
+	const source = await prepareTemplateWorkItemBrowser(credentialResolver, profile, fileUri);
 	if (!source) {
-		const ids = await enterGenerateStoryIds();
+		const ids = await enterGenerateParentIds();
 		return ids ? { ids, resume: false } : undefined;
 	}
-	return browseStories({
+	return browseWorkItems({
 		...source,
 		title: 'Atomize: Generate',
 		canPickMany: true,
 		requirePick: true,
-		placeholder: 'Tick the Stories to generate for.',
-		finish: { placeholder: 'Tick the Stories to finish: only the Tasks each one is missing are created.' },
+		placeholder: 'Tick the Parent Work Items to generate for.',
+		finish: { placeholder: 'Tick the Parent Work Items to finish: only the Tasks each one is missing are created.' },
 	});
 }
 
@@ -175,12 +175,12 @@ export class GeneratePanel {
 	private _fileUri: vscode.Uri;
 	private _mode: 'default' | 'compact';
 	private _profile: string;
-	private _storyIds: string[] | undefined;
+	private _parentIds: string[] | undefined;
 	private _dryRunReport: GenerateReport | undefined;
 	private _execReport: GenerateReport | undefined;
 	private _continueOnError: boolean = false;
 	private _isExecuting: boolean = false;
-	/** Finishing Partly Created Stories: only the Tasks each one is missing are created. */
+	/** Finishing Partly Created Parents: only the Tasks each one is missing are created. */
 	private _resume: boolean = false;
 	/** Cancels the live run in progress, if any. */
 	private _liveRun: AbortController | undefined;
@@ -200,13 +200,13 @@ export class GeneratePanel {
 		private readonly _store: ProfileStore,
 		mode: 'default' | 'compact',
 		profile: string,
-		storyIds: string[] | undefined,
+		parentIds: string[] | undefined,
 	) {
 		this._panel = panel;
 		this._fileUri = fileUri;
 		this._mode = mode;
 		this._profile = profile;
-		this._storyIds = storyIds;
+		this._parentIds = parentIds;
 
 		const saves = vscode.workspace.onDidSaveTextDocument(doc => this._onDocumentSaved(doc));
 		panel.onDidDispose(() => {
@@ -228,12 +228,12 @@ export class GeneratePanel {
 		const profile = await pickProfile(store, credentialResolver, { title: 'Atomize: Generate', allowOffline: false, defaultProfile });
 		if (profile == null) return;
 
-		const pick = await pickGenerateStories(credentialResolver, profile, fileUri);
+		const pick = await pickGenerateParents(credentialResolver, profile, fileUri);
 		if (pick === undefined) return;
-		// A resume finishes only the Stories named; there is no filter-wide resume.
+		// A resume finishes only the Parent Work Items named; there is no filter-wide resume.
 		const resume = pick.resume;
 		if (resume && pick.ids.length === 0) return;
-		const storyIds = pick.ids.length > 0 ? pick.ids : undefined;
+		const parentIds = pick.ids.length > 0 ? pick.ids : undefined;
 
 		const fileName = basename(fileUri.fsPath);
 
@@ -243,7 +243,7 @@ export class GeneratePanel {
 			inst._fileUri = fileUri;
 			inst._mode = mode;
 			inst._profile = profile;
-			inst._storyIds = storyIds;
+			inst._parentIds = parentIds;
 			inst._dryRunReport = undefined;
 			inst._execReport = undefined;
 			inst._continueOnError = false;
@@ -259,7 +259,7 @@ export class GeneratePanel {
 				{ viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
 				{ enableScripts: true, retainContextWhenHidden: true },
 			);
-			panel = new GeneratePanel(webviewPanel, fileUri, credentialResolver, store, mode, profile, storyIds);
+			panel = new GeneratePanel(webviewPanel, fileUri, credentialResolver, store, mode, profile, parentIds);
 			panel._resume = resume;
 			GeneratePanel._instance = panel;
 		}
@@ -278,9 +278,9 @@ export class GeneratePanel {
 	private _renderDryRun(report: GenerateReport): void {
 		const fileName = basename(this._fileUri.fsPath);
 		const options = { stale: this._stale };
-		this._panel.webview.html = report.tasksSkipped > 0 || report.storiesFailed > 0
-			? renderGenerateDryWarnings(report, this._mode, fileName, this._profile, this._storyIds, options)
-			: renderGenerateDrySuccess(report, this._mode, fileName, this._profile, this._storyIds, options);
+		this._panel.webview.html = report.tasksSkipped > 0 || report.parentsFailed > 0
+			? renderGenerateDryWarnings(report, this._mode, fileName, this._profile, this._parentIds, options)
+			: renderGenerateDrySuccess(report, this._mode, fileName, this._profile, this._parentIds, options);
 	}
 
 	private async _runDryRun(): Promise<void> {
@@ -289,11 +289,11 @@ export class GeneratePanel {
 		this._stale = false;
 		try {
 			const fileName = basename(this._fileUri.fsPath);
-			this._panel.webview.html = renderGenerateLoading(fileName, this._profile, this._storyIds);
+			this._panel.webview.html = renderGenerateLoading(fileName, this._profile, this._parentIds);
 
 			const outcome = await runAtomize(this._credentialResolver, this._profile, this._fileUri, {
 				dryRun: true,
-				storyIds: this._storyIds,
+				parentIds: this._parentIds,
 				...(this._resume ? { resume: true } : {}),
 			});
 
@@ -303,7 +303,7 @@ export class GeneratePanel {
 					outcome.error === 'auth' ? outcome.detail : (outcome.detail || 'Check that the template file is valid.'),
 					fileName,
 					this._profile,
-					this._storyIds,
+					this._parentIds,
 				);
 				return;
 			}
@@ -313,40 +313,40 @@ export class GeneratePanel {
 			this._panel.title = `Atomize: ${fileName} (Generate)`;
 
 			if (report.stopped) {
-				this._panel.webview.html = renderGenerateBlocked('exec-error', report.stopped.message, fileName, this._profile, this._storyIds);
+				this._panel.webview.html = renderGenerateBlocked('exec-error', report.stopped.message, fileName, this._profile, this._parentIds);
 				return;
 			}
 
-			if (report.storiesProcessed === 0) {
+			if (report.parentsProcessed === 0) {
 				const partlyCreated = (report.partlyCreated ?? []).length > 0;
 				const noMatchMsg = partlyCreated
-					? 'Every matching Story already has Tasks, so excludeIfHasTasks skipped them all. The Stories below look partly created: finish them to create only their missing Tasks.'
-					: this._storyIds
-						? `None of the specified story IDs were found, or all were excluded by the template's excludeIfHasTasks filter. Verify the IDs are correct and accessible via the "${this._profile}" profile.`
+					? 'Every matching Parent Work Item already has Tasks, so excludeIfHasTasks skipped them all. The Parent Work Items below look partly created: finish them to create only their missing Tasks.'
+					: this._parentIds
+						? `None of the specified parent IDs were found, or all were excluded by the template's excludeIfHasTasks filter. Verify the IDs are correct and accessible via the "${this._profile}" profile.`
 						: 'The filter returned no work items. Check your YAML filter conditions and verify the profile has access to the configured project.';
-				this._panel.webview.html = renderGenerateBlocked('no-matches', noMatchMsg, fileName, this._profile, this._storyIds, report);
+				this._panel.webview.html = renderGenerateBlocked('no-matches', noMatchMsg, fileName, this._profile, this._parentIds, report);
 				return;
 			}
 
 			if (report.tasksCalculated === 0 && this._resume) {
 				this._panel.webview.html = renderGenerateBlocked(
 					'no-tasks',
-					'Every planned Task already exists on these Stories, so there is nothing to finish.',
+					'Every planned Task already exists on these Parent Work Items, so there is nothing to finish.',
 					fileName,
 					this._profile,
-					this._storyIds,
+					this._parentIds,
 				);
 				return;
 			}
 
 			if (report.tasksCalculated === 0) {
-				const n = report.storiesProcessed;
+				const n = report.parentsProcessed;
 				this._panel.webview.html = renderGenerateBlocked(
 					'no-tasks',
-					`${n} ${n === 1 ? 'story' : 'stories'} matched but all tasks were filtered out by template conditions. Review your template conditions and re-run.`,
+					`${n} ${n === 1 ? 'Parent Work Item' : 'Parent Work Items'} matched but all tasks were filtered out by template conditions. Review your template conditions and re-run.`,
 					fileName,
 					this._profile,
-					this._storyIds,
+					this._parentIds,
 					report,
 				);
 				return;
@@ -368,20 +368,20 @@ export class GeneratePanel {
 		try {
 			const fileName = basename(this._fileUri.fsPath);
 			this._panel.title = `Atomize: ${fileName} (Generate · Creating…)`;
-			this._panel.webview.html = renderGenerateLiveRunning(dryReport, fileName, this._profile, this._storyIds);
+			this._panel.webview.html = renderGenerateLiveRunning(dryReport, fileName, this._profile, this._parentIds);
 
 			const outcome = await runAtomize(this._credentialResolver, this._profile, this._fileUri, {
 				dryRun: false,
 				continueOnError: this._continueOnError,
-				storyIds: previewedStoryIds(this._storyIds, dryReport),
+				parentIds: previewedParentIds(this._parentIds, dryReport),
 				...(this._resume ? { resume: true } : {}),
 				signal: liveRun.signal,
 				onProgress: event => {
-					if (event.type !== 'story_complete' && event.type !== 'story_error') return;
+					if (event.type !== 'parent_complete' && event.type !== 'parent_error') return;
 					this._panel.webview.postMessage({
 						type: 'liveProgress',
-						storiesCompleted: event.completedStories,
-						totalStories: event.totalStories,
+						parentsCompleted: event.completedParents,
+						totalParents: event.totalParents,
 						tasksCreated: event.tasksCreated,
 					});
 				},
@@ -395,12 +395,12 @@ export class GeneratePanel {
 					outcome.error === 'auth' ? outcome.detail : (outcome.detail || 'Error during task creation.'),
 					fileName,
 					this._profile,
-					this._storyIds,
+					this._parentIds,
 				);
 				return;
 			}
 
-			// A run on the Template's filter fetches only the previewed Stories live, so the partly
+			// A run on the Template's filter fetches only the previewed Parent Work Items live, so the partly
 			// created ones its dry run found and skipped come from the dry run.
 			const liveReport = outcome.report as GenerateReport;
 			const execReport = (liveReport.partlyCreated ?? []).length > 0
@@ -442,16 +442,16 @@ export class GeneratePanel {
 			if (this._dryRunReport) this._renderDryRun(this._dryRunReport);
 		} else if (message.type === 'createTasks') {
 			const report = this._dryRunReport;
-			if (!report || report.storiesFailed > 0 || report.tasksCalculated === 0 || this._stale || this._isExecuting) return;
+			if (!report || report.parentsFailed > 0 || report.tasksCalculated === 0 || this._stale || this._isExecuting) return;
 
 			this._continueOnError = message.continueOnError;
 
 			const nTasks = report.tasksCalculated;
-			const nStories = report.storiesSuccess;
+			const nParents = report.parentsSuccess;
 			const coeNote = this._continueOnError ? '\n\nContinue on task failure is enabled: if a task fails to create, remaining tasks will still be attempted.' : '';
 
 			const confirmed = await vscode.window.showInformationMessage(
-				`Create ${nTasks} task${nTasks === 1 ? '' : 's'} for ${nStories} ${nStories === 1 ? 'story' : 'stories'} using profile "${this._profile}"?${coeNote}`,
+				`Create ${nTasks} task${nTasks === 1 ? '' : 's'} for ${nParents} ${nParents === 1 ? 'Parent Work Item' : 'Parent Work Items'} using profile "${this._profile}"?${coeNote}`,
 				{ modal: true },
 				'Create Tasks',
 			);
@@ -468,9 +468,9 @@ export class GeneratePanel {
 			this._execReport = undefined;
 			this._continueOnError = false;
 			await this._runDryRun();
-		} else if (message.type === 'finishStories') {
-			if (this._isExecuting || !Array.isArray(message.storyIds) || message.storyIds.length === 0) return;
-			this._storyIds = message.storyIds.filter((id): id is string => typeof id === 'string');
+		} else if (message.type === 'finishParents') {
+			if (this._isExecuting || !Array.isArray(message.parentIds) || message.parentIds.length === 0) return;
+			this._parentIds = message.parentIds.filter((id): id is string => typeof id === 'string');
 			this._resume = true;
 			this._dryRunReport = undefined;
 			this._execReport = undefined;
@@ -496,9 +496,9 @@ export class GeneratePanel {
 	}
 
 	private _renderLiveResult(dryReport: GenerateReport, execReport: GenerateReport, fileName: string): string {
-		if (execReport.stopped) return renderGenerateLiveStopped(dryReport, execReport, this._mode, fileName, this._profile, this._storyIds, { canUndo: this._canUndo });
-		if (execReport.storiesFailed > 0) return renderGenerateLivePartial(dryReport, execReport, this._mode, fileName, this._profile, this._storyIds, { canUndo: this._canUndo });
-		return renderGenerateLiveSuccess(dryReport, execReport, this._mode, fileName, this._profile, this._storyIds, { canUndo: this._canUndo });
+		if (execReport.stopped) return renderGenerateLiveStopped(dryReport, execReport, this._mode, fileName, this._profile, this._parentIds, { canUndo: this._canUndo });
+		if (execReport.parentsFailed > 0) return renderGenerateLivePartial(dryReport, execReport, this._mode, fileName, this._profile, this._parentIds, { canUndo: this._canUndo });
+		return renderGenerateLiveSuccess(dryReport, execReport, this._mode, fileName, this._profile, this._parentIds, { canUndo: this._canUndo });
 	}
 
 	static dispose(): void {
@@ -507,11 +507,11 @@ export class GeneratePanel {
 }
 
 /**
- * The Stories a live run creates Tasks for: the ones picked, or, for a run on the Template's filter,
- * exactly the Stories the dry run previewed. Querying the filter again could match Stories nobody
+ * The Parent Work Items a live run creates Tasks for: the ones picked, or, for a run on the Template's filter,
+ * exactly the Parent Work Items the dry run previewed. Querying the filter again could match Parent Work Items nobody
  * previewed.
  */
-export function previewedStoryIds(picked: string[] | undefined, dryReport: GenerateReport): string[] | undefined {
+export function previewedParentIds(picked: string[] | undefined, dryReport: GenerateReport): string[] | undefined {
 	if (picked && picked.length > 0) return picked;
-	return dryReport.results.map(result => result.story.id);
+	return dryReport.results.map(result => result.parent.id);
 }

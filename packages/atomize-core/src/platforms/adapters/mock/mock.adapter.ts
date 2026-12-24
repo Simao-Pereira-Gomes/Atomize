@@ -14,14 +14,14 @@ import type {
   WikiInfo,
 } from "../../interfaces/platform.interface";
 import type { CreateTasksOptions, QueryWorkItemsOptions } from "../../interfaces/platform-capabilities";
-import type { StorySearch } from "../../interfaces/story-search.interface";
+import type { WorkItemSearch } from "../../interfaces/work-item-search.interface";
 import type { TaskRevision, UndoPlatform } from "../../interfaces/undo-platform";
 import type {
   TaskDefinition,
   WorkItem,
 } from "../../interfaces/work-item.interface";
-import { getMockStoryById, mockUserStories } from "./mock-data";
-import { MOCK_ESTIMATION_DEFAULTS } from "./mock-story.platform";
+import { getMockParentById, mockUserStories } from "./mock-data";
+import { MOCK_ESTIMATION_DEFAULTS } from "./mock-parent.platform";
 
 export { MOCK_ESTIMATION_DEFAULTS };
 
@@ -35,8 +35,8 @@ const MOCK_CLOSED_STATES = ["Closed", "Done", "Removed"];
 export const MOCK_WIKI_PAGES: Record<string, Record<string, string>> = {
   "Team.wiki": {
     "/Process": "# Process\n\nSee the pages below.",
-    "/Process/How we work": "# How we work\n\nEvery Story gets a code review and a test Task.",
-    "/Process/Sizing": "# Sizing\n\nWe estimate Tasks in hours; reviews are 10% of the Story.",
+    "/Process/How we work": "# How we work\n\nEvery Parent Work Item gets a code review and a test Task.",
+    "/Process/Sizing": "# Sizing\n\nWe estimate Tasks in hours; reviews are 10% of the Parent Work Item.",
   },
 };
 
@@ -229,13 +229,13 @@ export class MockPlatformAdapter implements IPlatformAdapter, UndoPlatform {
     return results;
   }
 
-  /** Shows the Tasks created through this adapter as children of their Stories, as a real platform does. */
-  private withCreatedTasks(stories: WorkItem[]): WorkItem[] {
-    return stories.map((story) => {
-      const created = this.createdTasks.filter((task) => task.parentId === story.id);
-      if (created.length === 0) return story;
-      const children = [...(story.children ?? []), ...created];
-      return { ...story, children, childCount: children.length };
+  /** Shows the Tasks created through this adapter as children of their Parent Work Items, as a real platform does. */
+  private withCreatedTasks(parents: WorkItem[]): WorkItem[] {
+    return parents.map((parent) => {
+      const created = this.createdTasks.filter((task) => task.parentId === parent.id);
+      if (created.length === 0) return parent;
+      const children = [...(parent.children ?? []), ...created];
+      return { ...parent, children, childCount: children.length };
     });
   }
 
@@ -250,7 +250,7 @@ export class MockPlatformAdapter implements IPlatformAdapter, UndoPlatform {
     // Simulate network delay
     await this.delay(100);
 
-    const item = getMockStoryById(id);
+    const item = getMockParentById(id);
 
     if (!item) {
       logger.warn(`MockPlatform: Work item ${id} not found`);
@@ -423,9 +423,9 @@ export class MockPlatformAdapter implements IPlatformAdapter, UndoPlatform {
   }
 
   /**
-   * Run a Story Search over the mock Stories, newest first
+   * Run a Work Item Search over the sample Work Items, newest first
    */
-  async searchStories(search: StorySearch): Promise<WorkItem[]> {
+  async searchWorkItems(search: WorkItemSearch): Promise<WorkItem[]> {
     this.ensureAuthenticated();
     await this.delay(50);
 

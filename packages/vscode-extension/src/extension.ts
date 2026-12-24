@@ -304,7 +304,7 @@ export function activate(ctx: vscode.ExtensionContext): void {
 			});
 		}),
 
-		vscode.commands.registerCommand('atomize.preview', telemetry.instrument('preview', { variant: 'mock-story' }, async (run, uri?: vscode.Uri) => {
+		vscode.commands.registerCommand('atomize.preview', telemetry.instrument('preview', { variant: 'mock-parent' }, async (run, uri?: vscode.Uri) => {
 			const doc = uri
 				? vscode.workspace.textDocuments.find(d => d.uri.toString() === uri.toString())
 				: vscode.window.activeTextEditor?.document;

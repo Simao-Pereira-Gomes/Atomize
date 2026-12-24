@@ -1,7 +1,7 @@
 # Preview Panel test — Custom Fields section
 #
 # Open this file in VS Code and click "Atomize: Preview (Mock)" to test:
-#   • Form: Story Fields section (Estimation) + Custom Fields section (ClientTier, Region)
+#   • Form: Parent Work Item Fields section (Estimation) + Custom Fields section (ClientTier, Region)
 #   • Custom Fields header has the ⓘ "Serialised into customFields" tooltip
 #   • SSO task skipped when ClientTier ≠ "Enterprise"
 #   • Regional tasks skipped when Region ≠ "APAC"

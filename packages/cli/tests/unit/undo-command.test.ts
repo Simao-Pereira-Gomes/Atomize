@@ -26,7 +26,7 @@ describe("atomize undo", () => {
   beforeEach(async () => {
     platform = new MockPlatformAdapter();
     await platform.authenticate();
-    runId = (await new Atomizer(platform).atomize(template, { storyIds: ["STORY-001"] })).runId as string;
+    runId = (await new Atomizer(platform).atomize(template, { parentIds: ["STORY-001"] })).runId as string;
   });
 
   async function undo(options: Partial<UndoCommandOptions>, session: { isTTYSession?: boolean; confirm?: boolean; signal?: AbortSignal } = {}) {
@@ -52,7 +52,7 @@ describe("atomize undo", () => {
     expect(human.text).toContain("Backend API");
 
     const json = JSON.parse((await undo({ json: true })).text);
-    expect(json).toEqual([expect.objectContaining({ runId, taskCount: 2, storyIds: ["STORY-001"] })]);
+    expect(json).toEqual([expect.objectContaining({ runId, taskCount: 2, parentIds: ["STORY-001"] })]);
   });
 
   test("a platform error from listing runs is printed on stderr, stdout stays clean, exit code is a failure", async () => {

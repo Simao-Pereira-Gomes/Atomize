@@ -41,10 +41,10 @@ Schema-backed explanatory text shown by the editor for an Atomize YAML field whi
 VS Code webview panel that drives Task generation from a Template against a live Platform Adapter.
 
 **Mock Preview Panel**:
-VS Code webview panel that drives Mock Preview: shows a dynamic form derived from inspecting the Template's field references, collects a Mock Story, and renders the resolved Task list on submit.
+VS Code webview panel that drives Mock Preview: shows a dynamic form derived from inspecting the Template's field references, collects a Mock Parent, and renders the resolved Task list on submit.
 
 **Live Preview Panel**:
-VS Code webview panel that drives Live Preview: prompts for a Story ID and Connection Profile, then renders the resolved Task list with Story context.
+VS Code webview panel that drives Live Preview: prompts for a Parent ID and Connection Profile, then renders the resolved Task list with Parent context.
 
 **Catalog Browser**:
 A VS Code surface for discovering Templates and Mixins from the Template Library without leaving the editor. It lets users choose Catalog refs such as `template:<name>` and `mixin:<name>` while authoring an Atomize YAML File.

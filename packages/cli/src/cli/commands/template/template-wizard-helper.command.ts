@@ -10,7 +10,7 @@ import {
 import {
   type EstimationConfig,
   type FilterCriteria,
-  isConvertibleStoryEstimate,
+  isConvertibleParentEstimate,
   type Metadata,
   type ValidationConfig,
 } from "@sppg2001/atomize-core/templates/schema";
@@ -719,8 +719,8 @@ async function promptDateFilter(
 }
 
 export interface EstimationWizardContext {
-  /** Fields of the Template's Story type(s); estimate-capable ones are offered as sources. */
-  storyFields?: ADoFieldSchema[];
+  /** Fields of the Template's Parent type(s); estimate-capable ones are offered as sources. */
+  parentFields?: ADoFieldSchema[];
   /** Project work item types, offered for taskType. */
   workItemTypes?: string[];
   /** The platform's default Estimation Field Mapping. */
@@ -737,9 +737,9 @@ export interface EstimationWizardResult {
 const CUSTOM_ENTRY = "__custom__";
 
 /**
- * Configure estimation settings: which Story field supplies the Story Estimate, how it converts
+ * Configure estimation settings: which Parent field supplies the Parent Estimate, how it converts
  * into the Task's unit, where Task Estimates are written, rounding and minimum, and what to do when
- * a Story Estimate cannot be resolved. Keys this step does not manage are kept from `defaults`.
+ * a Parent Estimate cannot be resolved. Keys this step does not manage are kept from `defaults`.
  */
 export async function configureEstimation(
   defaults?: Partial<EstimationConfig>,
@@ -747,7 +747,7 @@ export async function configureEstimation(
   currentTaskType?: string,
 ): Promise<EstimationWizardResult> {
   const source = await promptEstimationSource(defaults?.source, ctx);
-  const sourceField = source ? ctx.storyFields?.find((field) => field.referenceName === source) : undefined;
+  const sourceField = source ? ctx.parentFields?.find((field) => field.referenceName === source) : undefined;
   const conversion = await promptConversion(defaults?.conversion, sourceField);
   const sourceValues = sourceField?.isPicklist ? sourceField.allowedValues ?? [] : [];
   const { taskType, targetFields } = await promptEstimateTarget(currentTaskType, defaults?.targetFields, ctx);
@@ -787,18 +787,18 @@ export async function configureEstimation(
 
   const policy = assertNotCancelled(
     await select({
-      message: "When a Story's estimate is missing or can't be converted:",
+      message: "When a Parent's estimate is missing or can't be converted:",
       options: [
         { label: "Create the tasks with blank estimates and warn", value: "warn" },
-        { label: "Skip the Story", value: "skip" },
-        { label: "Assume a default Story Estimate", value: "use-default" },
+        { label: "Skip the Parent Work Item", value: "skip" },
+        { label: "Assume a default Parent Estimate", value: "use-default" },
       ],
       initialValue: defaults?.ifParentHasNoEstimation ?? "warn",
     }),
   ) as NonNullable<EstimationConfig["ifParentHasNoEstimation"]>;
 
   const defaultParentEstimation =
-    policy === "use-default" ? await promptDefaultStoryEstimate(defaults?.defaultParentEstimation, conversion, sourceValues) : undefined;
+    policy === "use-default" ? await promptDefaultParentEstimate(defaults?.defaultParentEstimation, conversion, sourceValues) : undefined;
 
   const {
     source: _source,
@@ -829,14 +829,14 @@ export async function configureEstimation(
 }
 
 async function promptEstimationSource(current: string | undefined, ctx: EstimationWizardContext): Promise<string | undefined> {
-  const rules = { storyEstimateFields: ctx.defaults?.storyEstimateFields ?? [], nonEstimateFields: ctx.defaults?.nonEstimateFields };
-  const candidates = sortEstimateFields((ctx.storyFields ?? []).filter((field) => isEstimateCapableField(field, rules)));
+  const rules = { parentEstimateFields: ctx.defaults?.parentEstimateFields ?? [], nonEstimateFields: ctx.defaults?.nonEstimateFields };
+  const candidates = sortEstimateFields((ctx.parentFields ?? []).filter((field) => isEstimateCapableField(field, rules)));
 
-  // Connected (Story fields known): always choose from the project, with typing as an explicit last option.
-  if (ctx.storyFields !== undefined) {
+  // Connected (Parent fields known): always choose from the project, with typing as an explicit last option.
+  if (ctx.parentFields !== undefined) {
     const choice = assertNotCancelled(
       await select({
-        message: "Which Story field holds the Story Estimate?",
+        message: "Which Parent field holds the Parent Estimate?",
         options: [
           { label: "Platform default (story points, effort or size)", value: "" },
           ...candidates.map((field) => ({
@@ -854,7 +854,7 @@ async function promptEstimationSource(current: string | undefined, ctx: Estimati
 
   const typed = assertNotCancelled(
     await text({
-      message: "Story field reference name holding the Story Estimate (leave blank for the platform default):",
+      message: "Parent field reference name holding the Parent Estimate (leave blank for the platform default):",
       initialValue: current ?? "",
       validate: (input): string | undefined => (input && input.trim() !== "" ? Validators.fieldReferenceName(input) : undefined),
     }),
@@ -868,7 +868,7 @@ async function promptConversion(
 ): Promise<EstimationConfig["conversion"]> {
   const kind = assertNotCancelled(
     await select({
-      message: "How does the Story Estimate translate into Task hours?",
+      message: "How does the Parent Estimate translate into Task hours?",
       options: [
         { label: "One-to-one (use the number as it is)", value: "none" },
         { label: "A factor (e.g. 1 point = 4 hours)", value: "factor" },
@@ -883,7 +883,7 @@ async function promptConversion(
   if (kind === "factor") {
     const factor = assertNotCancelled(
       await text({
-        message: "Task hours per unit of Story Estimate:",
+        message: "Task hours per unit of Parent Estimate:",
         initialValue: current?.factor !== undefined ? String(current.factor) : "",
         validate: Validators.positiveNumber("Factor"),
       }),
@@ -913,7 +913,7 @@ export function renderConversionTable(
 ): string[] {
   const allowed = source?.allowedValues ?? [];
   const entries = Object.entries(table);
-  const heading = `Conversion table: ${source?.name ?? "Story Estimate"} → hours`;
+  const heading = `Conversion table: ${source?.name ?? "Parent Estimate"} → hours`;
   const lines = [allowed.length ? `${heading}   ${allowed.filter((v) => Object.hasOwn(table, v)).length} of ${allowed.length} values covered` : heading];
   if (entries.length === 0) {
     lines.push("  (no values yet)");
@@ -926,7 +926,7 @@ export function renderConversionTable(
     }
   }
   const missing = allowed.filter((value) => !Object.hasOwn(table, value));
-  if (missing.length) lines.push(`  Missing: ${missing.join(", ")}. Stories with ${missing.length === 1 ? "this value" : "these values"} get blank estimates.`);
+  if (missing.length) lines.push(`  Missing: ${missing.join(", ")}. Parent Work Items with ${missing.length === 1 ? "this value" : "these values"} get blank estimates.`);
   return lines;
 }
 
@@ -991,7 +991,7 @@ async function promptConversionTable(
     if (action === "add") {
       const value = assertNotCancelled(
         await text({
-          message: "Story Estimate value (e.g. XL, or 8 for points):",
+          message: "Parent Estimate value (e.g. XL, or 8 for points):",
           validate: (input): string | undefined => {
             if (!input || input.trim() === "") return "Enter a value";
             if (Object.hasOwn(table, input.trim())) return `"${input.trim()}" is already in the table`;
@@ -1085,20 +1085,20 @@ async function promptEstimateTarget(
   return { ...(keepTaskType ? { taskType } : {}), ...(targetFields.length ? { targetFields } : {}) };
 }
 
-async function promptDefaultStoryEstimate(
+async function promptDefaultParentEstimate(
   current: EstimationConfig["defaultParentEstimation"],
   conversion: EstimationConfig["conversion"],
   sourceValues: string[],
 ): Promise<string | number> {
   // Offer the source picklist's values (or the table's keys) that the conversion can translate.
   const choices = (sourceValues.length ? sourceValues : Object.keys(conversion?.table ?? {})).filter((value) =>
-    isConvertibleStoryEstimate(value, conversion),
+    isConvertibleParentEstimate(value, conversion),
   );
   if (choices.length > 0) {
     const currentValue = current === undefined ? undefined : String(current);
     const choice = assertNotCancelled(
       await select({
-        message: "Default Story Estimate to assume:",
+        message: "Default Parent Estimate to assume:",
         options: [
           ...choices.map((value) => ({ label: value, value })),
           ...(conversion?.multipliers ? [{ label: "Another value (e.g. 0.5L)", value: CUSTOM_ENTRY }] : []),
@@ -1110,11 +1110,11 @@ async function promptDefaultStoryEstimate(
   }
   const typed = assertNotCancelled(
     await text({
-      message: "Default Story Estimate to assume (e.g. 5, or a size like M):",
+      message: "Default Parent Estimate to assume (e.g. 5, or a size like M):",
       initialValue: current !== undefined ? String(current) : "",
       validate: (input): string | undefined => {
-        if (!input || input.trim() === "") return "A default Story Estimate is required";
-        return isConvertibleStoryEstimate(input.trim(), conversion)
+        if (!input || input.trim() === "") return "A default Parent Estimate is required";
+        return isConvertibleParentEstimate(input.trim(), conversion)
           ? undefined
           : conversion?.table
             ? "Must be a value of the conversion table, or a multiple of one"

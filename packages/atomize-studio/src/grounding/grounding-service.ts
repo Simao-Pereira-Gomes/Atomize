@@ -26,15 +26,15 @@ export type GroundedFieldOptions = {
   savedQueries: SavedQuery[];
   taskFields: GroundedTaskField[];
   fieldsByWorkItemType: Record<string, GroundedTaskField[]>;
-  /** Platform estimation defaults and estimate-capable Story fields, for AI drafts and the estimation editor. */
+  /** Platform estimation defaults and estimate-capable Parent fields, for AI drafts and the estimation editor. */
   estimation?: GroundedEstimation;
 };
 
 export type GroundedEstimationField = Pick<GroundedTaskField, "referenceName" | "name" | "type" | "isPicklist" | "allowedValues">;
 
 export type GroundedEstimation = {
-  defaults: { storyEstimateFields: string[]; taskWorkItemType: string; taskEstimateFields: string[]; unitLabel?: string; nonEstimateFields?: string[] };
-  storyEstimateFieldsByWorkItemType: Record<string, GroundedEstimationField[]>;
+  defaults: { parentEstimateFields: string[]; taskWorkItemType: string; taskEstimateFields: string[]; unitLabel?: string; nonEstimateFields?: string[] };
+  parentEstimateFieldsByWorkItemType: Record<string, GroundedEstimationField[]>;
 };
 
 /** Fields that can safely be added through a Template Task's customFields map. */
@@ -63,7 +63,7 @@ export function coerceGroundedTaskValue(field: GroundedTaskField, value: string)
   return value;
 }
 
-/** Fields available to conditions on the selected parent Story work-item types. */
+/** Fields available to conditions on the selected Parent Work Item work-item types. */
 export function conditionFields(options: GroundedFieldOptions | undefined, workItemTypes: string[]): GroundedTaskField[] {
   const types = workItemTypes.length > 0 ? workItemTypes : Object.keys(options?.fieldsByWorkItemType ?? {});
   const typeFields = types.flatMap((type) => options?.fieldsByWorkItemType[type] ?? []);
@@ -110,16 +110,16 @@ function groundedEstimation(value: unknown): GroundedEstimation | undefined {
   if (!isRecord(value) || !isRecord(value.defaults)) return undefined;
   const defaults = value.defaults;
   if (typeof defaults.taskWorkItemType !== "string") return undefined;
-  const rawFields = isRecord(value.storyEstimateFieldsByWorkItemType) ? value.storyEstimateFieldsByWorkItemType : {};
+  const rawFields = isRecord(value.parentEstimateFieldsByWorkItemType) ? value.parentEstimateFieldsByWorkItemType : {};
   return {
     defaults: {
-      storyEstimateFields: strings(defaults.storyEstimateFields),
+      parentEstimateFields: strings(defaults.parentEstimateFields),
       taskWorkItemType: defaults.taskWorkItemType,
       taskEstimateFields: strings(defaults.taskEstimateFields),
       ...(typeof defaults.unitLabel === "string" ? { unitLabel: defaults.unitLabel } : {}),
       ...(strings(defaults.nonEstimateFields).length ? { nonEstimateFields: strings(defaults.nonEstimateFields) } : {}),
     },
-    storyEstimateFieldsByWorkItemType: Object.fromEntries(
+    parentEstimateFieldsByWorkItemType: Object.fromEntries(
       Object.entries(rawFields).map(([type, fields]) => [
         type,
         taskFields(fields).map(({ referenceName, name, type: fieldType, isPicklist, allowedValues }) => ({

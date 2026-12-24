@@ -46,7 +46,7 @@ export async function createWithAI(options: AICreationOptions): Promise<TaskTemp
   const description = assertNotCancelled(
     await text({
       message: "Describe the template you need:",
-      placeholder: "e.g. Backend API stories with design, implementation, and testing tasks",
+      placeholder: "e.g. Backend API Parent Work Items with design, implementation, and testing tasks",
       validate: (input: string | undefined): string | undefined => {
         if (!input || input.trim() === "") return "Description is required";
         return undefined;

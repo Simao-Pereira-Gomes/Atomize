@@ -1,33 +1,36 @@
 import type { WorkItem } from "../platforms/interfaces/work-item.interface";
 
 /**
- * Interpolates template strings against a parent story WorkItem.
+ * Interpolates template strings against the Parent Work Item.
  *
  * Supported syntax:
- *   ${story.title}          — story title (legacy)
- *   ${story.id}             — story ID (legacy)
- *   ${story.description}    — story description (legacy)
- *   {{ story.customFields['Custom.FieldName'] }}  — custom field value
+ *   ${parent.title}         — Parent Work Item title
+ *   ${parent.id}            — Parent Work Item ID
+ *   ${parent.description}   — Parent Work Item description
+ *   {{ parent.customFields['Custom.FieldName'] }}  — custom field value
+ *
+ * `story` is accepted in place of `parent` for good (ADR-0082): installed Templates and Linked
+ * Catalogs hold it as literal text, and nothing validates variable names.
  *
  * Missing customFields values resolve to an empty string.
  */
 export function interpolateValue(
   template: string,
-  story: WorkItem,
+  parent: WorkItem,
   onMissing?: (referenceName: string) => void,
 ): string {
   return template
-    .replace(/\${story\.title}/g, story.title)
-    .replace(/\${story\.id}/g, story.id)
-    .replace(/\${story\.description}/g, story.description ?? "")
+    .replace(/\${(?:parent|story)\.title}/g, parent.title)
+    .replace(/\${(?:parent|story)\.id}/g, parent.id)
+    .replace(/\${(?:parent|story)\.description}/g, parent.description ?? "")
     .replace(
-      /\{\{\s*story\.customFields\['([^']+)'\]\s*\}\}/g,
+      /\{\{\s*(?:parent|story)\.customFields\['([^']+)'\]\s*\}\}/g,
       (_match, referenceName: string) => {
-        if (!story.customFields || !(referenceName in story.customFields)) {
+        if (!parent.customFields || !(referenceName in parent.customFields)) {
           onMissing?.(referenceName);
           return "";
         }
-        const value = story.customFields[referenceName];
+        const value = parent.customFields[referenceName];
         if (value === undefined || value === null) return "";
         return String(value);
       },

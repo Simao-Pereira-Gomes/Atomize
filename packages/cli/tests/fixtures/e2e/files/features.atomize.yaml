@@ -10,12 +10,12 @@ estimation:
   minimumTaskEstimate: 0.5
 tasks:
   - id: "design"
-    title: "Design ${story.title}"
+    title: "Design ${parent.title}"
     estimationPercent: 20
     assignTo: "@ParentAssignee"
     tags: ["design"]
   - id: "build"
-    title: "Build ${story.title}"
+    title: "Build ${parent.title}"
     estimationPercent: 40
     dependsOn: ["design"]
     priority: 2

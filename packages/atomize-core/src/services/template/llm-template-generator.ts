@@ -91,14 +91,14 @@ estimation:             # optional
   rounding: "nearest" | "up" | "down" | "none"   # default "none" — omit unless the user asks for rounding
   normalize: "auto" | "always" | "never"          # optional, default "auto" — set "never" only if the user wants percentages used exactly as written
   minimumTaskEstimate: number   # optional, default 0 — minimum per task, in the Task's unit (hours on Azure DevOps)
-  source: string                # optional — Story field reference name holding the Story Estimate (e.g. "Custom.TShirtSize"). Omit to use the platform default (story points / effort / size).
-  conversion:                   # optional — Story Estimate → Task-unit total before the split. Set exactly ONE of factor or table.
+  source: string                # optional — Parent field reference name holding the Parent Estimate (e.g. "Custom.TShirtSize"). Omit to use the platform default (story points / effort / size).
+  conversion:                   # optional — Parent Estimate → Task-unit total before the split. Set exactly ONE of factor or table.
     factor: number              #   e.g. 4 when 1 point = 4 hours
     table:                      #   exact value → amount, e.g. { S: 2, M: 4, L: 5, XL: 13 }
     multipliers: boolean        #   optional, only with a table of size keys: "0.3XL" = 0.3 × XL
   targetFields: string[]        # optional — Task fields that receive the estimate, replacing the platform defaults. Rarely needed.
   ifParentHasNoEstimation: "warn" | "skip" | "use-default"   # optional, default "warn" (tasks get blank estimates)
-  defaultParentEstimation: number | string   # optional — Story Estimate to assume with use-default, e.g. 5 or "M"
+  defaultParentEstimation: number | string   # optional — Parent Estimate to assume with use-default, e.g. 5 or "M"
 
 validation:             # optional
   minTasks: number                # each copy of a repeated task counts
@@ -118,11 +118,11 @@ metadata:               # optional
   notes: string              # optional context for template authors and maintainers
 
 CONSTRAINTS (you must follow these):
-Task percentage bounds: validation.taskEstimationRange constrains final percentages AFTER normalization and its percentage rounding, per repeated copy, not raw weights. With normalize: never, supplied percentages remain unchanged. For example, a lone 20% task becomes 100% under normalize: always and fails a 10–30% range; four 50% tasks become 25% each and pass. Fixed estimates are excluded. Story-dependent task conditions and the first matching percentage override are checked during preview/generation after resolving the active tasks. Task Estimate rounding in hours or points does not change this percentage constraint. Never silently remove or widen requested bounds to repair a validation failure; adjust allocations consistently with the user's request.
+Task percentage bounds: validation.taskEstimationRange constrains final percentages AFTER normalization and its percentage rounding, per repeated copy, not raw weights. With normalize: never, supplied percentages remain unchanged. For example, a lone 20% task becomes 100% under normalize: always and fails a 10–30% range; four 50% tasks become 25% each and pass. Fixed estimates are excluded. Parent-dependent task conditions and the first matching percentage override are checked during preview/generation after resolving the active tasks. Task Estimate rounding in hours or points does not change this percentage constraint. Never silently remove or widen requested bounds to repair a validation failure; adjust allocations consistently with the user's request.
 1. Estimation sums:
    - Keep the allocation the user gives you. When the description or the reference documents set how the work is split, use those percentages as given, even when they add up to more than 100 (for example each role estimating its own share, or reviews on top of the build work). Don't scale them down to 100, and don't add validation.totalEstimationMustBe or totalEstimationRange to force a total, unless the user explicitly asks for the percentages to add up to 100 or to be normalized. Leave estimation.normalize unset in that case: Atomize asks at generate time whether to normalize a total above 100.
    - When nothing sets the allocation and you choose the split yourself: in a simple template (no task-level conditions) estimationPercent values sum to exactly 100. A repeated task contributes its estimationPercent once per copy.
-   - Multi-archetype templates (tasks use conditions to target different story types): each archetype's active task set should sum to ~100% independently, unless the user's allocation says otherwise. The total across all declared tasks will naturally exceed 100 — this is expected and valid.
+   - Multi-archetype templates (tasks use conditions to target different parent types): each archetype's active task set should sum to ~100% independently, unless the user's allocation says otherwise. The total across all declared tasks will naturally exceed 100 — this is expected and valid.
 2. If a task uses dependsOn, all referenced IDs must exist on other tasks in the same template.
 3. workItemTypes values are case-sensitive strings matching ADO work item types.
 4. condition operators must be one of: equals, not-equals, contains, not-contains, gt, lt, gte, lte.
@@ -151,7 +151,7 @@ Task percentage bounds: validation.taskEstimationRange constrains final percenta
    - Use field reference names and work item types exactly as given in the workspace context; never invent them.
    - With a conversion table on a picklist source, use the picklist's allowed values exactly as keys and cover every one.
    - For a numeric scale where hours grow faster than points, use a table with numeric keys instead of a factor.
-   - Conditions on estimation compare the raw Story Estimate: with size categories use equals/not-equals (e.g. value: "L"), never gt/lt/gte/lte.
+   - Conditions on estimation compare the raw Parent Estimate: with size categories use equals/not-equals (e.g. value: "L"), never gt/lt/gte/lte.
 9. REPEATED TASKS — when the user wants several identical Tasks from the same definition (e.g. "one review task per developer, 4 developers"), write ONE task with repeat: N instead of copying the task block N times.
    - Atomize titles the copies "<title> (1)", "<title> (2)", ... so do not number the title yourself.
    - Each copy gets the task's full estimationPercent, so every copy counts toward the total: repeat: 4 at 10% contributes 40%.
@@ -188,13 +188,13 @@ filter:
   iterations: ["@CurrentIteration"]
   excludeIfHasTasks: true
 tasks:
-  - title: "Design API Endpoints: \${story.title}"
+  - title: "Design API Endpoints: \${parent.title}"
     estimationPercent: 15
     activity: "Design"
-  - title: "Database Schema: \${story.title}"
+  - title: "Database Schema: \${parent.title}"
     estimationPercent: 15
     activity: "Design"
-  - title: "Implement Core Logic: \${story.title}"
+  - title: "Implement Core Logic: \${parent.title}"
     estimationPercent: 40
     activity: "Development"
   - title: "Write Unit Tests"
@@ -218,10 +218,10 @@ filter:
   iterations: ["@CurrentIteration"]
   excludeIfHasTasks: true
 tasks:
-  - title: "Investigate & Reproduce: \${story.title}"
+  - title: "Investigate & Reproduce: \${parent.title}"
     estimationPercent: 30
     activity: "Development"
-  - title: "Implement Fix: \${story.title}"
+  - title: "Implement Fix: \${parent.title}"
     estimationPercent: 40
     activity: "Development"
   - title: "Test & Verify"
@@ -237,8 +237,8 @@ metadata:
 
 Example 3 — Multi-archetype with conditional tasks and conditional estimation:
 formatVersion: "1.0"
-name: "Agile Dev & Test Story"
-description: "Single template covering dev-only, test-only, and mixed dev+test stories using conditional tasks and conditional estimation."
+name: "Agile Dev & Test Parent Work Item"
+description: "Single template covering dev-only, test-only, and mixed dev+test Parent Work Items using conditional tasks and conditional estimation."
 filter:
   workItemTypes: ["User Story"]
   states: ["Ready for Sprint"]
@@ -312,14 +312,14 @@ metadata:
   category: "Agile"
   estimationGuidelines: |
     Three archetypes in one template:
-    - Mixed story (no special tag): dev tasks fire (30+70=100%) and test tasks fire (60+40=100%).
+    - Mixed Parent Work Item (no special tag): dev tasks fire (30+70=100%) and test tasks fire (60+40=100%).
     - Test Only / Testing Only: dev tasks are skipped; test estimation shifts to 70/30 via estimationPercentCondition.
     - Dev Only: test tasks are skipped; dev tasks sum to 100%.
 
 Example 4 — Custom ADO field in conditions (customField vs field):
 formatVersion: "1.0"
 name: "Compliance-Gated Feature"
-description: "Adds a compliance review task for stories classified as Restricted or Confidential."
+description: "Adds a compliance review task for Parent Work Items classified as Restricted or Confidential."
 filter:
   workItemTypes: ["User Story"]
   states: ["New", "Active"]
@@ -359,7 +359,7 @@ name: "Backend API + Security Review"
 description: "Standard backend API template with an added security review task."
 tasks:
   - id: "security-review"
-    title: "Security Review: \${story.title}"
+    title: "Security Review: \${parent.title}"
     description: "Review implementation for security vulnerabilities before merge."
     estimationPercent: 10
     activity: "Design"
@@ -375,7 +375,7 @@ filter:
     include: ["mobile"]
 tasks:
   - id: "implement"
-    title: "Implement (Mobile): \${story.title}"
+    title: "Implement (Mobile): \${parent.title}"
     estimationPercent: 60
 
 Example 7 — Repeated identical tasks (one review per developer):
@@ -406,7 +406,7 @@ metadata:
 Example 8 — Task Defaults for a value that repeats across most Tasks:
 formatVersion: "1.0"
 name: "Platform Feature"
-description: "Every Task carries the team tag and goes to the Story's owner, except the review."
+description: "Every Task carries the team tag and goes to the Parent's owner, except the review."
 filter:
   workItemTypes: ["User Story"]
   states: ["Active"]
@@ -473,7 +473,7 @@ export function buildReferenceDocumentsSection(documents: { title: string; text:
 
 /** The prompt section carrying Project Grounding, shared by drafting and improving. */
 export function buildProjectGroundingSection(projectGrounding: string): string {
-  return `\n\n---\nProject metadata from the user's Azure DevOps project (JSON):\n${projectGrounding}\n\nWhen the template names a Work Item type, state, field reference name or allowed value, area or iteration path, or saved query path, use only ones that appear in this metadata — never invent them. If it has an "estimation" section, it lists the platform's default estimation fields and the Story fields that can hold a Story Estimate, with their allowed values; follow rule 8 when using them.\n---`;
+  return `\n\n---\nProject metadata from the user's Azure DevOps project (JSON):\n${projectGrounding}\n\nWhen the template names a Work Item type, state, field reference name or allowed value, area or iteration path, or saved query path, use only ones that appear in this metadata — never invent them. If it has an "estimation" section, it lists the platform's default estimation fields and the Parent fields that can hold a Parent Estimate, with their allowed values; follow rule 8 when using them.\n---`;
 }
 
 export function parseAndValidate(raw: string): TemplateCheck {

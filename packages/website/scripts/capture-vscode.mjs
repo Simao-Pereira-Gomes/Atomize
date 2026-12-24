@@ -127,7 +127,7 @@ async function captureFlow(mode, theme) {
     for(const [name,value] of Object.entries(values)) document.querySelector('[data-field="'+name+'"]').value = value;
     document.querySelector('form').requestSubmit();
   })()`, formContext);
-  const resultsContext = await webviewContext(`document.body.innerText.includes('Define API Behavior: Mock Story')`);
+  const resultsContext = await webviewContext(`document.body.innerText.includes('Define API Behavior: Mock Parent')`);
   const result = await evaluate(`document.body.innerText`, resultsContext);
   if (!result.includes("Verify API Behavior") || !/3\s+Tasks/.test(result) || !result.includes("32 hours") || !result.includes("100%")) throw Error("Review the expected three-Task, 32-hour result before refreshing screenshots.");
   await capture(`mock-preview-${mode}`);
@@ -186,16 +186,16 @@ async function captureGenerate(mode, theme) {
   await evaluate(`${quickRow("Atomize: Generate")}.click()`);
   await waitFor(`document.querySelector('.quick-input-title')?.textContent.includes('Atomize: Generate') && !!${quickRow("contoso-web")}`);
   await evaluate(`${quickRow("contoso-web")}.click()`);
-  await waitFor(`document.querySelector('.quick-input-widget input')?.placeholder.includes('Tick Stories') && document.querySelectorAll('.quick-input-list .monaco-list-row').length > 0`);
-  // Tick the two Mock Stories estimated at 8, so the plan uses exactly the Story budget.
-  for (const [story, search] of [["#STORY-001 Implement user authentication API", "authentication"], ["#STORY-004 Add search functionality", "search functionality"]]) {
+  await waitFor(`document.querySelector('.quick-input-widget input')?.placeholder.includes('Tick Parent Work Items') && document.querySelectorAll('.quick-input-list .monaco-list-row').length > 0`);
+  // Tick the two Mock Parents estimated at 8, so the plan uses exactly the Parent Work Item budget.
+  for (const [parent, search] of [["#STORY-001 Implement user authentication API", "authentication"], ["#STORY-004 Add search functionality", "search functionality"]]) {
     // Narrow the list first: ticks are kept while typing, and the first row takes pointer input reliably.
     await cdp("Input.insertText", { text: search });
-    await waitFor(`document.querySelectorAll('.quick-input-list .monaco-list-row').length === 1 && !!${quickRow(story)}`);
-    const checked = `${quickRow(story)}.querySelector('[role="checkbox"]').getAttribute('aria-checked') === 'true'`;
+    await waitFor(`document.querySelectorAll('.quick-input-list .monaco-list-row').length === 1 && !!${quickRow(parent)}`);
+    const checked = `${quickRow(parent)}.querySelector('[role="checkbox"]').getAttribute('aria-checked') === 'true'`;
     // VS Code's checkbox toggles on pointer input, not a synthetic click; only click while unticked.
     for (let attempt = 0; attempt < 5 && !(await evaluate(checked)); attempt++) {
-      const { x, y } = await evaluate(`(() => { const box = ${quickRow(story)}.querySelector('[role="checkbox"]').getBoundingClientRect(); return { x: box.x + box.width / 2, y: box.y + box.height / 2 }; })()`);
+      const { x, y } = await evaluate(`(() => { const box = ${quickRow(parent)}.querySelector('[role="checkbox"]').getBoundingClientRect(); return { x: box.x + box.width / 2, y: box.y + box.height / 2 }; })()`);
       for (const type of ["mousePressed", "mouseReleased"]) await cdp("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
       await pause(300);
     }
@@ -209,7 +209,7 @@ async function captureGenerate(mode, theme) {
   if (!plan.includes("DRY RUN")) throw Error("The Generate Panel did not show its dry run before Task creation.");
   await capture(`generate-dry-run-${mode}`);
   await evaluate(`document.getElementById('btn-create').click()`, panel);
-  await waitFor(`(document.querySelector('.monaco-dialog-box')?.textContent ?? '').includes('Create 6 tasks for 2 stories using profile "contoso-web"?')`);
+  await waitFor(`(document.querySelector('.monaco-dialog-box')?.textContent ?? '').includes('Create 6 tasks for 2 Parent Work Items using profile "contoso-web"?')`);
   await capture(`generate-confirmation-${mode}`);
   await evaluate(`[...document.querySelectorAll('.monaco-dialog-box .monaco-button')].find(button => button.textContent.trim() === 'Cancel').click()`);
   await waitFor(`!document.querySelector('.monaco-dialog-box')`);

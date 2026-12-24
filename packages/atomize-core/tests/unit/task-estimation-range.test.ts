@@ -6,7 +6,7 @@ import {
 	ValidationConfigSchema,
 } from "@sppg2001/atomize-core/templates/schema";
 import {
-	parseMockStory,
+	parseMockParent,
 	runPreview,
 } from "@sppg2001/atomize-core/templates/template-inspector";
 import { verifyTemplate } from "@sppg2001/atomize-core/templates/template-verification";
@@ -228,7 +228,7 @@ describe("taskEstimationRange", () => {
 			estimationPercent: 50,
 		}));
 		const calculate = (forceNormalize: boolean) =>
-			calc.estimate(parseMockStory('{"estimation":10}'), {
+			calc.estimate(parseMockParent('{"estimation":10}'), {
 				tasks,
 				estimation: { strategy: "percentage", rounding: "none", normalize: "auto" },
 				forceNormalize,

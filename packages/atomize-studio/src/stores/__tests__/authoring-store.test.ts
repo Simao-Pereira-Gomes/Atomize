@@ -383,13 +383,13 @@ describe("createAuthoringStore", () => {
     const store = createAuthoringStore();
     store.loadTemplate(baseTemplate);
     store["basic-info"].set("category", "Frontend");
-    store.metadata.set("estimationGuidelines", "Estimate the parent story before generation.");
+    store.metadata.set("estimationGuidelines", "Estimate the Parent Work Item before generation.");
     store.metadata.set("notes", "Use this template for product work.");
 
     expect(serialisedObject(store)).toMatchObject({
       metadata: {
         category: "Frontend",
-        estimationGuidelines: "Estimate the parent story before generation.",
+        estimationGuidelines: "Estimate the Parent Work Item before generation.",
         notes: "Use this template for product work.",
       },
     });
@@ -655,7 +655,7 @@ describe("estimation editor fields", () => {
     expect(estimationOf(store)?.targetFields).toBeUndefined();
   });
 
-  it("checks a use-default Story Estimate against the table being edited", () => {
+  it("checks a use-default Parent Estimate against the table being edited", () => {
     const store = createAuthoringStore();
     store.loadTemplate(baseTemplate);
     store.estimation.set("conversionKind", "table");

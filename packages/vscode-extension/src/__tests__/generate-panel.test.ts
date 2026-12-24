@@ -21,9 +21,9 @@ let importCounter = 0;
 function makeReport(overrides?: Record<string, unknown>) {
 	return {
 		templateName: 'default',
-		storiesProcessed: 2,
-		storiesSuccess: 2,
-		storiesFailed: 0,
+		parentsProcessed: 2,
+		parentsSuccess: 2,
+		parentsFailed: 0,
 		tasksCalculated: 4,
 		tasksCreated: 4,
 		tasksSkipped: 0,
@@ -65,7 +65,7 @@ function createFakePanel(): FakePanel {
 let saveDocument: (doc: { uri: { toString(): string }; languageId: string; fileName: string; getText(): string }) => void = () => {};
 
 /** The scope the user chooses in Generate's first picker; undefined dismisses it. */
-let scopeChoice: 'filter' | 'stories' | undefined = 'filter';
+let scopeChoice: 'filter' | 'parents' | undefined = 'filter';
 /** What the scope picker offered, in order, and which one it highlighted. */
 let scopePicker: { scopes: string[]; active?: string } = { scopes: [] };
 
@@ -114,19 +114,19 @@ function setupVscodeMock(panel: FakePanel, opts: { confirm?: string } = {}): voi
 	}));
 }
 
-/** What the panel last asked the Story Browser for. */
+/** What the panel last asked the Work Item Browser for. */
 let lastBrowse: { browse?: Record<string, unknown> } = {};
 
-/** `resume`: the user switched the Story Browser's Finish toggle on before accepting. */
-function setupSupportMocks(opts: { pickedStoryIds?: string[]; resume?: boolean; scope?: 'filter' | 'stories' | null } = {}): void {
+/** `resume`: the user switched the Work Item Browser's Finish toggle on before accepting. */
+function setupSupportMocks(opts: { pickedParentIds?: string[]; resume?: boolean; scope?: 'filter' | 'parents' | null } = {}): void {
 	lastBrowse = {};
-	// Picking Stories, or finishing them, goes through "Pick Stories…"; otherwise the Template's filter.
-	scopeChoice = opts.scope === null ? undefined : opts.scope ?? (opts.pickedStoryIds?.length || opts.resume ? 'stories' : 'filter');
-	mock.module('../stories/story-browser.js', () => ({
-		prepareTemplateStoryBrowser: async () => ({ adapter: {}, defaultView: { kind: 'sprint' } }),
-		browseStories: async (options: Record<string, unknown>) => {
+	// Picking Parent Work Items, or finishing them, goes through "Pick Parent Work Items…"; otherwise the Template's filter.
+	scopeChoice = opts.scope === null ? undefined : opts.scope ?? (opts.pickedParentIds?.length || opts.resume ? 'parents' : 'filter');
+	mock.module('../work-items/work-item-browser.js', () => ({
+		prepareTemplateWorkItemBrowser: async () => ({ adapter: {}, defaultView: { kind: 'sprint' } }),
+		browseWorkItems: async (options: Record<string, unknown>) => {
 			lastBrowse.browse = options;
-			return { ids: opts.pickedStoryIds ?? [], resume: opts.resume === true };
+			return { ids: opts.pickedParentIds ?? [], resume: opts.resume === true };
 		},
 	}));
 	mock.module('../config/atomize-configuration.js', () => ({
@@ -184,15 +184,15 @@ describe('GeneratePanel', () => {
 		expect(htmlTitle(panel.webview.html)).toBe('Atomize: Generate');
 	});
 
-	it('scopes the run to the Stories picked in the Story Browser', async () => {
+	it('scopes the run to the Parent Work Items picked in the Work Item Browser', async () => {
 		const panel = createFakePanel();
 		setupVscodeMock(panel);
-		setupSupportMocks({ pickedStoryIds: ['12', '34'] });
+		setupSupportMocks({ pickedParentIds: ['12', '34'] });
 		mockTemplateLibrary();
 		const received: unknown[] = [];
 		mockAtomizeCore({
 			Atomizer: class {
-				async atomize(_template: unknown, options: { storyIds?: string[] }) { received.push(options.storyIds); return makeReport(); }
+				async atomize(_template: unknown, options: { parentIds?: string[] }) { received.push(options.parentIds); return makeReport(); }
 			},
 		});
 
@@ -202,7 +202,7 @@ describe('GeneratePanel', () => {
 		expect(received).toEqual([['12', '34']]);
 	});
 
-	it("uses the Template's filter when that scope is chosen, without opening the Story Browser", async () => {
+	it("uses the Template's filter when that scope is chosen, without opening the Work Item Browser", async () => {
 		const panel = createFakePanel();
 		setupVscodeMock(panel);
 		setupSupportMocks({ scope: 'filter' });
@@ -210,7 +210,7 @@ describe('GeneratePanel', () => {
 		const received: unknown[] = [];
 		mockAtomizeCore({
 			Atomizer: class {
-				async atomize(_template: unknown, options: { storyIds?: string[] }) { received.push(options.storyIds); return makeReport(); }
+				async atomize(_template: unknown, options: { parentIds?: string[] }) { received.push(options.parentIds); return makeReport(); }
 			},
 		});
 
@@ -221,24 +221,24 @@ describe('GeneratePanel', () => {
 		expect(lastBrowse.browse).toBeUndefined();
 	});
 
-	it('asks for the scope first, and requires a Story picked when picking Stories', async () => {
+	it('asks for the scope first, and requires a Parent Work Item picked when picking Parent Work Items', async () => {
 		const panel = createFakePanel();
 		setupVscodeMock(panel);
-		setupSupportMocks({ pickedStoryIds: ['12'] });
+		setupSupportMocks({ pickedParentIds: ['12'] });
 		mockTemplateLibrary();
 		mockAtomizeCore({ Atomizer: class { async atomize() { return makeReport(); } } });
 
 		const { GeneratePanel } = await import(`../generate/generate-panel.js?t=${importCounter++}`);
 		await GeneratePanel.open({ fsPath: '/tmp/a.atomize.yaml' }, fakeStore, fakeCredentialResolver);
 
-		expect(scopePicker.scopes).toEqual(['filter', 'stories']);
+		expect(scopePicker.scopes).toEqual(['filter', 'parents']);
 		expect(lastBrowse.browse?.requirePick).toBe(true);
 	});
 
 	it('offers the scope chosen last first, the next time Generate runs', async () => {
 		const panel = createFakePanel();
 		setupVscodeMock(panel);
-		setupSupportMocks({ pickedStoryIds: ['12'] });
+		setupSupportMocks({ pickedParentIds: ['12'] });
 		mockTemplateLibrary();
 		mockAtomizeCore({ Atomizer: class { async atomize() { return makeReport(); } } });
 
@@ -246,7 +246,7 @@ describe('GeneratePanel', () => {
 		await GeneratePanel.open({ fsPath: '/tmp/a.atomize.yaml' }, fakeStore, fakeCredentialResolver);
 		expect(scopePicker.active).toBe('filter');
 		await GeneratePanel.open({ fsPath: '/tmp/a.atomize.yaml' }, fakeStore, fakeCredentialResolver);
-		expect(scopePicker.active).toBe('stories');
+		expect(scopePicker.active).toBe('parents');
 	});
 
 	it('does nothing when the scope picker is dismissed', async () => {
@@ -281,14 +281,14 @@ describe('GeneratePanel', () => {
 		expect(panel.webview.html).toContain('token expired');
 	});
 
-	it('renders a no-matches blocked state when no stories are found', async () => {
+	it('renders a no-matches blocked state when no Parent Work Items are found', async () => {
 		const panel = createFakePanel();
 		setupVscodeMock(panel);
 		setupSupportMocks();
 		mockTemplateLibrary();
 		mockAtomizeCore({
 			Atomizer: class {
-				async atomize() { return makeReport({ storiesProcessed: 0, storiesSuccess: 0, tasksCalculated: 0 }); }
+				async atomize() { return makeReport({ parentsProcessed: 0, parentsSuccess: 0, tasksCalculated: 0 }); }
 			},
 		});
 
@@ -298,7 +298,7 @@ describe('GeneratePanel', () => {
 		expect(htmlTitle(panel.webview.html)).toBe('Atomize: Generate · No Matches');
 	});
 
-	it('forwards story_complete progress events to the webview during a live run', async () => {
+	it('forwards parent_complete progress events to the webview during a live run', async () => {
 		const panel = createFakePanel();
 		setupVscodeMock(panel);
 		setupSupportMocks();
@@ -307,9 +307,9 @@ describe('GeneratePanel', () => {
 			Atomizer: class {
 				async atomize(_template: unknown, options: { dryRun: boolean; onProgress?: (e: unknown) => void }) {
 					if (options.dryRun) return makeReport();
-					options.onProgress?.({ type: 'story_complete', completedStories: 1, totalStories: 2, tasksCreated: 2 });
+					options.onProgress?.({ type: 'parent_complete', completedParents: 1, totalParents: 2, tasksCreated: 2 });
 					options.onProgress?.({ type: 'query_start' }); // should be ignored
-					return makeReport({ dryRun: false, storiesFailed: 0 });
+					return makeReport({ dryRun: false, parentsFailed: 0 });
 				}
 			},
 		});
@@ -322,31 +322,31 @@ describe('GeneratePanel', () => {
 		await waitFor(() => htmlTitle(panel.webview.html) === 'Atomize: Generate · Done');
 
 		expect(panel.messages).toEqual([
-			{ type: 'liveProgress', storiesCompleted: 1, totalStories: 2, tasksCreated: 2 },
+			{ type: 'liveProgress', parentsCompleted: 1, totalParents: 2, tasksCreated: 2 },
 		]);
 	});
 });
 
-// ─── Partly Created Stories (#331) ──────────────────────────────────────────
+// ─── Partly Created Parents (#331) ──────────────────────────────────────────
 
-describe('GeneratePanel and Partly Created Stories', () => {
+describe('GeneratePanel and Partly Created Parents', () => {
 	afterEach(() => {
 		mock.restore();
 	});
 
-	const story = (id: string) => ({ id, title: `Story ${id}` });
+	const parent = (id: string) => ({ id, title: `Parent Work Item ${id}` });
 	const task = (title: string) => ({ title, estimation: 1 });
 
-	async function openPanel(reports: unknown[], opts: { pickedStoryIds?: string[]; resume?: boolean } = {}) {
+	async function openPanel(reports: unknown[], opts: { pickedParentIds?: string[]; resume?: boolean } = {}) {
 		const panel = createFakePanel();
 		setupVscodeMock(panel);
-		setupSupportMocks({ pickedStoryIds: opts.pickedStoryIds, resume: opts.resume });
+		setupSupportMocks({ pickedParentIds: opts.pickedParentIds, resume: opts.resume });
 		mockTemplateLibrary();
-		const calls: Array<{ dryRun?: boolean; storyIds?: string[]; resume?: boolean }> = [];
+		const calls: Array<{ dryRun?: boolean; parentIds?: string[]; resume?: boolean }> = [];
 		mockAtomizeCore({
 			Atomizer: class {
-				async atomize(_template: unknown, options: { dryRun?: boolean; storyIds?: string[]; resume?: boolean }) {
-					calls.push({ dryRun: options.dryRun, storyIds: options.storyIds, resume: options.resume });
+				async atomize(_template: unknown, options: { dryRun?: boolean; parentIds?: string[]; resume?: boolean }) {
+					calls.push({ dryRun: options.dryRun, parentIds: options.parentIds, resume: options.resume });
 					return reports[Math.min(calls.length - 1, reports.length - 1)];
 				}
 			},
@@ -357,16 +357,16 @@ describe('GeneratePanel and Partly Created Stories', () => {
 	}
 
 	const dryReport = makeReport({
-		results: [{ story: story('1'), tasksCalculated: [task('A'), task('B'), task('C')], tasksCreated: [], success: true }],
+		results: [{ parent: parent('1'), tasksCalculated: [task('A'), task('B'), task('C')], tasksCreated: [], success: true }],
 		tasksCalculated: 3,
 		partlyCreated: [],
 	});
 
-	it('after a cancelled run, lists the Stories it stopped part-way through and offers to finish them', async () => {
+	it('after a cancelled run, lists the Parent Work Items it stopped part-way through and offers to finish them', async () => {
 		const stopped = makeReport({
 			dryRun: false,
-			results: [{ story: story('1'), tasksCalculated: [task('A'), task('B'), task('C')], tasksCreated: [{ id: 'T1', title: 'A' }], success: true, stoppedEarly: true }],
-			stopped: { reason: 'timedOut', message: 'Generation timed out: no progress for 6 min.', storiesNotStarted: ['2'] },
+			results: [{ parent: parent('1'), tasksCalculated: [task('A'), task('B'), task('C')], tasksCreated: [{ id: 'T1', title: 'A' }], success: true, stoppedEarly: true }],
+			stopped: { reason: 'timedOut', message: 'Generation timed out: no progress for 6 min.', parentsNotStarted: ['2'] },
 			partlyCreated: [],
 		});
 		const { panel, calls } = await openPanel([dryReport, stopped, dryReport]);
@@ -376,75 +376,75 @@ describe('GeneratePanel and Partly Created Stories', () => {
 
 		expect(htmlTitle(panel.webview.html)).toBe('Atomize: Generate · Stopped');
 		expect(panel.webview.html).toContain('1 of 3 Tasks created');
-		// One list, one button: a Resume of a Story with no Tasks creates all of them.
-		expect(panel.webview.html).toContain('<input type="checkbox" checked data-story="1">');
-		expect(panel.webview.html).toContain('<input type="checkbox" checked data-story="2">');
+		// One list, one button: a Resume of a Parent Work Item with no Tasks creates all of them.
+		expect(panel.webview.html).toContain('<input type="checkbox" checked data-parent="1">');
+		expect(panel.webview.html).toContain('<input type="checkbox" checked data-parent="2">');
 		expect(panel.webview.html).toContain('2: not started');
 		expect(panel.webview.html).not.toContain('Run it now');
 
-		panel.receive?.({ type: 'finishStories', storyIds: ['1'] });
+		panel.receive?.({ type: 'finishParents', parentIds: ['1'] });
 		await waitFor(() => calls.length === 3);
-		expect(calls[2]).toEqual({ dryRun: true, storyIds: ['1'], resume: true });
+		expect(calls[2]).toEqual({ dryRun: true, parentIds: ['1'], resume: true });
 	});
 
-	it('a Resume warns for each Story whose Tasks record a different Template', async () => {
+	it('a Resume warns for each Parent Work Item whose Tasks record a different Template', async () => {
 		const note = '7: its Tasks record template:backend-api, but this Resume uses file "Release"';
-		const { panel } = await openPanel([{ ...dryReport, templateWarnings: [note] }], { pickedStoryIds: ['7'], resume: true });
+		const { panel } = await openPanel([{ ...dryReport, templateWarnings: [note] }], { pickedParentIds: ['7'], resume: true });
 
 		expect(panel.webview.html).toContain('Resuming with a different Template than the one recorded');
 		expect(panel.webview.html).toContain('7: its Tasks record template:backend-api, but this Resume uses file &quot;Release&quot;');
 	});
 
-	it('a dry run offers to include the partly created Stories excludeIfHasTasks skipped in the same run', async () => {
-		const { panel, calls } = await openPanel([{ ...dryReport, partlyCreated: [{ storyId: '7', title: 'Login', tasksExisting: 2, tasksPlanned: 6 }] }, dryReport]);
+	it('a dry run offers to include the partly created Parent Work Items excludeIfHasTasks skipped in the same run', async () => {
+		const { panel, calls } = await openPanel([{ ...dryReport, partlyCreated: [{ parentId: '7', title: 'Login', tasksExisting: 2, tasksPlanned: 6 }] }, dryReport]);
 
 		expect(panel.webview.html).toContain('2 of 6 planned Tasks exist');
-		expect(panel.webview.html).toContain('<input type="checkbox" data-story="7">');
+		expect(panel.webview.html).toContain('<input type="checkbox" data-parent="7">');
 		expect(panel.webview.html).toContain('data-base="1"');
 		expect(panel.webview.html).toContain('Include in this run');
 
-		// The webview sends the previewed Stories plus the ticked ones.
-		panel.receive?.({ type: 'finishStories', storyIds: ['1', '7'] });
+		// The webview sends the previewed Parent Work Items plus the ticked ones.
+		panel.receive?.({ type: 'finishParents', parentIds: ['1', '7'] });
 		await waitFor(() => calls.length === 2);
-		expect(calls[1]).toEqual({ dryRun: true, storyIds: ['1', '7'], resume: true });
+		expect(calls[1]).toEqual({ dryRun: true, parentIds: ['1', '7'], resume: true });
 	});
 
-	it('with Finish switched on in the Story Browser, resumes the picked ones and shows what already exists', async () => {
+	it('with Finish switched on in the Work Item Browser, resumes the picked ones and shows what already exists', async () => {
 		const resumed = makeReport({
 			results: [{
-				story: story('1'), tasksCalculated: [task('B')], tasksCreated: [], success: true,
+				parent: parent('1'), tasksCalculated: [task('B')], tasksCreated: [], success: true,
 				resume: { existing: [{ title: 'A', workItemId: 'E1' }], notInPlan: [{ title: 'Spike', workItemId: 'E9' }], complete: false },
 			}],
 			tasksCalculated: 1,
 			partlyCreated: [],
 		});
-		const { panel, calls } = await openPanel([resumed], { pickedStoryIds: ['1'], resume: true });
+		const { panel, calls } = await openPanel([resumed], { pickedParentIds: ['1'], resume: true });
 
-		expect(calls).toEqual([{ dryRun: true, storyIds: ['1'], resume: true }]);
+		expect(calls).toEqual([{ dryRun: true, parentIds: ['1'], resume: true }]);
 		expect(panel.webview.html).toContain('Exists · #E1');  // no link: the child had no url
 		expect(panel.webview.html).toContain('Not in the plan');
 	});
 
-	it('lets each partly created Story be ticked or unticked before finishing, when nothing else was previewed', async () => {
+	it('lets each partly created Parent Work Item be ticked or unticked before finishing, when nothing else was previewed', async () => {
 		const { panel } = await openPanel([{
 			...dryReport,
-			storiesProcessed: 0, storiesSuccess: 0, tasksCalculated: 0, results: [],
+			parentsProcessed: 0, parentsSuccess: 0, tasksCalculated: 0, results: [],
 			partlyCreated: [
-				{ storyId: '7', title: 'Login', tasksExisting: 2, tasksPlanned: 6 },
-				{ storyId: '8', title: 'Logout', tasksExisting: 1, tasksPlanned: 6 },
+				{ parentId: '7', title: 'Login', tasksExisting: 2, tasksPlanned: 6 },
+				{ parentId: '8', title: 'Logout', tasksExisting: 1, tasksPlanned: 6 },
 			],
 		}]);
 
-		expect(panel.webview.html).toContain('<input type="checkbox" checked data-story="7">');
-		expect(panel.webview.html).toContain('<input type="checkbox" checked data-story="8">');
-		expect(panel.webview.html).toContain('Finish selected Stories');
+		expect(panel.webview.html).toContain('<input type="checkbox" checked data-parent="7">');
+		expect(panel.webview.html).toContain('<input type="checkbox" checked data-parent="8">');
+		expect(panel.webview.html).toContain('Finish selected Parent Work Items');
 	});
 
-	it('the report after a live run still lists the partly created Stories excludeIfHasTasks skipped', async () => {
+	it('the report after a live run still lists the partly created Parent Work Items excludeIfHasTasks skipped', async () => {
 		const created = makeReport({
 			dryRun: false,
-			results: [{ story: story('1'), tasksCalculated: [task('A')], tasksCreated: [{ id: 'T1', title: 'A' }], success: true }],
-			partlyCreated: [{ storyId: '7', title: 'Login', tasksExisting: 2, tasksPlanned: 6 }],
+			results: [{ parent: parent('1'), tasksCalculated: [task('A')], tasksCreated: [{ id: 'T1', title: 'A' }], success: true }],
+			partlyCreated: [{ parentId: '7', title: 'Login', tasksExisting: 2, tasksPlanned: 6 }],
 		});
 		const { panel } = await openPanel([dryReport, created]);
 
@@ -452,26 +452,26 @@ describe('GeneratePanel and Partly Created Stories', () => {
 		await waitFor(() => htmlTitle(panel.webview.html) === 'Atomize: Generate · Done');
 
 		expect(panel.webview.html).toContain('2 of 6 planned Tasks exist');
-		expect(panel.webview.html).toContain('data-story="7"');
+		expect(panel.webview.html).toContain('data-parent="7"');
 	});
 
-	it("offers finishing partly created Stories from Generate's Story Browser", async () => {
-		await openPanel([dryReport], { pickedStoryIds: ['1'] });
+	it("offers finishing partly created Parent Work Items from Generate's Work Item Browser", async () => {
+		await openPanel([dryReport], { pickedParentIds: ['1'] });
 
 		expect(lastBrowse.browse?.title).toBe('Atomize: Generate');
 		expect(lastBrowse.browse?.finish).toEqual({ placeholder: expect.stringContaining('only the Tasks each one is missing') });
 	});
 
-	it('with Finish left off, generates for the picked Stories without a Resume', async () => {
-		const { calls } = await openPanel([dryReport], { pickedStoryIds: ['1'] });
+	it('with Finish left off, generates for the picked Parent Work Items without a Resume', async () => {
+		const { calls } = await openPanel([dryReport], { pickedParentIds: ['1'] });
 
-		expect(calls).toEqual([{ dryRun: true, storyIds: ['1'], resume: undefined }]);
+		expect(calls).toEqual([{ dryRun: true, parentIds: ['1'], resume: undefined }]);
 	});
 
 	it('links each existing Task and child not in the plan to its Work Item, to check it is the right one', async () => {
 		const resumed = makeReport({
 			results: [{
-				story: story('1'), tasksCalculated: [task('B')], tasksCreated: [], success: true,
+				parent: parent('1'), tasksCalculated: [task('B')], tasksCreated: [], success: true,
 				resume: {
 					existing: [{ title: 'A', workItemId: 'E1', url: 'https://dev.azure.com/org/P/_workitems/edit/E1' }],
 					notInPlan: [{ title: 'Spike', workItemId: 'E9', url: 'https://dev.azure.com/org/P/_workitems/edit/E9' }],
@@ -481,22 +481,22 @@ describe('GeneratePanel and Partly Created Stories', () => {
 			tasksCalculated: 1,
 			partlyCreated: [],
 		});
-		const { panel } = await openPanel([resumed], { pickedStoryIds: ['1'], resume: true });
+		const { panel } = await openPanel([resumed], { pickedParentIds: ['1'], resume: true });
 
 		expect(panel.webview.html).toContain('data-url="https://dev.azure.com/org/P/_workitems/edit/E1"');
 		expect(panel.webview.html).toContain('data-url="https://dev.azure.com/org/P/_workitems/edit/E9"');
 	});
 
-	it('with Finish switched on in the Story Browser, does nothing when no Story is picked', async () => {
-		const { calls } = await openPanel([dryReport], { pickedStoryIds: [], resume: true });
+	it('with Finish switched on in the Work Item Browser, does nothing when no Parent Work Item is picked', async () => {
+		const { calls } = await openPanel([dryReport], { pickedParentIds: [], resume: true });
 
 		expect(calls).toEqual([]);
 	});
 
-	it('lists partly created Stories even when excludeIfHasTasks skipped every Story', async () => {
+	it('lists partly created Parent Work Items even when excludeIfHasTasks skipped every Parent Work Item', async () => {
 		const allSkipped = makeReport({
-			storiesProcessed: 0, storiesSuccess: 0, tasksCalculated: 0, results: [],
-			partlyCreated: [{ storyId: '7', title: 'Login', tasksExisting: 2, tasksPlanned: 6 }],
+			parentsProcessed: 0, parentsSuccess: 0, tasksCalculated: 0, results: [],
+			partlyCreated: [{ parentId: '7', title: 'Login', tasksExisting: 2, tasksPlanned: 6 }],
 		});
 		const { panel } = await openPanel([allSkipped]);
 
@@ -512,8 +512,8 @@ describe('GeneratePanel and Partly Created Stories', () => {
 		mockTemplateLibrary();
 		const stopped = makeReport({
 			dryRun: false,
-			results: [{ story: story('1'), tasksCalculated: [task('A'), task('B')], tasksCreated: [{ id: 'T1', title: 'A' }], success: true, stoppedEarly: true }],
-			stopped: { reason: 'cancelled', message: 'The run was cancelled.', storiesNotStarted: [] },
+			results: [{ parent: parent('1'), tasksCalculated: [task('A'), task('B')], tasksCreated: [{ id: 'T1', title: 'A' }], success: true, stoppedEarly: true }],
+			stopped: { reason: 'cancelled', message: 'The run was cancelled.', parentsNotStarted: [] },
 			partlyCreated: [],
 		});
 		mockAtomizeCore({
@@ -540,13 +540,13 @@ describe('GeneratePanel and Partly Created Stories', () => {
 		expect(panel.webview.html).toContain('1 of 2 Tasks created');
 	});
 
-	it('says so when every planned Task of the resumed Stories already exists', async () => {
+	it('says so when every planned Task of the resumed Parent Work Items already exists', async () => {
 		const complete = makeReport({
-			results: [{ story: story('1'), tasksCalculated: [], tasksCreated: [], success: true, resume: { existing: [{ title: 'A', workItemId: 'E1' }], notInPlan: [], complete: true } }],
+			results: [{ parent: parent('1'), tasksCalculated: [], tasksCreated: [], success: true, resume: { existing: [{ title: 'A', workItemId: 'E1' }], notInPlan: [], complete: true } }],
 			tasksCalculated: 0,
 			partlyCreated: [],
 		});
-		const { panel } = await openPanel([complete], { pickedStoryIds: ['1'], resume: true });
+		const { panel } = await openPanel([complete], { pickedParentIds: ['1'], resume: true });
 
 		expect(panel.webview.html).toContain('Every planned Task already exists');
 	});
@@ -559,26 +559,26 @@ describe('GeneratePanel keeps Create to the previewed plan', () => {
 		mock.restore();
 	});
 
-	const story = (id: string) => ({ id, title: `Story ${id}` });
+	const parent = (id: string) => ({ id, title: `Parent Work Item ${id}` });
 	const previewed = makeReport({
 		results: [
-			{ story: story('1'), tasksCalculated: [{ title: 'A', estimation: 1 }], tasksCreated: [], success: true },
-			{ story: story('2'), tasksCalculated: [{ title: 'B', estimation: 1 }], tasksCreated: [], success: true },
+			{ parent: parent('1'), tasksCalculated: [{ title: 'A', estimation: 1 }], tasksCreated: [], success: true },
+			{ parent: parent('2'), tasksCalculated: [{ title: 'B', estimation: 1 }], tasksCreated: [], success: true },
 		],
 		tasksCalculated: 2,
 		partlyCreated: [],
 	});
 
-	async function openPanel(opts: { pickedStoryIds?: string[]; resume?: boolean } = {}) {
+	async function openPanel(opts: { pickedParentIds?: string[]; resume?: boolean } = {}) {
 		const panel = createFakePanel();
 		setupVscodeMock(panel);
 		setupSupportMocks(opts);
 		mockTemplateLibrary();
-		const calls: Array<{ dryRun?: boolean; storyIds?: string[]; resume?: boolean }> = [];
+		const calls: Array<{ dryRun?: boolean; parentIds?: string[]; resume?: boolean }> = [];
 		mockAtomizeCore({
 			Atomizer: class {
-				async atomize(_template: unknown, options: { dryRun?: boolean; storyIds?: string[]; resume?: boolean }) {
-					calls.push({ dryRun: options.dryRun, storyIds: options.storyIds, resume: options.resume });
+				async atomize(_template: unknown, options: { dryRun?: boolean; parentIds?: string[]; resume?: boolean }) {
+					calls.push({ dryRun: options.dryRun, parentIds: options.parentIds, resume: options.resume });
 					return options.dryRun ? previewed : makeReport({ dryRun: false, partlyCreated: [] });
 				}
 			},
@@ -588,14 +588,14 @@ describe('GeneratePanel keeps Create to the previewed plan', () => {
 		return { panel, calls };
 	}
 
-	it("a run on the Template's filter creates Tasks only for the Stories the dry run previewed", async () => {
+	it("a run on the Template's filter creates Tasks only for the Parent Work Items the dry run previewed", async () => {
 		const { panel, calls } = await openPanel();
 
 		panel.receive?.({ type: 'createTasks', continueOnError: false });
 		await waitFor(() => calls.length === 2);
 
-		expect(calls[0]?.storyIds).toBeUndefined();
-		expect(calls[1]).toEqual({ dryRun: false, storyIds: ['1', '2'], resume: undefined });
+		expect(calls[0]?.parentIds).toBeUndefined();
+		expect(calls[1]).toEqual({ dryRun: false, parentIds: ['1', '2'], resume: undefined });
 	});
 
 	it('saving the Template after the dry run disables Create until the dry run runs again', async () => {
@@ -625,13 +625,13 @@ describe('GeneratePanel keeps Create to the previewed plan', () => {
 		expect(panel.webview.html).not.toContain('id="stale-notice"');
 	});
 
-	it('Re-run dry run keeps the picked Stories and the Finish setting', async () => {
-		const { panel, calls } = await openPanel({ pickedStoryIds: ['7'], resume: true });
+	it('Re-run dry run keeps the picked Parent Work Items and the Finish setting', async () => {
+		const { panel, calls } = await openPanel({ pickedParentIds: ['7'], resume: true });
 		expect(panel.webview.html).toContain('data-rerun');
 
 		panel.receive?.({ type: 'rerunDryRun' });
 		await waitFor(() => calls.length === 2);
 
-		expect(calls[1]).toEqual({ dryRun: true, storyIds: ['7'], resume: true });
+		expect(calls[1]).toEqual({ dryRun: true, parentIds: ['7'], resume: true });
 	});
 });

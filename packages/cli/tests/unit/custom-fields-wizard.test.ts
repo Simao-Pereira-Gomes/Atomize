@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import type { ADoFieldSchema } from "@sppg2001/atomize-core/platforms/interfaces/field-schema.interface";
-import { shouldOfferStoryValueInterpolation } from "@/cli/commands/template/custom-fields-wizard";
+import { shouldOfferParentValueInterpolation } from "@/cli/commands/template/custom-fields-wizard";
 
-describe("shouldOfferStoryValueInterpolation", () => {
+describe("shouldOfferParentValueInterpolation", () => {
   function makeSchema(referenceName: string): ADoFieldSchema {
     return {
       referenceName,
@@ -15,9 +15,9 @@ describe("shouldOfferStoryValueInterpolation", () => {
     };
   }
 
-  test("returns true when the same field exists on the parent story", () => {
+  test("returns true when the same field exists on the Parent Work Item", () => {
     expect(
-      shouldOfferStoryValueInterpolation("Custom.ClientTier", [
+      shouldOfferParentValueInterpolation("Custom.ClientTier", [
         makeSchema("Custom.ClientTier"),
       ]),
     ).toBe(true);
@@ -25,7 +25,7 @@ describe("shouldOfferStoryValueInterpolation", () => {
 
   test("returns true for picklist fields too because interpolation is schema-based", () => {
     expect(
-      shouldOfferStoryValueInterpolation("Custom.TierRank", [
+      shouldOfferParentValueInterpolation("Custom.TierRank", [
         {
           ...makeSchema("Custom.TierRank"),
           type: "integer",
@@ -36,9 +36,9 @@ describe("shouldOfferStoryValueInterpolation", () => {
     ).toBe(true);
   });
 
-  test("returns false when the parent story does not expose the field", () => {
+  test("returns false when the Parent Work Item does not expose the field", () => {
     expect(
-      shouldOfferStoryValueInterpolation("Custom.ClientTier", [
+      shouldOfferParentValueInterpolation("Custom.ClientTier", [
         makeSchema("Custom.ReleaseVersion"),
       ]),
     ).toBe(false);

@@ -22,8 +22,8 @@ export interface UndoRunSummary {
   template: ProvenanceTemplate;
   /** The Template's own Revision, when the marker has one. */
   revision?: string;
-  /** The Stories the run's Tasks hang under. */
-  storyIds: string[];
+  /** The Parent Work Items the run's Tasks hang under. */
+  parentIds: string[];
   taskCount: number;
 }
 
@@ -58,7 +58,7 @@ export async function listRuns(platform: UndoPlatform, options: ListRunsOptions 
       lastCreatedAt: new Date(Math.max(...times)),
       template: marker.template,
       ...(marker.revision !== undefined ? { revision: marker.revision } : {}),
-      storyIds: [...new Set(runTasks.flatMap((task) => (task.parentId ? [task.parentId] : [])))],
+      parentIds: [...new Set(runTasks.flatMap((task) => (task.parentId ? [task.parentId] : [])))],
       taskCount: runTasks.length,
     };
   });
@@ -71,7 +71,7 @@ const DEFAULT_UNDO_CONCURRENCY = 5;
 export interface UndoTask {
   id: string;
   title: string;
-  storyId: string;
+  parentId: string;
   createdAt: Date;
 }
 
@@ -85,7 +85,7 @@ export interface KeptTask extends UndoTask {
 }
 
 export interface PlanUndoOptions extends ListRunsOptions {
-  /** Reads (Story children, Task histories) in flight at once (default 5). */
+  /** Reads (Parent Work Item children, Task histories) in flight at once (default 5). */
   concurrency?: number;
 }
 
@@ -107,7 +107,7 @@ export class UndoRunNotFoundError extends Error {
 const toUndoTask = (task: WorkItem): UndoTask => ({
   id: task.id,
   title: task.title,
-  storyId: task.parentId ?? "",
+  parentId: task.parentId ?? "",
   createdAt: task.createdDate ?? new Date(0),
 });
 
@@ -125,7 +125,7 @@ async function classify(platform: UndoPlatform, identity: string, id: string): P
 /**
  * Sorts a run's Tasks into those Undo would remove and those it keeps. The run is found from the
  * current identity's Tasks in the window; Tasks others made under the same marker are found under
- * the same Stories and kept (a marker proves nothing). Tasks without the run's marker are ignored.
+ * the same Parent Work Items and kept (a marker proves nothing). Tasks without the run's marker are ignored.
  */
 export async function planUndo(platform: UndoPlatform, runId: string, options: PlanUndoOptions = {}): Promise<UndoPlan> {
   const own = (await platform.listTasksCreatedSince(undoWindowStart(options))).filter((task) => parseProvenanceMarker(task.parentLinkComment)?.runId === runId);
@@ -133,15 +133,15 @@ export async function planUndo(platform: UndoPlatform, runId: string, options: P
   if (!marker) throw new UndoRunNotFoundError(runId);
 
   const concurrency = options.concurrency ?? DEFAULT_UNDO_CONCURRENCY;
-  const stories = [...new Set(own.flatMap((task) => (task.parentId ? [task.parentId] : [])))];
-  const childrenByStory: WorkItem[][] = [];
-  await runWithConcurrency(stories, concurrency, async (storyId, index) => {
-    childrenByStory[index] = await platform.getChildren(storyId);
+  const parents = [...new Set(own.flatMap((task) => (task.parentId ? [task.parentId] : [])))];
+  const childrenByParent: WorkItem[][] = [];
+  await runWithConcurrency(parents, concurrency, async (parentId, index) => {
+    childrenByParent[index] = await platform.getChildren(parentId);
   });
 
-  // Own Tasks first, then the Tasks found under each Story in Story order, whatever order the reads finished in.
+  // Own Tasks first, then the Tasks found under each Parent Work Item in Parent Work Item order, whatever order the reads finished in.
   const candidates = new Map(own.map((task) => [task.id, task]));
-  for (const children of childrenByStory) {
+  for (const children of childrenByParent) {
     for (const child of children) {
       if (parseProvenanceMarker(child.parentLinkComment)?.runId === runId && !candidates.has(child.id)) candidates.set(child.id, child);
     }

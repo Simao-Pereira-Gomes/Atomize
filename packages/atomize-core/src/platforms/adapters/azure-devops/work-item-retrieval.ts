@@ -12,11 +12,11 @@ import { runWithConcurrency } from "../../../utils/concurrency";
 import { ConfigurationError, PlatformError } from "../../../utils/errors";
 import type { FilterCriteria } from "../../interfaces/filter.interface";
 import type { QueryWorkItemsOptions } from "../../interfaces/platform-capabilities";
-import type { StorySearch } from "../../interfaces/story-search.interface";
+import type { WorkItemSearch } from "../../interfaces/work-item-search.interface";
 import type { WorkItem } from "../../interfaces/work-item.interface";
 import { childIds, convertWorkItem, hasChildRelations } from "./work-item-mapper";
 import {
-  buildStorySearchWiql,
+  buildWorkItemSearchWiql,
   buildWorkItemWiqlQuery,
   workItemQueryRequiresTeam,
 } from "./work-item-query";
@@ -24,9 +24,9 @@ import {
 /** Azure DevOps returns at most 200 Work Items per batch fetch. */
 const MAX_BATCH_FETCH = 200;
 /**
- * How many candidate IDs a Story Search considers when a Task post-filter may discard some. Only IDs
+ * How many candidate IDs a Work Item Search considers when a Task post-filter may discard some. Only IDs
  * come back from the query; Work Items are fetched batch by batch until the page fills, so a page
- * isn't left short (hiding "Load more") just because few recent Stories have Tasks.
+ * isn't left short (hiding "Load more") just because few recent Parent Work Items have Tasks.
  */
 const MAX_SEARCH_CANDIDATES = 5000;
 /** Batch fetches run at once; enough to overlap round trips without a burst Azure DevOps throttles. */
@@ -35,9 +35,9 @@ const FETCH_CONCURRENCY = 3;
 export interface AzureDevOpsRetrievalConfig {
   project: string;
   team: string;
-  /** Used to build each Story's web link, since Story fetches don't ask for `_links`. */
+  /** Used to build each Parent's web link, since Parent Work Item fetches don't ask for `_links`. */
   organizationUrl?: string;
-  /** The team's current and next sprint paths, for a Story Search with `currentAndNextSprint`. */
+  /** The team's current and next sprint paths, for a Work Item Search with `currentAndNextSprint`. */
   sprintIterations?: () => Promise<string[]>;
 }
 
@@ -54,7 +54,7 @@ function getHttpStatusCode(error: unknown): number | undefined {
 /**
  * Owns the read-side retrieval policy for Azure DevOps Work Items.
  *
- * All query modes converge here: template filters, explicit Story IDs, and
+ * All query modes converge here: template filters, explicit Parent IDs, and
  * saved queries all resolve IDs, fetch full Work Items, apply Atomize
  * post-filters, and map into the platform-neutral WorkItem shape.
  */
@@ -76,8 +76,8 @@ export class AzureDevOpsWorkItemRetrieval {
     return this.runFilterQuery(filter, options);
   }
 
-  /** Runs a Story Search: newest first, capped, optionally keeping only Stories with or without Tasks. */
-  async search(search: StorySearch): Promise<WorkItem[]> {
+  /** Runs a Work Item Search: newest first, capped, optionally keeping only Parent Work Items with or without Tasks. */
+  async search(search: WorkItemSearch): Promise<WorkItem[]> {
     if (search.currentAndNextSprint && !this.config.team) {
       throw new ConfigurationError(
         "Listing the current and next sprint needs a team. Add a team to this Connection Profile, or search instead.",
@@ -96,7 +96,7 @@ export class AzureDevOpsWorkItemRetrieval {
     const postFiltered = search.hasTasks !== undefined;
     const top = postFiltered ? Math.max(search.limit, MAX_SEARCH_CANDIDATES) : search.limit;
     const result = await this.witApi.queryByWiql(
-      { query: buildStorySearchWiql(search, this.config.project, sprintIterations) },
+      { query: buildWorkItemSearchWiql(search, this.config.project, sprintIterations) },
       { project: this.config.project, team: this.config.team },
       undefined,
       top,
@@ -210,7 +210,7 @@ export class AzureDevOpsWorkItemRetrieval {
   /**
    * Fetches the Work Items for `ids`, applying excludeIfHasTasks and limit without over-fetching.
    * With `taskWorkItemTypes`, only children of those types count as Tasks, which needs the children
-   * themselves: they are read round by round, only for Stories that have any.
+   * themselves: they are read round by round, only for Parent Work Items that have any.
    */
   private async fetchFiltered(
     ids: number[],
@@ -254,11 +254,11 @@ export class AzureDevOpsWorkItemRetrieval {
   }
 
   /**
-   * Reads the children of `stories` into `into`, 200 per batch fetch, a few at a time. Fields only,
+   * Reads the children of `Parent Work Items` into `into`, 200 per batch fetch, a few at a time. Fields only,
    * unless `withRelations`: a Resume needs each child's parent-link comment (its provenance marker).
    */
-  private async readChildren(stories: AzureWorkItem[], into: Map<number, AzureWorkItem>, withRelations = false): Promise<void> {
-    const ids = [...new Set(stories.flatMap(childIds))].filter((id) => !into.has(id));
+  private async readChildren(parents: AzureWorkItem[], into: Map<number, AzureWorkItem>, withRelations = false): Promise<void> {
+    const ids = [...new Set(parents.flatMap(childIds))].filter((id) => !into.has(id));
     const chunks: number[][] = [];
     for (let start = 0; start < ids.length; start += MAX_BATCH_FETCH) chunks.push(ids.slice(start, start + MAX_BATCH_FETCH));
     await runWithConcurrency(chunks, FETCH_CONCURRENCY, async (chunk) => {

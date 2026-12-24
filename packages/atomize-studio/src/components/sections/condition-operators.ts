@@ -1,7 +1,7 @@
 import type { Condition, ConditionOperator } from "@sppg2001/atomize-schema";
 import type { GroundedTaskField } from "../../grounding/grounding-service";
 
-const STORY_FIELD_OPERATOR_TYPES: Record<string, "picklist" | "numeric" | "identity"> = {
+const PARENT_FIELD_OPERATOR_TYPES: Record<string, "picklist" | "numeric" | "identity"> = {
   state: "picklist",
   type: "picklist",
   estimation: "numeric",
@@ -23,10 +23,10 @@ export function operatorsForCondition(
     return ["equals", "not-equals", "gt", "lt", "gte", "lte"];
   }
   if ("field" in condition) {
-    const storyType = STORY_FIELD_OPERATOR_TYPES[condition.field];
-    if (storyType === "picklist") return ["equals", "not-equals"];
-    if (storyType === "numeric") return ["equals", "not-equals", "gt", "lt", "gte", "lte"];
-    if (storyType === "identity") return ["equals", "not-equals", "contains", "not-contains"];
+    const parentType = PARENT_FIELD_OPERATOR_TYPES[condition.field];
+    if (parentType === "picklist") return ["equals", "not-equals"];
+    if (parentType === "numeric") return ["equals", "not-equals", "gt", "lt", "gte", "lte"];
+    if (parentType === "identity") return ["equals", "not-equals", "contains", "not-contains"];
   }
   return ["equals", "not-equals", "contains", "not-contains"];
 }

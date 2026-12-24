@@ -2,7 +2,7 @@
 
 Preview and generate repeatable task breakdowns from reusable YAML templates inside VS Code.
 
-Atomize helps teams turn stories into consistent child tasks. Author Atomize YAML files with schema completions, validate them, preview the task plan, and generate tasks only after an explicit confirmation step.
+Atomize helps teams turn Parent Work Items into consistent child tasks. Author Atomize YAML files with schema completions, validate them, preview the task plan, and generate tasks only after an explicit confirmation step.
 
 Draft Templates with GitHub Copilot, review proposed improvements in a diff, and look up fields in the built-in Schema Reference without leaving the editor. No separate CLI installation is needed.
 
@@ -16,7 +16,7 @@ Draft Templates with GitHub Copilot, review proposed improvements in a diff, and
 2. Run **Atomize: Validate** and choose **Offline Validation** to check the Template.
 3. Run **Atomize: Preview (Mock)** to simulate Tasks without connecting to a platform. For the built-in Template, enter estimate `8` and type `User Story`, then select **Run Preview**.
 4. Configure a Connection Profile with **Atomize: Manage Profiles** when you are ready to use connected workflows.
-5. Run **Atomize: Preview (Live)** to preview against a real Story.
+5. Run **Atomize: Preview (Live)** to preview against a real Parent Work Item.
 6. Run **Atomize: Generate** to review the plan and create Tasks only after confirmation.
 
 The built-in example converts an estimate of 8 into a 32-hour budget using its factor of 4, split across three Tasks. Atomize previews by default. Creating Tasks requires the Generate flow and an explicit confirmation.
@@ -39,11 +39,11 @@ filter:
   workItemTypes: ["Story"]
 
 tasks:
-  - title: "Design: ${story.title}"
+  - title: "Design: ${parent.title}"
     estimationPercent: 20
-  - title: "Build: ${story.title}"
+  - title: "Build: ${parent.title}"
     estimationPercent: 60
-  - title: "Validate: ${story.title}"
+  - title: "Validate: ${parent.title}"
     estimationPercent: 20
 ```
 
@@ -52,8 +52,8 @@ tasks:
 ## Commands
 
 - **Atomize: Validate** checks the active Template and opens a Validation Report for explicit runs.
-- **Atomize: Preview (Mock)** runs an offline Mock Preview from entered Story fields.
-- **Atomize: Preview (Live)** runs a connected dry run against a real Story.
+- **Atomize: Preview (Mock)** runs an offline Mock Preview from entered Parent fields.
+- **Atomize: Preview (Live)** runs a connected dry run against a real Parent Work Item.
 - **Atomize: Generate** previews the generation result, then creates Tasks only after confirmation.
 - **Atomize: Manage Profiles** adds, tests, rotates, removes, and selects Connection Profiles.
 - **Atomize: Browse Catalog** opens Templates and Mixins from the Template Library.
@@ -88,19 +88,19 @@ See [Draft and improve with AI](https://atomize-docs.pages.dev/vscode/ai/) for s
 
 **Mock Preview** does not connect to a platform and does not create Tasks.
 
-**Live Preview** reads a real Story through a Connection Profile and shows the generated task breakdown as a dry run. It does not create Tasks.
+**Live Preview** reads a real Parent Work Item through a Connection Profile and shows the generated task breakdown as a dry run. It does not create Tasks.
 
 ## Generate Tasks
 
-Run **Atomize: Generate**, choose a Connection Profile, then run on the Template's filter or pick Stories in the Story Browser. Review the **DRY RUN** report, including each Story's planned Tasks and estimates.
+Run **Atomize: Generate**, choose a Connection Profile, then run on the Template's filter or pick Parent Work Items in the Work Item Browser. Review the **DRY RUN** report, including each Parent's planned Tasks and estimates.
 
-![Generate Panel showing a dry run for two sample Stories with 6 planned Tasks, 64 hours, and no Tasks created](./images/screenshots/07-generate-dry-run.png)
+![Generate Panel showing a dry run for two sample Parent Work Items with 6 planned Tasks, 64 hours, and no Tasks created](./images/screenshots/07-generate-dry-run.png)
 
-Choose **Create Tasks**, then confirm the Story count, Task count, and profile in VS Code's confirmation dialog. Cancel to keep reviewing without creating anything.
+Choose **Create Tasks**, then confirm the Parent count, Task count, and profile in VS Code's confirmation dialog. Cancel to keep reviewing without creating anything.
 
-![Confirmation dialog asking to create 6 Tasks for two Stories using the selected Connection Profile](./images/screenshots/05-generate-confirmation.png)
+![Confirmation dialog asking to create 6 Tasks for two Parent Work Items using the selected Connection Profile](./images/screenshots/05-generate-confirmation.png)
 
-Screenshots use fictional profiles and Stories and show the workflow before Task creation.
+Screenshots use fictional profiles and Parent Work Items and show the workflow before Task creation.
 
 ## Connection Profiles
 

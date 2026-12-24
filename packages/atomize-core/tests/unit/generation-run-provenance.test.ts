@@ -26,7 +26,7 @@ describe("Generation Run provenance", () => {
 
   test("a live run has a run id, and every created Task's parent link carries the marker with it", async () => {
     const report = await new Atomizer(platform).atomize(template(), {
-      storyIds: ["STORY-001"],
+      parentIds: ["STORY-001"],
       templateSource: { kind: "catalog", ref: "backend-api" },
     });
 
@@ -44,7 +44,7 @@ describe("Generation Run provenance", () => {
   });
 
   test("a Template run from a file is recorded by name and marked file-based", async () => {
-    const report = await new Atomizer(platform).atomize(template(), { storyIds: ["STORY-001"] });
+    const report = await new Atomizer(platform).atomize(template(), { parentIds: ["STORY-001"] });
     const [child] = await platform.getChildren("STORY-001");
     expect(parseProvenanceMarker(child?.parentLinkComment)).toMatchObject({
       template: { kind: "file", name: "Backend API" },
@@ -53,19 +53,19 @@ describe("Generation Run provenance", () => {
   });
 
   test("a dry run has no run id and creates nothing", async () => {
-    const report = await new Atomizer(platform).atomize(template(), { storyIds: ["STORY-001"], dryRun: true });
+    const report = await new Atomizer(platform).atomize(template(), { parentIds: ["STORY-001"], dryRun: true });
     expect(report.runId).toBeUndefined();
     expect(await platform.getChildren("STORY-001")).toHaveLength(0);
   });
 
   test("two runs get different ids, and a Resume creates its Tasks under its own run id", async () => {
-    // The Mock adapter's Stories are static; show the Tasks it has created as their children, as a real platform does.
+    // The Mock adapter's Parent Work Items are static; show the Tasks it has created as their children, as a real platform does.
     const query = platform.queryWorkItems.bind(platform);
     platform.queryWorkItems = async (filter, options) =>
-      await Promise.all((await query(filter, options)).map(async (story) => ({ ...story, children: await platform.getChildren(story.id) })));
+      await Promise.all((await query(filter, options)).map(async (parent) => ({ ...parent, children: await platform.getChildren(parent.id) })));
     const atomizer = new Atomizer(platform);
-    const first = await atomizer.atomize(template({ tasks: [{ title: "Design", estimationPercent: 100 }] }), { storyIds: ["STORY-001"] });
-    const resumed = await atomizer.atomize(template(), { storyIds: ["STORY-001"], resume: true });
+    const first = await atomizer.atomize(template({ tasks: [{ title: "Design", estimationPercent: 100 }] }), { parentIds: ["STORY-001"] });
+    const resumed = await atomizer.atomize(template(), { parentIds: ["STORY-001"], resume: true });
 
     expect(resumed.runId).toBeDefined();
     expect(resumed.runId).not.toBe(first.runId);
@@ -76,14 +76,14 @@ describe("Generation Run provenance", () => {
 
   test("every progress event of a live run carries its run id", async () => {
     const events: ProgressEvent[] = [];
-    const report = await new Atomizer(platform).atomize(template(), { storyIds: ["STORY-001"], onProgress: (e) => events.push(e) });
+    const report = await new Atomizer(platform).atomize(template(), { parentIds: ["STORY-001"], onProgress: (e) => events.push(e) });
     expect(events.length).toBeGreaterThan(0);
     expect(events.map((e) => e.runId)).toEqual(events.map(() => report.runId));
   });
 
   test("progress events of a dry run carry no run id", async () => {
     const events: ProgressEvent[] = [];
-    await new Atomizer(platform).atomize(template(), { storyIds: ["STORY-001"], dryRun: true, onProgress: (e) => events.push(e) });
+    await new Atomizer(platform).atomize(template(), { parentIds: ["STORY-001"], dryRun: true, onProgress: (e) => events.push(e) });
     expect(events.every((e) => e.runId === undefined)).toBe(true);
   });
 });

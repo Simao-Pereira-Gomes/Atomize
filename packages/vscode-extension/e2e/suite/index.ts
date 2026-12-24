@@ -92,7 +92,7 @@ test('the Resolved Template view composes personal Catalog items from HOME', asy
 	const text = await resolvedText('composed-personal.atomize.yaml');
 
 	assert.match(text, /title: Build it/);
-	assert.match(text, /title: Plan \$\{story\.title\}/);
+	assert.match(text, /title: Plan \$\{parent\.title\}/);
 	assert.match(text, /id: proj-docs/);
 });
 

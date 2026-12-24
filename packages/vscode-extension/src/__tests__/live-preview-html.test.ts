@@ -10,9 +10,9 @@ function makeReport(overrides?: {
 	tasksCalculated?: Array<{ title: string; estimation?: number; estimationPercent?: number; tags?: string[] }>;
 }): AtomizationReport {
 	return {
-		storiesFailed: 0,
+		parentsFailed: 0,
 		results: [{
-			story: {
+			parent: {
 				id: 'AB#4821',
 				title: 'As a user, I can reset my password via email link',
 				url: 'https://dev.azure.com/org/proj/_workitems/edit/4821',
@@ -28,7 +28,7 @@ function makeReport(overrides?: {
 			success: overrides?.success ?? true,
 			error: overrides?.error,
 			estimationSummary: {
-				storyEstimation: 8,
+				parentEstimation: 8,
 				totalTaskEstimation: 2,
 				percentageUsed: 25,
 			},
@@ -44,7 +44,7 @@ describe('renderLivePreviewResults', () => {
 		expect(html).toContain('DRY RUN');
 	});
 
-	it('shows the story title as the primary heading', () => {
+	it('shows the parent title as the primary heading', () => {
 		const html = renderLivePreviewResults(makeReport(), 'default', 'templates/auth.atomize.yaml');
 		expect(html).toContain('As a user, I can reset my password via email link');
 	});
@@ -73,7 +73,7 @@ describe('renderLivePreviewResults', () => {
 
 	it('shows amber skipped state with no Open-template CTA when result failed', () => {
 		const html = renderLivePreviewResults(
-			makeReport({ success: false, error: 'Story already has child tasks' }),
+			makeReport({ success: false, error: 'Parent Work Item already has child tasks' }),
 			'default',
 			'templates/auth.atomize.yaml',
 		);
@@ -100,7 +100,7 @@ describe('renderLivePreviewError', () => {
 	});
 
 	it('shows Re-run button for not found error', () => {
-		const html = renderLivePreviewError('notfound', 'Story #9999 not found', 'templates/auth.atomize.yaml');
+		const html = renderLivePreviewError('notfound', 'Parent Work Item #9999 not found', 'templates/auth.atomize.yaml');
 		expect(html).toContain('Re-run');
 	});
 
@@ -155,9 +155,9 @@ describe('estimate unit labels', () => {
 		}
 	});
 
-	it('shows the raw Story Estimate without a unit', () => {
+	it('shows the raw Parent Estimate without a unit', () => {
 		const html = renderLivePreviewResults(makeReport(), 'default', 'templates/auth.atomize.yaml');
-		expect(html).toContain('Story Estimate: 8');
+		expect(html).toContain('Parent Estimate: 8');
 	});
 });
 
@@ -169,7 +169,7 @@ describe('renderLivePreviewLoading', () => {
 		expect(html).toMatch(/<div class="skeleton-region" role="status" aria-busy="true">/);
 		expect(html).toContain('<p class="muted skeleton-caption">Running…</p>');
 		expect(html).toContain('class="skeleton skeleton-summary" aria-hidden="true"');
-		expect(html).toContain('class="skeleton-story" aria-hidden="true"');
+		expect(html).toContain('class="skeleton-parent" aria-hidden="true"');
 		expect(html).toContain('prefers-reduced-motion: reduce');
 		expect(html).not.toContain('class="spinner"');
 	});

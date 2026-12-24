@@ -25,7 +25,7 @@ const services: SidecarServices = {
   },
   fetchGrounding: async () => ({}) as ProjectGrounding,
   validateOnline: async () => ({ valid: true, errors: [], warnings: [], mode: "lenient", requirements: { customFieldTaskCount: 0, conditionFieldRefs: [], hasSavedQuery: false, hasEstimationMapping: false, needsOnlineVerification: false } }),
-  queryGenerateStories: async () => ({ stories: [] }),
+  queryGenerateParents: async () => ({ parents: [] }),
   runGenerate: async () => {
     throw new Error("runGenerate not stubbed for this test");
   },
@@ -304,30 +304,30 @@ function makeTemplate(overrides: Record<string, unknown> = {}): unknown {
 
 const connection = { organizationUrl: "https://dev.azure.com/org", project: "P", team: "T", token: "secret" };
 
-describe("generate.queryStories", () => {
-  it("passes the Preview Source and resolved connection to the injected service, returning its Stories", async () => {
+describe("generate.queryParents", () => {
+  it("passes the Preview Source and resolved connection to the injected service, returning its Parent Work Items", async () => {
     let received: unknown;
     const generating: SidecarServices = {
       ...services,
-      queryGenerateStories: async (params) => { received = params; return { stories: [{ id: "1031", title: "Add OAuth login" } as never] }; },
+      queryGenerateParents: async (params) => { received = params; return { parents: [{ id: "1031", title: "Add OAuth login" } as never] }; },
     };
-    await expect(handleLine(JSON.stringify({ jsonrpc: "2.0", id: 80, method: "generate.queryStories", params: { source: "template:release-checklist", connection } }), generating))
-      .resolves.toEqual({ jsonrpc: "2.0", id: 80, result: { stories: [{ id: "1031", title: "Add OAuth login" }] } });
+    await expect(handleLine(JSON.stringify({ jsonrpc: "2.0", id: 80, method: "generate.queryParents", params: { source: "template:release-checklist", connection } }), generating))
+      .resolves.toEqual({ jsonrpc: "2.0", id: 80, result: { parents: [{ id: "1031", title: "Add OAuth login" }] } });
     expect(received).toEqual({ source: "template:release-checklist", connection });
   });
 
-  it("passes withTasks through, so the Story browser can list Stories to finish", async () => {
+  it("passes withTasks through, so the Work Item Browser can list Parent Work Items to finish", async () => {
     let received: unknown;
     const generating: SidecarServices = {
       ...services,
-      queryGenerateStories: async (params) => { received = params; return { stories: [] }; },
+      queryGenerateParents: async (params) => { received = params; return { parents: [] }; },
     };
-    await handleLine(JSON.stringify({ jsonrpc: "2.0", id: 82, method: "generate.queryStories", params: { source: "template:release-checklist", connection, withTasks: true } }), generating);
+    await handleLine(JSON.stringify({ jsonrpc: "2.0", id: 82, method: "generate.queryParents", params: { source: "template:release-checklist", connection, withTasks: true } }), generating);
     expect(received).toEqual({ source: "template:release-checklist", connection, withTasks: true });
   });
 
   it("rejects a missing source as INVALID_PARAMS", async () => {
-    await expect(handleLine(JSON.stringify({ jsonrpc: "2.0", id: 81, method: "generate.queryStories", params: { connection } }), services))
+    await expect(handleLine(JSON.stringify({ jsonrpc: "2.0", id: 81, method: "generate.queryParents", params: { connection } }), services))
       .resolves.toMatchObject({ jsonrpc: "2.0", id: 81, error: { code: "INVALID_PARAMS" } });
   });
 });
@@ -351,15 +351,15 @@ describe("generate.run", () => {
     let received: unknown;
     const generating: SidecarServices = {
       ...services,
-      runGenerate: async (params) => { received = params; return { report: { templateName: "Release Checklist", storiesProcessed: 1, storiesSuccess: 1, storiesFailed: 0, tasksCalculated: 2, tasksCreated: 2, tasksSkipped: 0, results: [], errors: [], warnings: [], executionTime: 0, dryRun: true } as never }; },
+      runGenerate: async (params) => { received = params; return { report: { templateName: "Release Checklist", parentsProcessed: 1, parentsSuccess: 1, parentsFailed: 0, tasksCalculated: 2, tasksCreated: 2, tasksSkipped: 0, results: [], errors: [], warnings: [], executionTime: 0, dryRun: true } as never }; },
     };
-    const params = { runId: "run-1", source: "template:release-checklist", connection, dryRun: true, scope: { kind: "stories", storyIds: ["1031"] } };
+    const params = { runId: "run-1", source: "template:release-checklist", connection, dryRun: true, scope: { kind: "parents", parentIds: ["1031"] } };
     await expect(handleLine(JSON.stringify({ jsonrpc: "2.0", id: 90, method: "generate.run", params }), generating))
-      .resolves.toMatchObject({ jsonrpc: "2.0", id: 90, result: { report: { storiesProcessed: 1 } } });
+      .resolves.toMatchObject({ jsonrpc: "2.0", id: 90, result: { report: { parentsProcessed: 1 } } });
     expect(received).toEqual({ ...params, continueOnError: false });
   });
 
-  it("accepts a filter scope with no storyIds", async () => {
+  it("accepts a filter scope with no parentIds", async () => {
     let received: unknown;
     const generating: SidecarServices = {
       ...services,
@@ -370,15 +370,15 @@ describe("generate.run", () => {
     expect(received).toEqual({ ...params, continueOnError: false });
   });
 
-  it("passes resume on a Stories scope through, so a run finishes partly created Stories", async () => {
+  it("passes resume on a Parents scope through, so a run finishes partly created Parent Work Items", async () => {
     let received: unknown;
     const generating: SidecarServices = {
       ...services,
       runGenerate: async (params) => { received = params; return { report: {} as never }; },
     };
-    const params = { runId: "run-7", source: "template:release-checklist", connection, dryRun: true, scope: { kind: "stories", storyIds: ["1031"], resume: true } };
+    const params = { runId: "run-7", source: "template:release-checklist", connection, dryRun: true, scope: { kind: "parents", parentIds: ["1031"], resume: true } };
     await handleLine(JSON.stringify({ jsonrpc: "2.0", id: 96, method: "generate.run", params }), generating);
-    expect(received).toMatchObject({ scope: { kind: "stories", storyIds: ["1031"], resume: true } });
+    expect(received).toMatchObject({ scope: { kind: "parents", parentIds: ["1031"], resume: true } });
   });
 
   it("rejects a missing dryRun flag as INVALID_PARAMS", async () => {
@@ -416,19 +416,19 @@ describe("generate.run", () => {
     expect(received).toEqual({ ...params, continueOnError: false });
   });
 
-  it("rejects a stories scope with an empty storyIds array as INVALID_PARAMS", async () => {
-    const params = { runId: "run-4", source: "template:release-checklist", connection, dryRun: true, scope: { kind: "stories", storyIds: [] } };
+  it("rejects a parents scope with an empty parentIds array as INVALID_PARAMS", async () => {
+    const params = { runId: "run-4", source: "template:release-checklist", connection, dryRun: true, scope: { kind: "parents", parentIds: [] } };
     await expect(handleLine(JSON.stringify({ jsonrpc: "2.0", id: 93, method: "generate.run", params }), services))
       .resolves.toMatchObject({ jsonrpc: "2.0", id: 93, error: { code: "INVALID_PARAMS" } });
   });
 
-  it("answers a cancelled run with the report of what it did, so Studio can show which Stories stopped early", async () => {
+  it("answers a cancelled run with the report of what it did, so Studio can show which Parent Work Items stopped early", async () => {
     let finish!: () => void;
     const generating: SidecarServices = {
       ...services,
       activeRequests: new Map(),
       runGenerate: (_params, signal) => new Promise((resolve) => {
-        finish = () => resolve({ report: { stopped: { reason: signal.aborted ? "cancelled" : "none", message: "The run was cancelled.", storiesNotStarted: ["2"] } } as never });
+        finish = () => resolve({ report: { stopped: { reason: signal.aborted ? "cancelled" : "none", message: "The run was cancelled.", parentsNotStarted: ["2"] } } as never });
       }),
     };
     const params = { runId: "run-5", source: "template:release-checklist", connection, dryRun: false, scope: { kind: "filter" } };
@@ -436,7 +436,7 @@ describe("generate.run", () => {
     while (!generating.activeRequests.has(94)) await new Promise((resolve) => setTimeout(resolve, 0));
     await expect(handleLine('{"jsonrpc":"2.0","method":"$/cancelRequest","params":{"id":94}}', generating)).resolves.toBeUndefined();
     finish();
-    await expect(pending).resolves.toMatchObject({ jsonrpc: "2.0", id: 94, result: { report: { stopped: { reason: "cancelled", storiesNotStarted: ["2"] } } } });
+    await expect(pending).resolves.toMatchObject({ jsonrpc: "2.0", id: 94, result: { report: { stopped: { reason: "cancelled", parentsNotStarted: ["2"] } } } });
   });
 
   it("answers a run cancelled before it started with REQUEST_CANCELLED", async () => {
@@ -496,13 +496,13 @@ describe("preview.inspect", () => {
   });
 });
 
-describe("preview.mockStory", () => {
-  it("resolves the source with validation disabled and previews against the mock Story", async () => {
+describe("preview.mockParent", () => {
+  it("resolves the source with validation disabled and previews against the Mock Parent", async () => {
     const previewing: SidecarServices = {
       ...services,
       library: { ...services.library, getRunnableTemplate: async () => ({ template: makeTemplate(), meta: {}, source: { kind: "file", input: "" }, validation: { valid: true, errors: [] } }) as never },
     };
-    await expect(handleLine('{"jsonrpc":"2.0","id":53,"method":"preview.mockStory","params":{"source":"/tmp/delivery.atomize.yaml","mockStory":"{\\"estimation\\":10}"}}', previewing))
+    await expect(handleLine('{"jsonrpc":"2.0","id":53,"method":"preview.mockParent","params":{"source":"/tmp/delivery.atomize.yaml","mockParent":"{\\"estimation\\":10}"}}', previewing))
       .resolves.toEqual({
         jsonrpc: "2.0", id: 53, result: {
           tasks: [
@@ -511,25 +511,25 @@ describe("preview.mockStory", () => {
           ],
           skippedTasks: [],
           estimateUnit: "hours",
-          estimationSummary: { storyEstimation: 10, totalTaskEstimation: 10, percentageUsed: 100 },
+          estimationSummary: { parentEstimation: 10, totalTaskEstimation: 10, percentageUsed: 100 },
         },
       });
   });
 
-  it("rejects a request missing source or mockStory", async () => {
-    await expect(handleLine('{"jsonrpc":"2.0","id":54,"method":"preview.mockStory","params":{"source":"template:delivery"}}', services))
-      .resolves.toEqual({ jsonrpc: "2.0", id: 54, error: { code: "INVALID_PARAMS", message: "Previewing a Template requires its source and mock Story values." } });
+  it("rejects a request missing source or mockParent", async () => {
+    await expect(handleLine('{"jsonrpc":"2.0","id":54,"method":"preview.mockParent","params":{"source":"template:delivery"}}', services))
+      .resolves.toEqual({ jsonrpc: "2.0", id: 54, error: { code: "INVALID_PARAMS", message: "Previewing a Template requires its source and Mock Parent values." } });
   });
 
-  it("wraps malformed mock Story JSON as MOCK_STORY_INVALID without resolving the source", async () => {
+  it("wraps malformed Mock Parent JSON as MOCK_PARENT_INVALID without resolving the source", async () => {
     let resolved = false;
     const untouched: SidecarServices = {
       ...services,
       library: { ...services.library, getRunnableTemplate: async () => { resolved = true; return { template: makeTemplate(), meta: {}, source: { kind: "file", input: "" }, validation: { valid: true, errors: [] } } as never; } },
     };
-    const response = await handleLine('{"jsonrpc":"2.0","id":55,"method":"preview.mockStory","params":{"source":"template:delivery","mockStory":"not json"}}', untouched);
-    expect(response).toMatchObject({ jsonrpc: "2.0", id: 55, error: { code: "MOCK_STORY_INVALID" } });
-    expect((response as { error: { message: string } }).error.message).toContain("Invalid mock story JSON");
+    const response = await handleLine('{"jsonrpc":"2.0","id":55,"method":"preview.mockParent","params":{"source":"template:delivery","mockParent":"not json"}}', untouched);
+    expect(response).toMatchObject({ jsonrpc: "2.0", id: 55, error: { code: "MOCK_PARENT_INVALID" } });
+    expect((response as { error: { message: string } }).error.message).toContain("Invalid Mock Parent JSON");
     expect(resolved).toBe(false);
   });
 
@@ -538,7 +538,7 @@ describe("preview.mockStory", () => {
       ...services,
       library: { ...services.library, getRunnableTemplate: async () => { throw new Error("template not found."); } },
     };
-    await expect(handleLine('{"jsonrpc":"2.0","id":56,"method":"preview.mockStory","params":{"source":"template:missing","mockStory":"{}"}}', failing))
+    await expect(handleLine('{"jsonrpc":"2.0","id":56,"method":"preview.mockParent","params":{"source":"template:missing","mockParent":"{}"}}', failing))
       .resolves.toEqual({ jsonrpc: "2.0", id: 56, error: { code: "TEMPLATE_RESOLUTION_FAILED", message: "Atomize Studio could not resolve this Template: template not found." } });
   });
 });
@@ -688,30 +688,30 @@ describe("AI grounding protocol", () => {
       abort: async () => {}, dispose: async () => {},
     }),
   });
-  const storyGrounding = { stories: [{ id: "7", title: "STORY-MARKER", type: "Bug", state: "Done", tasks: [] }], includesSensitiveContext: false };
+  const parentGrounding = { parents: [{ id: "7", title: "STORY-MARKER", type: "Bug", state: "Done", tasks: [] }], includesSensitiveContext: false };
 
-  it("rejects Stories sent with an AI draft, so they never reach Copilot", async () => {
+  it("rejects Parent Work Items sent with an AI draft, so they never reach Copilot", async () => {
     const prompts: string[] = [];
     const ai = aiServices(prompts, "version: '1.0'\nname: Draft\nfilter: {}\ntasks:\n  - title: Build\n    estimationPercent: 100\n");
-    await expect(handleLine(JSON.stringify({ jsonrpc: "2.0", id: 44, method: "ai.generate", params: { draftId: "d-examples", prose: "Bug triage", storyGrounding } }), ai))
+    await expect(handleLine(JSON.stringify({ jsonrpc: "2.0", id: 44, method: "ai.generate", params: { draftId: "d-examples", prose: "Bug triage", parentGrounding } }), ai))
       .resolves.toMatchObject({ error: { code: "INVALID_PARAMS" } });
     expect(prompts).toEqual([]);
   });
 
-  it("sends Project Grounding with an improvement, and never Stories", async () => {
+  it("sends Project Grounding with an improvement, and never Parent Work Items", async () => {
     const prompts: string[] = [];
     const ai = aiServices(prompts, "version: '1.0'\nname: B\nfilter: {}\ntasks:\n  - title: Build\n    estimationPercent: 100\n");
     const template = { version: "1.0", name: "B", filter: {}, tasks: [{ title: "Build", estimationPercent: 100 }] };
     const grounding = { workItemTypes: ["PROJECT-MARKER"] };
     await handleLine(JSON.stringify({ jsonrpc: "2.0", id: 52, method: "ai.improve", params: { draftId: "i-grounded", template, grounding } }), ai);
     expect(prompts[0]).toContain("PROJECT-MARKER");
-    await expect(handleLine(JSON.stringify({ jsonrpc: "2.0", id: 55, method: "ai.improve", params: { draftId: "i-stories", template, grounding, storyGrounding } }), ai))
+    await expect(handleLine(JSON.stringify({ jsonrpc: "2.0", id: 55, method: "ai.improve", params: { draftId: "i-stories", template, grounding, parentGrounding } }), ai))
       .resolves.toMatchObject({ error: { code: "INVALID_PARAMS" } });
     expect(prompts).toHaveLength(1);
   });
 
-  it("no longer offers Story Search or Story Grounding", async () => {
-    for (const method of ["stories.search", "grounding.stories", "stories.applied"]) {
+  it("no longer offers Work Item Search or Parent Work Item Grounding", async () => {
+    for (const method of ["parents.search", "grounding.parents", "parents.applied"]) {
       await expect(handleLine(JSON.stringify({ jsonrpc: "2.0", id: 53, method, params: {} }), services))
         .resolves.toMatchObject({ error: { code: "METHOD_NOT_FOUND" } });
     }
@@ -875,7 +875,7 @@ describe("Undo against a platform", () => {
   it("lists runs with dates as ISO strings", async () => {
     const { supported, runs } = await listUndoRuns({ connection }, signal, connectTo(undoable));
     expect(supported).toBe(true);
-    expect(runs).toEqual([{ runId: "r1", firstCreatedAt: "2026-05-01T10:00:00.000Z", lastCreatedAt: "2026-05-01T10:00:00.000Z", template: { kind: "catalog", ref: "team/delivery" }, storyIds: ["S1"], taskCount: 2 }]);
+    expect(runs).toEqual([{ runId: "r1", firstCreatedAt: "2026-05-01T10:00:00.000Z", lastCreatedAt: "2026-05-01T10:00:00.000Z", template: { kind: "catalog", ref: "team/delivery" }, parentIds: ["S1"], taskCount: 2 }]);
   });
   it("answers an adapter that cannot Undo as unsupported for the list, and refuses to plan or execute", async () => {
     expect(await listUndoRuns({ connection }, signal, connectTo({}))).toEqual({ supported: false, runs: [] });

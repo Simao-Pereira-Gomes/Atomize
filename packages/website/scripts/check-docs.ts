@@ -86,7 +86,7 @@ async function checkDocs() {
     if (page?.querySelector("h1")?.textContent !== title || !page?.querySelector("[data-pagefind-body]") || !page?.querySelector(".development-notice")) failures.push(`VS Code page, metadata, or search indexing is missing: ${route}`);
   }
   const vscodeGenerate = pages.get(resolve(directory, "vscode/generate/index.html"));
-  for (const anchor of ["preview-against-a-real-story", "generate-tasks", "choose-stories", "what-connects-and-what-creates-tasks"]) {
+  for (const anchor of ["preview-against-a-real-parent-work-item", "generate-tasks", "choose-parent-work-items", "what-connects-and-what-creates-tasks"]) {
     if (!vscodeGenerate?.getElementById(anchor)) failures.push(`VS Code Generate guide is missing: ${anchor}`);
   }
   if (!vscodeGenerate?.querySelector('a[href="/connections/profiles/#vs-code"]') || !pages.get(resolve(directory, "getting-started/vscode/index.html"))?.querySelector('a[href="/vscode/generate/"]')) failures.push("VS Code Generate guide must connect to profile setup and onboarding");
@@ -110,7 +110,7 @@ async function checkDocs() {
       if (page?.querySelector("h1")?.textContent !== title || !page?.querySelector("[data-pagefind-body]") || !page?.querySelector(".development-notice")) failures.push(`Studio page, metadata, or search indexing is missing: ${route}`);
     }
     const studioGenerate = pages.get(resolve(directory, "studio/generate/index.html"));
-    for (const anchor of ["generate-tasks-from-real-stories", "follow-progress-or-cancel", "review-results-and-recover"]) {
+    for (const anchor of ["generate-tasks-from-real-parent-work-items", "follow-progress-or-cancel", "review-results-and-recover"]) {
       if (!studioGenerate?.getElementById(anchor)) failures.push(`Studio Generate guide is missing: ${anchor}`);
     }
     if (!studioGenerate?.querySelector('a[href="/connections/profiles/#atomize-studio"]') || !studio?.querySelector('a[href="/studio/generate/"]')) failures.push("Studio Generate guide must connect to profile setup and onboarding");
@@ -151,7 +151,7 @@ async function checkDocs() {
     if (page?.querySelector("h1")?.textContent !== title || !page?.querySelector("[data-pagefind-body]") || !page?.querySelector(".development-notice")) failures.push(`CLI page, metadata, or search indexing is missing: ${route}`);
   }
   const cliGenerate = pages.get(resolve(directory, "cli/generate/index.html"))?.body?.textContent ?? "";
-  for (const text of ["Dry run complete. No tasks were created.", "This will CREATE tasks in your work tracking system.", "Refusing live execution without confirmation", "Created 3 tasks for 1 story."]) {
+  for (const text of ["Dry run complete. No tasks were created.", "This will CREATE tasks in your work tracking system.", "Refusing live execution without confirmation", "Created 3 tasks for 1 Parent Work Item."]) {
     if (!cliGenerate.includes(text)) failures.push(`CLI generate guide is missing its transcript: ${text}`);
   }
   const reference = (route: string) => pages.get(resolve(directory, `cli/reference/${route}/index.html`));
@@ -172,14 +172,14 @@ async function checkDocs() {
   }
   if (!pages.get(resolve(directory, "cli/reference/templates/index.html"))?.querySelector('a[href="/cli/ai/#template-improve"]')) failures.push("template reference must point to template improve");
   if (!pages.get(resolve(directory, "connections/profiles/index.html"))?.body?.textContent?.includes("gh auth login")) failures.push("Copilot Session must explain sign-in recovery");
-  if (home?.querySelector("h1")?.textContent !== "Turn Stories into repeatable Tasks" || home.querySelector('meta[http-equiv="refresh"]')) failures.push("Documentation home is missing or still redirects");
+  if (home?.querySelector("h1")?.textContent !== "Turn Parent Work Items into repeatable Tasks" || home.querySelector('meta[http-equiv="refresh"]')) failures.push("Documentation home is missing or still redirects");
   const paths = home?.querySelectorAll(".onboarding-paths:not(.reference-paths) > a");
   if (!home?.querySelector(`.reference-paths a[href="${schemaRoute}"]`) || !home?.querySelector('.reference-paths a[href="/cli/reference/"]')) failures.push("Home must point to the Schema and CLI references");
   const onboardingPaths = features.studio ? 3 : 2;
   if (paths?.length !== onboardingPaths || !home?.querySelector('.onboarding-paths a[href="/getting-started/cli/"]')) failures.push(`Home must offer ${onboardingPaths} working onboarding paths`);
   if (quickstart?.querySelector("h1")?.textContent !== "Try Atomize from the CLI") failures.push("CLI quickstart is missing");
   const commands = [...(quickstart?.querySelectorAll("pre") ?? [])].map(block => block.textContent).join("\n");
-  for (const command of ["npm install -g @sppg2001/atomize", "atomize --version", "atomize validate template:backend-api", "atomize preview template:backend-api --mock-story", "Add password reset", "estimationSummary.totalTaskEstimation: 32"]) {
+  for (const command of ["npm install -g @sppg2001/atomize", "atomize --version", "atomize validate template:backend-api", "atomize preview template:backend-api --mock-parent", "Add password reset", "estimationSummary.totalTaskEstimation: 32"]) {
     if (!commands.includes(command)) failures.push(`CLI quickstart is missing its verified command or expected result: ${command}`);
   }
   for (const tag of [...(features.studio ? ["studio-v0"] : []), "vscode-v0", "v5"]) {
@@ -229,10 +229,10 @@ async function checkDocs() {
   }
   for (const [route, title, anchors] of [
     ["reference/templates", "Template structure", ["overview", "file-identity", "file-naming"]],
-    ["reference/templates/filter", "Choose Stories with filters", ["special-values", "date-filters", "savedquery"]],
+    ["reference/templates/filter", "Choose Parent Work Items with filters", ["special-values", "date-filters", "savedquery"]],
     ["reference/templates/tasks", "Define Tasks", ["variable-interpolation", "assignment-patterns", "task-custom-fields", "task-defaults", "task-dependencies", "repeated-tasks"]],
     ["reference/templates/conditions", "Add conditions", ["conditional-tasks", "conditional-estimation"]],
-    ["reference/templates/estimation", "Estimate Tasks", ["estimation-terms", "from-story-estimate-to-task-estimate", "unresolvable-story-estimates", "estimation-field-mapping", "check-estimation-against-your-project", "task-creation"]],
+    ["reference/templates/estimation", "Estimate Tasks", ["estimation-terms", "from-parent-estimate-to-task-estimate", "unresolvable-parent-estimates", "estimation-field-mapping", "check-estimation-against-your-project", "task-creation"]],
     ["reference/templates/validation", "Validation, metadata, and retired fields", ["metadata", "deprecated-fields"]],
     ["reference/templates/example", "Complete example", []],
   ] as const) {
@@ -256,7 +256,7 @@ async function checkDocs() {
   for (const [route, title, anchors] of [
     ["validation", "Validate Templates", ["two-separate-choices", "offline-and-online-validation", "run-validation-in-your-tool", "lenient-mode", "strict-mode", "how-to-set-the-mode"]],
     ["validation/errors", "Fix validation errors", ["errors-vs-warnings", "estimation-errors", "task-count-errors", "dependency-errors", "repeat-errors", "condition-errors", "schema-errors", "understanding-error-messages", "quick-reference"]],
-    ["troubleshooting", "Troubleshooting", ["atomize-command-not-found", "no-stories-found", "authentication-failed", "validation-failed"]],
+    ["troubleshooting", "Troubleshooting", ["atomize-command-not-found", "no-parent-work-items-found", "authentication-failed", "validation-failed"]],
   ] as const) {
     const page = pages.get(resolve(directory, `${route}/index.html`));
     if (page?.querySelector("h1")?.textContent !== title || !page?.querySelector("[data-pagefind-body]") || !page?.querySelector(".development-notice")) failures.push(`Validation page, metadata, or search indexing is missing: ${route}`);
@@ -278,7 +278,7 @@ async function checkDocs() {
   }
   if (!pages.get(resolve(directory, "connections/index.html"))?.getElementById("mock-platform")) failures.push("Connect Azure DevOps must describe the Mock platform");
   const estimationTerms = [...(pages.get(resolve(directory, "reference/templates/estimation/index.html"))?.querySelectorAll("table") ?? [])].find(table => table.textContent?.includes("Set with"))?.textContent ?? "";
-  for (const term of ["Story Estimate", "Task Estimate", "Estimation Conversion", "Unresolvable Story Estimate", "Estimation Field Mapping"]) {
+  for (const term of ["Parent Estimate", "Task Estimate", "Estimation Conversion", "Unresolvable Parent Estimate", "Estimation Field Mapping"]) {
     if (!estimationTerms.includes(term)) failures.push(`Estimation terms are missing ${term}`);
   }
   if (!guide?.querySelector(".development-notice") || !guide?.querySelector(".documentation-build time")) failures.push("Development notice or build provenance is missing");

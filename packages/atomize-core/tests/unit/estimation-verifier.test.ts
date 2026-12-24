@@ -116,7 +116,7 @@ describe("verifyEstimationMapping", () => {
     expect(p.getFieldSchemas).toHaveBeenCalledWith("Deliverable");
   });
 
-  test("errors for each filtered Story type that lacks the source field", async () => {
+  test("errors for each filtered Parent type that lacks the source field", async () => {
     const p = platform({ ...fieldsByType, Bug: [] });
     const template = makeTemplate({
       filter: { workItemTypes: ["User Story", "Bug"] },

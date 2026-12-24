@@ -43,9 +43,9 @@ These are the actions Atomize reports. A Template that fails validation is a suc
 
 | Action | What it covers | Extra properties |
 | --- | --- | --- |
-| `generate` | Generating Tasks, as a dry run or live. | `mode` (`dry-run`, `execute`); `output` (`human`, `json`, `json-stream`); `continueOnError` (boolean); `storyCount` (count); `taskCount` (count); `failedStoryCount` (count) |
-| `generate.resume` | Finishing Partly Created Stories. | `mode` (`dry-run`, `execute`); `output` (`human`, `json`, `json-stream`); `continueOnError` (boolean); `storyCount` (count); `taskCount` (count); `failedStoryCount` (count) |
-| `preview` | Previewing a Template. | `variant` (`render`, `inspect`, `mock-story`, `live`, `resolved`) |
+| `generate` | Generating Tasks, as a dry run or live. | `mode` (`dry-run`, `execute`); `output` (`human`, `json`, `json-stream`); `continueOnError` (boolean); `parentCount` (count); `taskCount` (count); `failedParentCount` (count) |
+| `generate.resume` | Finishing Partly Created Parents. | `mode` (`dry-run`, `execute`); `output` (`human`, `json`, `json-stream`); `continueOnError` (boolean); `parentCount` (count); `taskCount` (count); `failedParentCount` (count) |
+| `preview` | Previewing a Template. | `variant` (`render`, `inspect`, `mock-parent`, `live`, `resolved`) |
 | `validate` | Validating a Template. | `mode` (`offline`, `online`); `valid` (boolean); `issueCount` (count) |
 | `template.create` | Creating a Template. | `mode` (`scratch`, `from-existing`, `ai`); `grounded` (boolean); `referenceDocCount` (count) |
 | `template.improve` | Asking AI to improve a Template. | `grounded` (boolean); `referenceDocCount` (count) |
@@ -75,7 +75,7 @@ The `auth` actions record only that you added, removed, rotated, tested, or swit
 ## What is never collected
 
 - Organization URLs, project or team names, tokens, or any credential.
-- Story or Task content, titles, IDs, or field values.
+- Parent Work Item or Task content, titles, IDs, or field values.
 - Template names, file paths, or the contents of Reference Documents.
 - Error messages, command arguments, or any other free text.
 - Your name, email address, machine name, or IP address.

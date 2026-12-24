@@ -30,7 +30,7 @@ describe("MockPlatformAdapter", () => {
 			await adapter.authenticate();
 		});
 
-		test("should return all mock stories without filter", async () => {
+		test("should return all sample Work Items without filter", async () => {
 			const results = await adapter.queryWorkItems({});
 
 			expect(results.length).toBeGreaterThan(0);
@@ -108,7 +108,7 @@ describe("MockPlatformAdapter", () => {
 			).toBe(true);
 		});
 
-		test("should exclude stories with existing tasks", async () => {
+		test("should exclude Parent Work Items with existing tasks", async () => {
 			const filter: FilterCriteria = {
 				excludeIfHasTasks: true,
 			};

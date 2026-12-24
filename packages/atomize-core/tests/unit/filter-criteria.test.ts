@@ -208,7 +208,7 @@ describe("FilterEngine", () => {
 
     test("should accept savedQuery path-only filter as valid", () => {
       const filter: TemplateFilter = {
-        savedQuery: { path: "Shared Queries/Sprint Stories" },
+        savedQuery: { path: "Shared Queries/Sprint Work Items" },
       };
 
       const result = engine.validateFilter(filter);
@@ -231,21 +231,21 @@ describe("FilterEngine", () => {
 
     test("passes savedQuery.path through to platform filter", () => {
       const filter: TemplateFilter = {
-        savedQuery: { path: "Shared Queries/Sprint Stories" },
+        savedQuery: { path: "Shared Queries/Sprint Work Items" },
       };
 
       const platformFilter = engine.convertFilter(filter);
 
-      expect(platformFilter.savedQuery?.path).toBe("Shared Queries/Sprint Stories");
+      expect(platformFilter.savedQuery?.path).toBe("Shared Queries/Sprint Work Items");
     });
   });
 
   describe("conditional task filtering with normalization", () => {
     test("demonstrates how normalization works when tasks are filtered", () => {
       const calculator = new EstimationCalculator();
-      const story: WorkItem = {
+      const parent: WorkItem = {
         id: "123",
-        title: "Test Story",
+        title: "Test Parent Work Item",
         type: "User Story",
         state: "New",
         estimation: 10,
@@ -266,7 +266,7 @@ describe("FilterEngine", () => {
           id: "task-2",
           title: "Task 2",
           estimationPercent: 30,
-          // This condition will NOT be met (story priority is 2, not 1)
+          // This condition will NOT be met (Parent Work Item priority is 2, not 1)
           condition: { field: "priority", operator: "equals" as const, value: 1 },
         },
         {
@@ -283,7 +283,7 @@ describe("FilterEngine", () => {
         },
       ];
 
-      const result = calculator.estimate(story, { tasks: templateTasks, connectUserEmail: "test@example.com" });
+      const result = calculator.estimate(parent, { tasks: templateTasks, connectUserEmail: "test@example.com" });
 
       expect(result.skippedTasks).toHaveLength(1);
       expect(result.skippedTasks[0]?.templateTask.title).toBe("Task 2");

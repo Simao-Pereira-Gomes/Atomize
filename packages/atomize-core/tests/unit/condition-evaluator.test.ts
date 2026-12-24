@@ -6,9 +6,9 @@ import type { Condition } from "../../src/templates/schema";
 describe("ConditionEvaluator", () => {
   const evaluator = new ConditionEvaluator();
 
-  const sampleStory: WorkItem = {
+  const sampleParent: WorkItem = {
     id: "123",
-    title: "User Authentication Story",
+    title: "User Authentication Parent Work Item",
     type: "User Story",
     state: "Active",
     tags: ["backend", "security", "api"],
@@ -24,93 +24,93 @@ describe("ConditionEvaluator", () => {
 
   describe("Absent / null conditions", () => {
     test("should return true for undefined condition", () => {
-      expect(evaluator.evaluateCondition(undefined, sampleStory)).toBe(true);
+      expect(evaluator.evaluateCondition(undefined, sampleParent)).toBe(true);
     });
 
     test("should return true for null condition", () => {
-      expect(evaluator.evaluateCondition(null, sampleStory)).toBe(true);
+      expect(evaluator.evaluateCondition(null, sampleParent)).toBe(true);
     });
   });
 
   describe("contains / not-contains operator", () => {
     test("should evaluate contains with tags array", () => {
       const cond: Condition = { field: "tags", operator: "contains", value: "backend" };
-      expect(evaluator.evaluateCondition(cond, sampleStory)).toBe(true);
+      expect(evaluator.evaluateCondition(cond, sampleParent)).toBe(true);
     });
 
     test("should evaluate contains case-insensitively", () => {
       const cond: Condition = { field: "tags", operator: "contains", value: "BACKEND" };
-      expect(evaluator.evaluateCondition(cond, sampleStory)).toBe(true);
+      expect(evaluator.evaluateCondition(cond, sampleParent)).toBe(true);
     });
 
     test("should return false when tag not found", () => {
       const cond: Condition = { field: "tags", operator: "contains", value: "frontend" };
-      expect(evaluator.evaluateCondition(cond, sampleStory)).toBe(false);
+      expect(evaluator.evaluateCondition(cond, sampleParent)).toBe(false);
     });
 
     test("should evaluate contains with title substring", () => {
       const cond: Condition = { field: "title", operator: "contains", value: "Authentication" };
-      expect(evaluator.evaluateCondition(cond, sampleStory)).toBe(true);
+      expect(evaluator.evaluateCondition(cond, sampleParent)).toBe(true);
     });
 
     test("should evaluate not-contains", () => {
       const cond: Condition = { field: "tags", operator: "not-contains", value: "frontend" };
-      expect(evaluator.evaluateCondition(cond, sampleStory)).toBe(true);
+      expect(evaluator.evaluateCondition(cond, sampleParent)).toBe(true);
     });
 
     test("should return false for not-contains when tag is present", () => {
       const cond: Condition = { field: "tags", operator: "not-contains", value: "backend" };
-      expect(evaluator.evaluateCondition(cond, sampleStory)).toBe(false);
+      expect(evaluator.evaluateCondition(cond, sampleParent)).toBe(false);
     });
   });
 
   describe("equals / not-equals operator", () => {
     test("should evaluate equals with numbers", () => {
-      expect(evaluator.evaluateCondition({ field: "estimation", operator: "equals", value: 13 }, sampleStory)).toBe(true);
+      expect(evaluator.evaluateCondition({ field: "estimation", operator: "equals", value: 13 }, sampleParent)).toBe(true);
     });
 
     test("should evaluate equals with strings", () => {
-      expect(evaluator.evaluateCondition({ field: "state", operator: "equals", value: "Active" }, sampleStory)).toBe(true);
+      expect(evaluator.evaluateCondition({ field: "state", operator: "equals", value: "Active" }, sampleParent)).toBe(true);
     });
 
     test("should evaluate not-equals with numbers", () => {
-      expect(evaluator.evaluateCondition({ field: "estimation", operator: "not-equals", value: 8 }, sampleStory)).toBe(true);
+      expect(evaluator.evaluateCondition({ field: "estimation", operator: "not-equals", value: 8 }, sampleParent)).toBe(true);
     });
 
     test("should evaluate not-equals with strings", () => {
-      expect(evaluator.evaluateCondition({ field: "state", operator: "not-equals", value: "Closed" }, sampleStory)).toBe(true);
+      expect(evaluator.evaluateCondition({ field: "state", operator: "not-equals", value: "Closed" }, sampleParent)).toBe(true);
     });
 
     test("should evaluate boolean custom fields", () => {
       const cond: Condition = { customField: "Custom.NeedsDatabase", operator: "equals", value: true };
-      const story = { ...sampleStory, customFields: { "Custom.NeedsDatabase": true } };
-      expect(evaluator.evaluateCondition(cond, story)).toBe(true);
+      const parent = { ...sampleParent, customFields: { "Custom.NeedsDatabase": true } };
+      expect(evaluator.evaluateCondition(cond, parent)).toBe(true);
     });
 
     test("should be case-insensitive for string equals", () => {
-      expect(evaluator.evaluateCondition({ field: "state", operator: "equals", value: "active" }, sampleStory)).toBe(true);
+      expect(evaluator.evaluateCondition({ field: "state", operator: "equals", value: "active" }, sampleParent)).toBe(true);
     });
   });
 
   describe("Numeric comparison operators (gt, lt, gte, lte)", () => {
     test("should evaluate gt", () => {
-      expect(evaluator.evaluateCondition({ field: "estimation", operator: "gt", value: 10 }, sampleStory)).toBe(true);
+      expect(evaluator.evaluateCondition({ field: "estimation", operator: "gt", value: 10 }, sampleParent)).toBe(true);
     });
 
     test("should evaluate lt", () => {
-      expect(evaluator.evaluateCondition({ field: "estimation", operator: "lt", value: 5 }, sampleStory)).toBe(false);
+      expect(evaluator.evaluateCondition({ field: "estimation", operator: "lt", value: 5 }, sampleParent)).toBe(false);
     });
 
     test("should evaluate gte", () => {
-      expect(evaluator.evaluateCondition({ field: "estimation", operator: "gte", value: 13 }, sampleStory)).toBe(true);
+      expect(evaluator.evaluateCondition({ field: "estimation", operator: "gte", value: 13 }, sampleParent)).toBe(true);
     });
 
     test("should evaluate lte", () => {
-      expect(evaluator.evaluateCondition({ field: "estimation", operator: "lte", value: 20 }, sampleStory)).toBe(true);
+      expect(evaluator.evaluateCondition({ field: "estimation", operator: "lte", value: 20 }, sampleParent)).toBe(true);
     });
 
     test("should evaluate priority with gt operator", () => {
-      expect(evaluator.evaluateCondition({ field: "priority", operator: "gt", value: 0 }, sampleStory)).toBe(true);
+      expect(evaluator.evaluateCondition({ field: "priority", operator: "gt", value: 0 }, sampleParent)).toBe(true);
     });
   });
 
@@ -122,7 +122,7 @@ describe("ConditionEvaluator", () => {
           { field: "estimation", operator: "gt", value: 10 },
         ],
       };
-      expect(evaluator.evaluateCondition(cond, sampleStory)).toBe(true);
+      expect(evaluator.evaluateCondition(cond, sampleParent)).toBe(true);
     });
 
     test("should evaluate all with one false", () => {
@@ -132,7 +132,7 @@ describe("ConditionEvaluator", () => {
           { field: "estimation", operator: "lt", value: 5 },
         ],
       };
-      expect(evaluator.evaluateCondition(cond, sampleStory)).toBe(false);
+      expect(evaluator.evaluateCondition(cond, sampleParent)).toBe(false);
     });
 
     test("should evaluate any with one true", () => {
@@ -142,7 +142,7 @@ describe("ConditionEvaluator", () => {
           { field: "tags", operator: "contains", value: "backend" },
         ],
       };
-      expect(evaluator.evaluateCondition(cond, sampleStory)).toBe(true);
+      expect(evaluator.evaluateCondition(cond, sampleParent)).toBe(true);
     });
 
     test("should evaluate any with all false", () => {
@@ -152,7 +152,7 @@ describe("ConditionEvaluator", () => {
           { field: "tags", operator: "contains", value: "mobile" },
         ],
       };
-      expect(evaluator.evaluateCondition(cond, sampleStory)).toBe(false);
+      expect(evaluator.evaluateCondition(cond, sampleParent)).toBe(false);
     });
 
     test("should evaluate nested compound conditions", () => {
@@ -167,52 +167,52 @@ describe("ConditionEvaluator", () => {
           { field: "priority", operator: "equals", value: 1 },
         ],
       };
-      expect(evaluator.evaluateCondition(cond, sampleStory)).toBe(true);
+      expect(evaluator.evaluateCondition(cond, sampleParent)).toBe(true);
     });
   });
 
   describe("Custom field conditions", () => {
     test("should evaluate custom field equals", () => {
       const cond: Condition = { customField: "Custom.Component", operator: "equals", value: "auth" };
-      const story = { ...sampleStory, customFields: { "Custom.Component": "auth" } };
-      expect(evaluator.evaluateCondition(cond, story)).toBe(true);
+      const parent = { ...sampleParent, customFields: { "Custom.Component": "auth" } };
+      expect(evaluator.evaluateCondition(cond, parent)).toBe(true);
     });
 
     test("should return false for missing custom field", () => {
       const cond: Condition = { customField: "Custom.Missing", operator: "equals", value: "auth" };
-      expect(evaluator.evaluateCondition(cond, sampleStory)).toBe(false);
+      expect(evaluator.evaluateCondition(cond, sampleParent)).toBe(false);
     });
 
     test("should evaluate custom field contains", () => {
       const cond: Condition = { customField: "Custom.Complexity", operator: "contains", value: "high" };
-      const story = { ...sampleStory, customFields: { "Custom.Complexity": "high-priority" } };
-      expect(evaluator.evaluateCondition(cond, story)).toBe(true);
+      const parent = { ...sampleParent, customFields: { "Custom.Complexity": "high-priority" } };
+      expect(evaluator.evaluateCondition(cond, parent)).toBe(true);
     });
   });
 
   describe("Edge cases", () => {
     test("should return false for equals when field is undefined", () => {
       const cond: Condition = { field: "customFields.nonExistent", operator: "equals", value: "x" };
-      expect(evaluator.evaluateCondition(cond, sampleStory)).toBe(false);
+      expect(evaluator.evaluateCondition(cond, sampleParent)).toBe(false);
     });
 
     test("should handle empty array for contains — returns false", () => {
-      const story: WorkItem = { ...sampleStory, tags: [] };
-      expect(evaluator.evaluateCondition({ field: "tags", operator: "contains", value: "backend" }, story)).toBe(false);
+      const parent: WorkItem = { ...sampleParent, tags: [] };
+      expect(evaluator.evaluateCondition({ field: "tags", operator: "contains", value: "backend" }, parent)).toBe(false);
     });
 
     test("should handle empty array for not-contains — returns true", () => {
-      const story: WorkItem = { ...sampleStory, tags: [] };
-      expect(evaluator.evaluateCondition({ field: "tags", operator: "not-contains", value: "backend" }, story)).toBe(true);
+      const parent: WorkItem = { ...sampleParent, tags: [] };
+      expect(evaluator.evaluateCondition({ field: "tags", operator: "not-contains", value: "backend" }, parent)).toBe(true);
     });
 
     test("should handle zero estimation with equals", () => {
-      const story: WorkItem = { ...sampleStory, estimation: 0 };
-      expect(evaluator.evaluateCondition({ field: "estimation", operator: "equals", value: 0 }, story)).toBe(true);
+      const parent: WorkItem = { ...sampleParent, estimation: 0 };
+      expect(evaluator.evaluateCondition({ field: "estimation", operator: "equals", value: 0 }, parent)).toBe(true);
     });
 
     test("should handle numeric comparison with string value", () => {
-      expect(evaluator.evaluateCondition({ field: "estimation", operator: "equals", value: "13" }, sampleStory)).toBe(true);
+      expect(evaluator.evaluateCondition({ field: "estimation", operator: "equals", value: "13" }, sampleParent)).toBe(true);
     });
   });
 
@@ -224,13 +224,13 @@ describe("ConditionEvaluator", () => {
           { field: "priority", operator: "lte", value: 2 },
         ],
       };
-      expect(evaluator.evaluateCondition(cond, sampleStory)).toBe(true);
+      expect(evaluator.evaluateCondition(cond, sampleParent)).toBe(true);
     });
 
     test("should evaluate database requirement with custom field", () => {
       const cond: Condition = { customField: "Custom.NeedsDatabase", operator: "equals", value: true };
-      const story = { ...sampleStory, customFields: { "Custom.NeedsDatabase": true } };
-      expect(evaluator.evaluateCondition(cond, story)).toBe(true);
+      const parent = { ...sampleParent, customFields: { "Custom.NeedsDatabase": true } };
+      expect(evaluator.evaluateCondition(cond, parent)).toBe(true);
     });
 
     test("should evaluate high complexity condition", () => {
@@ -240,8 +240,8 @@ describe("ConditionEvaluator", () => {
           { field: "estimation", operator: "gt", value: 8 },
         ],
       };
-      const story = { ...sampleStory, customFields: { "Custom.Complexity": "high" } };
-      expect(evaluator.evaluateCondition(cond, story)).toBe(true);
+      const parent = { ...sampleParent, customFields: { "Custom.Complexity": "high" } };
+      expect(evaluator.evaluateCondition(cond, parent)).toBe(true);
     });
 
     test("should skip frontend-only tasks", () => {
@@ -251,7 +251,7 @@ describe("ConditionEvaluator", () => {
           { field: "tags", operator: "contains", value: "backend" },
         ],
       };
-      expect(evaluator.evaluateCondition(cond, sampleStory)).toBe(false);
+      expect(evaluator.evaluateCondition(cond, sampleParent)).toBe(false);
     });
   });
 });
@@ -299,9 +299,9 @@ describe("extractCustomFieldRefs", () => {
   });
 });
 
-describe("ConditionEvaluator — estimation conditions use the raw Story Estimate", () => {
+describe("ConditionEvaluator — estimation conditions use the raw Parent Estimate", () => {
   const evaluator = new ConditionEvaluator();
-  const story = (estimation?: number | string, customFields: Record<string, unknown> = {}): WorkItem => ({
+  const parent = (estimation?: number | string, customFields: Record<string, unknown> = {}): WorkItem => ({
     id: "1",
     title: "S",
     type: "User Story",
@@ -313,30 +313,30 @@ describe("ConditionEvaluator — estimation conditions use the raw Story Estimat
 
   test("equals matches a t-shirt size read from the overridden source", () => {
     const condition: Condition = { field: "estimation", operator: "equals", value: "L" };
-    expect(evaluator.evaluateCondition(condition, story(8, { "Custom.TShirtSize": "L" }), tShirtSource)).toBe(true);
-    expect(evaluator.evaluateCondition(condition, story(8, { "Custom.TShirtSize": "M" }), tShirtSource)).toBe(false);
+    expect(evaluator.evaluateCondition(condition, parent(8, { "Custom.TShirtSize": "L" }), tShirtSource)).toBe(true);
+    expect(evaluator.evaluateCondition(condition, parent(8, { "Custom.TShirtSize": "M" }), tShirtSource)).toBe(false);
   });
 
   test("existing numeric conditions keep comparing raw points", () => {
     const condition: Condition = { field: "estimation", operator: "gte", value: 8 };
-    expect(evaluator.evaluateCondition(condition, story(8))).toBe(true);
-    expect(evaluator.evaluateCondition(condition, story(5))).toBe(false);
+    expect(evaluator.evaluateCondition(condition, parent(8))).toBe(true);
+    expect(evaluator.evaluateCondition(condition, parent(5))).toBe(false);
   });
 
   test("a numeric operator against a category is an evaluation error", () => {
     const condition: Condition = { field: "estimation", operator: "gt", value: 3 };
-    expect(() => evaluator.evaluateCondition(condition, story(undefined, { "Custom.TShirtSize": "L" }), tShirtSource)).toThrow(
-      /Story Estimate "L"/,
+    expect(() => evaluator.evaluateCondition(condition, parent(undefined, { "Custom.TShirtSize": "L" }), tShirtSource)).toThrow(
+      /Parent Estimate "L"/,
     );
   });
 
-  test("a numeric operator against a missing Story Estimate simply does not match", () => {
+  test("a numeric operator against a missing Parent Estimate simply does not match", () => {
     const condition: Condition = { field: "estimation", operator: "gt", value: 3 };
-    expect(evaluator.evaluateCondition(condition, story(undefined, {}), tShirtSource)).toBe(false);
+    expect(evaluator.evaluateCondition(condition, parent(undefined, {}), tShirtSource)).toBe(false);
   });
 
   test("an overridden source never falls back to the default estimation", () => {
     const condition: Condition = { field: "estimation", operator: "gte", value: 8 };
-    expect(evaluator.evaluateCondition(condition, story(13, {}), tShirtSource)).toBe(false);
+    expect(evaluator.evaluateCondition(condition, parent(13, {}), tShirtSource)).toBe(false);
   });
 });

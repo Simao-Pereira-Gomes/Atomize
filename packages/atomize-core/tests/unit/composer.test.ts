@@ -148,7 +148,7 @@ describe("composing a Template", () => {
       const result = await load(templatePath);
 
       const securityTask = result.tasks.find((t) => t.id === "security-review");
-      expect(securityTask?.title).toBe(`Security Audit: \${story.title}`);
+      expect(securityTask?.title).toBe(`Security Audit: \${parent.title}`);
       expect(securityTask?.estimationPercent).toBe(8);
     });
 
@@ -228,10 +228,10 @@ describe("composing a Template", () => {
       expect(template.name).toBe("Child Template");
       expect(template.filter.workItemTypes).toEqual(["User Story"]);
       expect(template.tasks.find((t) => t.id === "design")?.title).toBe(
-        `Custom Design: \${story.title}`,
+        `Custom Design: \${parent.title}`,
       );
       expect(template.tasks.find((t) => t.id === "implement")?.title).toBe(
-        `Implement: \${story.title}`,
+        `Implement: \${parent.title}`,
       );
       expect(template.tasks.find((t) => t.id === "deploy")).toBeDefined();
     });

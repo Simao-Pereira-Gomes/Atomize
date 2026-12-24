@@ -159,7 +159,7 @@ impl SidecarRelay {
 
     /// `generate.run` is cancelled through the generic `$/cancelRequest` mechanism, but unlike Online
     /// Validation its response isn't abandoned: the run stops starting new work and answers with the
-    /// report of what it did, including the Stories it left partly created (#331).
+    /// report of what it did, including the Parent Work Items it left partly created (#331).
     pub async fn run_generate(&self, run_id: String, params: Value) -> Result<Value, SidecarError> {
         self.request_with_cancel_key("generate.run", params, Some(&run_id)).await
     }

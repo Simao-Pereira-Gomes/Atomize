@@ -15,9 +15,9 @@ export interface GenerateWorkflowOptions {
   dryRun: boolean;
   continueOnError: boolean;
   limit?: number;
-  storyIds?: string[];
+  parentIds?: string[];
   resume?: boolean;
-  storyConcurrency: number;
+  parentConcurrency: number;
   dependencyConcurrency: number;
   forceNormalize: boolean;
   isTTYSession: boolean;
@@ -48,9 +48,9 @@ export async function runGenerateWorkflow(
     dryRun: options.dryRun,
     continueOnError: options.continueOnError,
     limit: options.limit,
-    storyIds: options.storyIds,
+    parentIds: options.parentIds,
     resume: options.resume,
-    storyConcurrency: options.storyConcurrency,
+    parentConcurrency: options.parentConcurrency,
     dependencyConcurrency: options.dependencyConcurrency,
     forceNormalize: options.forceNormalize,
     isTTYSession: options.isTTYSession,

@@ -7,16 +7,16 @@ export const SKELETON_CSS = `.skeleton-region{margin-top:4px}
 .skeleton-card{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--vscode-panel-border,#3d3d3d);border-radius:3px;margin-bottom:3px}
 .skeleton-chip{height:14px;flex-shrink:0}
 .skeleton-title{height:12px}
-.skeleton-story{padding:10px 12px;border:1px solid var(--vscode-panel-border,#3d3d3d);border-radius:3px;margin-bottom:8px}
-.skeleton-story-title{height:13px;width:55%;margin-bottom:12px}
+.skeleton-parent{padding:10px 12px;border:1px solid var(--vscode-panel-border,#3d3d3d);border-radius:3px;margin-bottom:8px}
+.skeleton-parent-title{height:13px;width:55%;margin-bottom:12px}
 .skeleton-task{height:10px;margin-bottom:8px}
 @keyframes skeleton-pulse{0%,100%{opacity:.5}50%{opacity:1}}
 @media (prefers-reduced-motion: reduce){.skeleton{animation:none}}`;
 
-/** Placeholder Story cards (title bar plus Task rows) shaped like a Generate or Live Preview result; every block is `aria-hidden`. */
-export function skeletonStoryCards(count = 3, taskWidths: readonly number[] = [78, 64, 70]): string {
+/** Placeholder Parent cards (title bar plus Task rows) shaped like a Generate or Live Preview result; every block is `aria-hidden`. */
+export function skeletonParentCards(count = 3, taskWidths: readonly number[] = [78, 64, 70]): string {
 	const tasks = taskWidths.map(w => `<span class="skeleton skeleton-task" style="width:${w}%"></span>`).join('');
-	return Array.from({ length: count }, () => `<div class="skeleton-story" aria-hidden="true"><span class="skeleton skeleton-story-title"></span>${tasks}</div>`).join('');
+	return Array.from({ length: count }, () => `<div class="skeleton-parent" aria-hidden="true"><span class="skeleton skeleton-parent-title"></span>${tasks}</div>`).join('');
 }
 
 /** A busy status region: a visible muted caption (already escaped HTML) over the given skeleton blocks. */

@@ -7,11 +7,11 @@ export const ITERATIONS      = ["@CurrentIteration", "Sprint 1", "Sprint 2", "Sp
 export const ASSIGNEES       = ["@Me", "alice@example.com", "bob@example.com", "carol@example.com", "dave@example.com"];
 
 export const SAVED_QUERIES: { id: string; path: string }[] = [
-  { id: "a1b2c3d4-0000-0000-0000-000000000001", path: "My Queries/Sprint Stories"            },
+  { id: "a1b2c3d4-0000-0000-0000-000000000001", path: "My Queries/Sprint Work Items"            },
   { id: "a1b2c3d4-0000-0000-0000-000000000002", path: "My Queries/Active Bugs"               },
   { id: "a1b2c3d4-0000-0000-0000-000000000003", path: "Shared Queries/Team Alpha/Backlog"    },
   { id: "a1b2c3d4-0000-0000-0000-000000000004", path: "Shared Queries/Team Beta/Backlog"     },
-  { id: "a1b2c3d4-0000-0000-0000-000000000005", path: "Shared Queries/All Active Stories"    },
+  { id: "a1b2c3d4-0000-0000-0000-000000000005", path: "Shared Queries/All Active Work Items"    },
   { id: "a1b2c3d4-0000-0000-0000-000000000006", path: "Shared Queries/Current Sprint"        },
   { id: "a1b2c3d4-0000-0000-0000-000000000007", path: "Shared Queries/Unassigned Work Items" },
 ];

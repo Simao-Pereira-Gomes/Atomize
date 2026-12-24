@@ -6,6 +6,7 @@ import {
   Atomizer,
   DEFAULT_GENERATION_STALL_TIMEOUT_MS,
   type ProgressEvent,
+  REPORT_SCHEMA_VERSION,
 } from "@sppg2001/atomize-core/core/atomizer";
 import type { TemplateSource } from "@sppg2001/atomize-core/core/provenance";
 import type {
@@ -29,9 +30,9 @@ export interface AtomizeOptions {
   dryRun: boolean;
   continueOnError: boolean;
   limit?: number;
-  storyIds?: string[];
+  parentIds?: string[];
   resume?: boolean;
-  storyConcurrency: number;
+  parentConcurrency: number;
   dependencyConcurrency: number;
   forceNormalize: boolean;
   isTTYSession: boolean;
@@ -48,8 +49,8 @@ export function createJsonStreamProgressHandler(
 ): (event: ProgressEvent) => void {
   return (event) => {
     match(event.type)
-      .with("story_start", "story_complete", "story_error", "task_created", () => {
-        write(JSON.stringify({ event: "progress", data: event }));
+      .with("parent_start", "parent_complete", "parent_error", "task_created", () => {
+        write(JSON.stringify({ event: "progress", schemaVersion: REPORT_SCHEMA_VERSION, data: event }));
       })
       .otherwise(() => {});
   };
@@ -59,11 +60,11 @@ export function createJsonStreamProgressHandler(
 export function createProgressHandler(
   isTTYSession: boolean,
   querySpinner: Pick<SpinnerHandle, "message" | "stop">,
-  storyProgressRef: { current: ProgressHandle | undefined },
+  parentProgressRef: { current: ProgressHandle | undefined },
   print: (msg: string) => void,
   logSuccess: (msg: string) => void,
   logError: (msg: string) => void,
-  makeProgress: (totalStories: number) => ProgressHandle,
+  makeProgress: (totalParents: number) => ProgressHandle,
 ): (event: ProgressEvent) => void {
   return (event) =>
     match(event)
@@ -72,56 +73,56 @@ export function createProgressHandler(
       })
       .with({ type: "query_complete" }, (e) => {
         if (isTTYSession) {
-          querySpinner.stop(`Found ${e.totalStories} stories`);
-          storyProgressRef.current = makeProgress(e.totalStories ?? 1);
-          storyProgressRef.current.start(
-            `Processing stories (0/${e.totalStories})`,
+          querySpinner.stop(`Found ${e.totalParents} Parent Work Items`);
+          parentProgressRef.current = makeProgress(e.totalParents ?? 1);
+          parentProgressRef.current.start(
+            `Processing Parent Work Items (0/${e.totalParents})`,
           );
         } else {
-          print(`Found ${e.totalStories} stories`);
+          print(`Found ${e.totalParents} Parent Work Items`);
         }
       })
-      .with({ type: "story_start" }, (e) => {
+      .with({ type: "parent_start" }, (e) => {
         if (!isTTYSession)
           print(
-            `Processing ${(e.storyIndex ?? 0) + 1}/${e.totalStories}: ${sanitizeTty(e.story?.id)}...`,
+            `Processing ${(e.parentIndex ?? 0) + 1}/${e.totalParents}: ${sanitizeTty(e.parent?.id)}...`,
           );
       })
-      .with({ type: "story_complete" }, (e) => {
-        if (isTTYSession && storyProgressRef.current) {
+      .with({ type: "parent_complete" }, (e) => {
+        if (isTTYSession && parentProgressRef.current) {
           logSuccess(
-            `[${e.completedStories}/${e.totalStories}] ${sanitizeTty(e.story?.id)}: ${sanitizeTty(e.story?.title)}`,
+            `[${e.completedParents}/${e.totalParents}] ${sanitizeTty(e.parent?.id)}: ${sanitizeTty(e.parent?.title)}`,
           );
-          storyProgressRef.current.advance(
+          parentProgressRef.current.advance(
             1,
-            `${e.completedStories}/${e.totalStories} stories`,
+            `${e.completedParents}/${e.totalParents} Parent Work Items`,
           );
         } else {
           print(
-            `✓ [${e.completedStories}/${e.totalStories}] ${sanitizeTty(e.story?.id)}: ${sanitizeTty(e.story?.title)}`,
+            `✓ [${e.completedParents}/${e.totalParents}] ${sanitizeTty(e.parent?.id)}: ${sanitizeTty(e.parent?.title)}`,
           );
         }
       })
-      .with({ type: "story_error" }, (e) => {
-        if (isTTYSession && storyProgressRef.current) {
+      .with({ type: "parent_error" }, (e) => {
+        if (isTTYSession && parentProgressRef.current) {
           logError(
-            `[${e.completedStories}/${e.totalStories}] ${sanitizeTty(e.story?.id)}: ${sanitizeTty(e.error)}`,
+            `[${e.completedParents}/${e.totalParents}] ${sanitizeTty(e.parent?.id)}: ${sanitizeTty(e.error)}`,
           );
-          storyProgressRef.current.advance(
+          parentProgressRef.current.advance(
             1,
-            `${e.completedStories}/${e.totalStories} stories`,
+            `${e.completedParents}/${e.totalParents} Parent Work Items`,
           );
         } else {
           print(
-            `✗ [${e.completedStories}/${e.totalStories}] ${sanitizeTty(e.story?.id)}: ${sanitizeTty(e.error)}`,
+            `✗ [${e.completedParents}/${e.totalParents}] ${sanitizeTty(e.parent?.id)}: ${sanitizeTty(e.error)}`,
           );
         }
       })
       .with({ type: "task_created" }, (e) => {
-        if (isTTYSession && storyProgressRef.current) {
-          storyProgressRef.current.advance(
+        if (isTTYSession && parentProgressRef.current) {
+          parentProgressRef.current.advance(
             0,
-            `${e.completedStories ?? 0}/${e.totalStories} stories · ${e.tasksCreated ?? 0} task${e.tasksCreated === 1 ? "" : "s"}`,
+            `${e.completedParents ?? 0}/${e.totalParents} Parent Work Items · ${e.tasksCreated ?? 0} task${e.tasksCreated === 1 ? "" : "s"}`,
           );
         }
       })
@@ -130,11 +131,11 @@ export function createProgressHandler(
 
 /**
  * How many cells wide the progress bar can be so its line (marker, bar, and the longest message,
- * "N/N stories · 99999 tasks") fits a terminal `columns` wide: at most 30, at least 10.
+ * "N/N Parent Work Items · 99999 tasks") fits a terminal `columns` wide: at most 30, at least 10.
  * @internal Exported for testing
  */
-export function progressBarSize(columns: number, totalStories: number): number {
-  const longestMessage = `${totalStories}/${totalStories} stories · 99999 tasks`.length;
+export function progressBarSize(columns: number, totalParents: number): number {
+  const longestMessage = `${totalParents}/${totalParents} Parent Work Items · 99999 tasks`.length;
   return Math.max(10, Math.min(30, columns - 3 - 1 - longestMessage - 1));
 }
 
@@ -147,7 +148,7 @@ export async function runAtomization(
   logger.info("Starting atomization...");
 
   const atomizer = new Atomizer(platform);
-  const storyProgressRef: { current: ProgressHandle | undefined } = { current: undefined };
+  const parentProgressRef: { current: ProgressHandle | undefined } = { current: undefined };
 
   const querySpinner = (!opts.jsonStream && opts.isTTYSession)
     ? output.startSpinner("Querying work items...")
@@ -159,7 +160,7 @@ export async function runAtomization(
     : createProgressHandler(
         opts.isTTYSession,
         querySpinner,
-        storyProgressRef,
+        parentProgressRef,
         output.print,
         log.success,
         log.error,
@@ -179,9 +180,9 @@ export async function runAtomization(
         dryRun: opts.dryRun,
         continueOnError: opts.continueOnError,
         limit: opts.limit,
-        storyIds: opts.storyIds,
+        parentIds: opts.parentIds,
         resume: opts.resume,
-        storyConcurrency: opts.storyConcurrency,
+        parentConcurrency: opts.parentConcurrency,
         dependencyConcurrency: opts.dependencyConcurrency,
         forceNormalize: opts.forceNormalize,
         templateSource: opts.templateSource,
@@ -192,9 +193,9 @@ export async function runAtomization(
     () => process.stderr.write("\nStopping: no new work will start. Press Ctrl+C again to quit now.\n"),
   );
 
-  if (!opts.jsonStream && report.storiesProcessed > 0) {
-    if (opts.isTTYSession && storyProgressRef.current) {
-      storyProgressRef.current.stop("Processing complete");
+  if (!opts.jsonStream && report.parentsProcessed > 0) {
+    if (opts.isTTYSession && parentProgressRef.current) {
+      parentProgressRef.current.stop("Processing complete");
     } else {
       output.print("Processing complete");
     }

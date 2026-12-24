@@ -4,7 +4,7 @@ description: What an Atomize Template contains, how Format Version and Revision 
 editUrl: false
 ---
 
-A Template is a YAML recipe for breaking a Story into Tasks. A Mixin is a reusable group of tasks that Templates can include. This page explains how a file is organised and identified. Use the guides beside it for each part's behaviour, and the [Schema Reference](/reference/templates/schema/) for every field's type, default, and constraints.
+A Template is a YAML recipe for breaking a Parent Work Item into Tasks. A Mixin is a reusable group of tasks that Templates can include. This page explains how a file is organised and identified. Use the guides beside it for each part's behaviour, and the [Schema Reference](/reference/templates/schema/) for every field's type, default, and constraints.
 
 <!-- atomize:include template-overview -->
 
@@ -12,7 +12,7 @@ A Template is a YAML recipe for breaking a Story into Tasks. A Mixin is a reusab
 
 ## Continue
 
-- [Choose Stories with filters](/reference/templates/filter/) to target the right work items.
+- [Choose Parent Work Items with filters](/reference/templates/filter/) to target the right work items.
 - [Define Tasks](/reference/templates/tasks/), then [add conditions](/reference/templates/conditions/) and [estimate Tasks](/reference/templates/estimation/).
 - [Compose Templates](/reference/templates/composition/) from a base Template and Mixins.
 - See everything together in the [complete example](/reference/templates/example/).

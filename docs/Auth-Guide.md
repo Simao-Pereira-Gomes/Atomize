@@ -37,7 +37,7 @@ A Connection Profile holds an Azure DevOps organization URL, project, team, and 
 
 | PAT scope | Access | When you need it |
 |-----------|--------|------------------|
-| **Work Items** | Read & write | Always. Atomize reads Stories and work item metadata, and creates Tasks. |
+| **Work Items** | Read & write | Always. Atomize reads Parent Work Items and work item metadata, and creates Tasks. |
 | **Project and Team** | Read | Grounding: <!-- atomize:feature studio -->project-backed field choices in Studio and <!-- /atomize:feature -->grounded AI drafts and improvements in every tool. Grounding lists the project's teams and fails without this scope. |
 | **Wiki** | Read | Only to use wiki pages as [Reference Documents](./Template-Creation.md#reference-documents). Without it, everything else works and Atomize tells you to rotate the token when a wiki page is needed. |
 
@@ -96,7 +96,7 @@ Connection Profiles are shared state: the CLI and Atomize Studio both read and w
 
 Atomize Studio supports only **OS-keyring-backed** tokens (storage tier 1 above). A profile created by the CLI using the encrypted-local-file fallback (tier 2, `--insecure-storage`) is not usable from Studio until it is rotated. Rotating a profile (from either the CLI (`atomize auth rotate`) or Studio's own Connection Profile management) always stores the new token in the keyring, so a single rotation converts it to Studio-compatible storage. If Studio cannot reach the OS credential store, it cannot save or read profile tokens; offline authoring and Mock Preview still work.
 
-Studio reads a profile's token from the keychain once per session, the first time it needs it, and keeps it in its native backend's memory (never in the app's web view). So the macOS Keychain asks for access at most once per profile per session, not on every Story search or wiki listing. Rotating or removing the profile in Studio, or Azure DevOps rejecting the token, makes Studio read it from the keychain again. A token rotated from the CLI while Studio is open is picked up when Azure DevOps rejects the old one, or when Studio restarts.
+Studio reads a profile's token from the keychain once per session, the first time it needs it, and keeps it in its native backend's memory (never in the app's web view). So the macOS Keychain asks for access at most once per profile per session, not on every Work Item Search or wiki listing. Rotating or removing the profile in Studio, or Azure DevOps rejecting the token, makes Studio read it from the keychain again. A token rotated from the CLI while Studio is open is picked up when Azure DevOps rejects the old one, or when Studio restarts.
 
 The first Azure DevOps profile you create becomes the default; later default changes are explicit.
 
@@ -200,7 +200,7 @@ AI drafts and Template Improvements run in an ephemeral, tool-free **Copilot Ses
 - An active GitHub Copilot subscription is required.
 - Atomize stores neither a Copilot token nor a Copilot Connection Profile. There is nothing to add, list, rotate, or remove with `atomize auth`.
 - Each session is discarded after the draft or improvement finishes, and nothing persists between runs. Automatic model selection applies in the CLI<!-- atomize:feature studio --> and Studio<!-- /atomize:feature -->. In VS Code, the `atomize.ai.model` setting chooses the model.
-- Copilot receives your request, the Template being improved, and the Grounding you chose for that run. It never receives a Connection Profile's token, and it never receives Stories or other work items.
+- Copilot receives your request, the Template being improved, and the Grounding you chose for that run. It never receives a Connection Profile's token, and it never receives Parent Work Items or other work items.
 
 Sign in for each tool:
 

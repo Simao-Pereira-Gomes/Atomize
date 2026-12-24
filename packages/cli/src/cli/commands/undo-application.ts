@@ -153,7 +153,7 @@ function printRuns(runs: UndoRunSummary[], print: (line: string) => void): void 
   }
   for (const run of runs) {
     print(
-      `${run.runId}  ${run.lastCreatedAt.toISOString()}  ${describeTemplate(run)}  ${run.taskCount} Task${run.taskCount === 1 ? "" : "s"} in ${run.storyIds.length} ${run.storyIds.length === 1 ? "Story" : "Stories"}`,
+      `${run.runId}  ${run.lastCreatedAt.toISOString()}  ${describeTemplate(run)}  ${run.taskCount} Task${run.taskCount === 1 ? "" : "s"} in ${run.parentIds.length} ${run.parentIds.length === 1 ? "Parent Work Item" : "Parent Work Items"}`,
     );
   }
   print("Plan one with: atomize undo --run <id>");
@@ -162,7 +162,7 @@ function printRuns(runs: UndoRunSummary[], print: (line: string) => void): void 
 function printPlan(plan: UndoPlan, print: (line: string) => void): void {
   print(`Generation Run ${plan.runId} · ${describeTemplate(plan)}`);
   print(`Would remove ${plan.removable.length} Task${plan.removable.length === 1 ? "" : "s"}:`);
-  for (const task of plan.removable) print(`  - ${sanitizeTty(task.id)} ${sanitizeTty(task.title)} (Story ${sanitizeTty(task.storyId)})`);
+  for (const task of plan.removable) print(`  - ${sanitizeTty(task.id)} ${sanitizeTty(task.title)} (Parent Work Item ${sanitizeTty(task.parentId)})`);
   if (plan.kept.length > 0) {
     print(`Would keep ${plan.kept.length}:`);
     for (const task of plan.kept) print(`  - ${sanitizeTty(task.id)} ${sanitizeTty(task.title)}: ${describeReason(task.reason)}`);

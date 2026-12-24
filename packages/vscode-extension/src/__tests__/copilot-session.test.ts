@@ -169,6 +169,6 @@ describe('Copilot Lm session', () => {
 		const error = await rejection(session.generate('S', 'U'));
 		expect(error.reason).toBe('too-large');
 		expect(error.message).toContain('fewer Reference Documents or without project grounding');
-		expect(error.message).not.toContain('Stories');
+		expect(error.message).not.toContain('Parent Work Items');
 	});
 });

@@ -17,7 +17,7 @@ import { createManagedSpinner } from "@/cli/utilities/terminal-output";
 export { createManagedSpinner };
 
 /**
- * Runs a slow lookup (Stories, wikis, project metadata) behind a spinner, so the terminal never
+ * Runs a slow lookup (Parent Work Items, wikis, project metadata) behind a spinner, so the terminal never
  * looks stuck, and stops it with what was found or with `failed` when the lookup throws.
  */
 export async function withSpinner<T>(message: string, load: () => Promise<T>, messages: { done: (result: T) => string; failed: string }): Promise<T> {
@@ -202,7 +202,7 @@ export const Validators = {
 };
 
 /**
- * Parses a typed conversion table such as "S=2, M=4, L=5" into Story Estimate value → amount.
+ * Parses a typed conversion table such as "S=2, M=4, L=5" into Parent Estimate value → amount.
  * Returns an error message when the input is malformed.
  */
 export function parseConversionTable(input: string): Record<string, number> | string {

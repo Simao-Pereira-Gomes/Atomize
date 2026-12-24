@@ -6,7 +6,7 @@ import {
 } from "@clack/prompts";
 import type { Config } from "@config/config";
 import { logger } from "@config/logger";
-import { type AtomizationReport, type Atomizer, DEFAULT_STORY_CONCURRENCY } from "@sppg2001/atomize-core/core/atomizer";
+import { type AtomizationReport, type Atomizer, DEFAULT_PARENT_CONCURRENCY } from "@sppg2001/atomize-core/core/atomizer";
 import { resolveRecordedTemplate } from "@sppg2001/atomize-core/core/resume-template";
 import type {
   GenerationPlatform,
@@ -33,6 +33,7 @@ import {
   createCommandPrinter,
   resolveCommandOutputPolicy,
 } from "@/cli/utilities/command-output";
+import { applyDeprecatedAlias, deprecatedAlias } from "@/cli/utilities/deprecated-flags";
 import { ExitCode, ExitError } from "@/cli/utilities/exit-codes";
 import type { OutputSinkFactory } from "@/cli/utilities/output-sink";
 import type { PromptDriver } from "@/cli/utilities/prompt-driver";
@@ -62,14 +63,14 @@ export function getNonInteractiveLiveExecutionError(options: {
 }
 
 /**
- * The exit code for a finished run, the same in every output mode: no matching Stories is
- * NoMatch, a run cancelled or timed out is Stopped, any failed Story is Failure, otherwise Success.
+ * The exit code for a finished run, the same in every output mode: no matching Parent Work Items is
+ * NoMatch, a run cancelled or timed out is Stopped, any failed Parent Work Item is Failure, otherwise Success.
  * @internal Exported for testing
  */
 export function reportExitCode(report: AtomizationReport): number {
-  if (report.storiesProcessed === 0) return ExitCode.NoMatch;
+  if (report.parentsProcessed === 0) return ExitCode.NoMatch;
   if (report.stopped) return ExitCode.Stopped;
-  return report.storiesFailed > 0 ? ExitCode.Failure : ExitCode.Success;
+  return report.parentsFailed > 0 ? ExitCode.Failure : ExitCode.Success;
 }
 
 /** @internal Exported for testing */
@@ -83,7 +84,7 @@ export function buildJsonOutput(report: AtomizationReport): { stdout: string; ex
 /** @internal Exported for testing */
 export function buildJsonStreamReportLine(report: AtomizationReport): { line: string; exitCode: number } {
   return {
-    line: JSON.stringify({ event: "report", data: report }),
+    line: JSON.stringify({ event: "report", schemaVersion: report.schemaVersion, data: report }),
     exitCode: reportExitCode(report),
   };
 }
@@ -119,7 +120,7 @@ export function resolveGenerateOutputPolicy(options: {
 }
 
 interface ConcurrencySettings {
-  storyConcurrency: number;
+  parentConcurrency: number;
   taskConcurrency: number;
   dependencyConcurrency: number;
 }
@@ -134,7 +135,7 @@ export async function promptMissingArgs(
   if (templateArg !== undefined) {
     templatePath = templateArg;
   } else if (options.templateOptional) {
-    templatePath = undefined; // a Resume reads the Template from the Stories' Tasks
+    templatePath = undefined; // a Resume reads the Template from the Parent Work Items' Tasks
   } else {
     const source = assertNotCancelled(
       await select({
@@ -249,34 +250,34 @@ async function loadAndValidateTemplate(
 export function parseConcurrency(
   options: {
     taskConcurrency: string;
-    storyConcurrency: string;
+    parentConcurrency: string;
     dependencyConcurrency: string;
   },
   print: (msg: string) => void,
 ): ConcurrencySettings {
   const MIN = 1;
-  const MAX_STORY = 20;
+  const MAX_PARENT = 20;
   const MAX_TASK = 20;
   const MAX_DEP = 10;
 
   const rawTask = parseInt(options.taskConcurrency, 10) || 5;
-  const rawStory = parseInt(options.storyConcurrency, 10) || DEFAULT_STORY_CONCURRENCY;
+  const rawParent = parseInt(options.parentConcurrency, 10) || DEFAULT_PARENT_CONCURRENCY;
   const rawDep = parseInt(options.dependencyConcurrency, 10) || 5;
 
   const taskConcurrency = clampConcurrency(rawTask, MIN, MAX_TASK, 5);
-  const storyConcurrency = clampConcurrency(rawStory, MIN, MAX_STORY, DEFAULT_STORY_CONCURRENCY);
+  const parentConcurrency = clampConcurrency(rawParent, MIN, MAX_PARENT, DEFAULT_PARENT_CONCURRENCY);
   const dependencyConcurrency = clampConcurrency(rawDep, MIN, MAX_DEP, 5);
 
   if (rawTask !== taskConcurrency)
     print(chalk.yellow(`Task concurrency must be between ${MIN} and ${MAX_TASK}. Using default (5).`));
-  if (rawStory !== storyConcurrency)
-    print(chalk.yellow(`Story concurrency must be between ${MIN} and ${MAX_STORY}. Using default (${DEFAULT_STORY_CONCURRENCY}).`));
+  if (rawParent !== parentConcurrency)
+    print(chalk.yellow(`Parent concurrency must be between ${MIN} and ${MAX_PARENT}. Using default (${DEFAULT_PARENT_CONCURRENCY}).`));
   if (rawDep !== dependencyConcurrency)
     print(chalk.yellow(`Dependency concurrency must be between ${MIN} and ${MAX_DEP}. Using default (5).`));
 
-  logger.info(`Concurrency settings: ${storyConcurrency} stories, ${taskConcurrency} tasks`);
+  logger.info(`Concurrency settings: ${parentConcurrency} Parent Work Items, ${taskConcurrency} tasks`);
 
-  return { storyConcurrency, taskConcurrency, dependencyConcurrency };
+  return { parentConcurrency, taskConcurrency, dependencyConcurrency };
 }
 
 async function initPlatform(
@@ -318,11 +319,11 @@ async function confirmLiveExecution(
   template: TaskTemplate,
   options: { platform: string; resume?: boolean },
   output: Pick<ReturnType<typeof createCommandOutput>, "outro">,
-  storyIds?: string[],
+  parentIds?: string[],
 ): Promise<void> {
   let scopeLine: string;
-  if (storyIds && storyIds.length > 0) {
-    scopeLine = `Stories:   ${storyIds.map((id) => sanitizeTty(id)).join(", ")} (template filter bypassed)`;
+  if (parentIds && parentIds.length > 0) {
+    scopeLine = `Parents:   ${parentIds.map((id) => sanitizeTty(id)).join(", ")} (template filter bypassed)`;
   } else {
     const filterParts: string[] = [];
     if (template.filter.savedQuery?.id)
@@ -353,7 +354,7 @@ async function confirmLiveExecution(
       `Platform:  ${sanitizeTty(options.platform)}`,
       "",
       options.resume
-        ? "This will CREATE the Tasks each Story is missing in your work tracking system."
+        ? "This will CREATE the Tasks each Parent Work Item is missing in your work tracking system."
         : "This will CREATE tasks in your work tracking system.",
     ].join("\n"),
     "⚠  LIVE MODE",
@@ -409,9 +410,9 @@ export function buildGenerateTelemetryEvent(input: {
     mode: dryRun ? "dry-run" : "execute",
     output: options.json === true ? "json" : options.jsonStream === true ? "json-stream" : "human",
     continueOnError: options.continueOnError === true,
-    storyCount: clampCount(report?.storiesProcessed ?? 0),
+    parentCount: clampCount(report?.parentsProcessed ?? 0),
     taskCount: clampCount((dryRun ? report?.tasksCalculated : report?.tasksCreated) ?? 0),
-    failedStoryCount: clampCount(report?.storiesFailed ?? 0),
+    failedParentCount: clampCount(report?.parentsFailed ?? 0),
   };
 }
 
@@ -421,7 +422,7 @@ export function printReport(
   report: Awaited<ReturnType<Atomizer["atomize"]>>,
   options: { verbose: boolean; quiet?: boolean; templateRef?: string },
   dryRun: boolean,
-  storyIds?: string[],
+  parentIds?: string[],
 ): number {
   const output = createCommandOutput(
     resolveCommandOutputPolicy({
@@ -430,14 +431,14 @@ export function printReport(
     }),
   );
 
-  if (report.storiesProcessed === 0) {
+  if (report.parentsProcessed === 0) {
     if (report.partlyCreated.length > 0) {
-      output.printAlways(chalk.yellow("Every matching Story already has Tasks, so excludeIfHasTasks skipped them all."));
+      output.printAlways(chalk.yellow("Every matching Parent Work Item already has Tasks, so excludeIfHasTasks skipped them all."));
       printFinishCommands(report, options.templateRef, output.printAlways);
-    } else if (storyIds && storyIds.length > 0) {
-      output.printAlways(chalk.yellow("None of the specified stories were found."));
+    } else if (parentIds && parentIds.length > 0) {
+      output.printAlways(chalk.yellow("None of the specified Parent Work Items were found."));
     } else {
-      output.printAlways(chalk.yellow("No stories matched the filter criteria."));
+      output.printAlways(chalk.yellow("No Parent Work Items matched the filter criteria."));
       if (!options.quiet) {
         output.print(chalk.gray("  Check your template's filter configuration (types, states, tags).\n"));
       }
@@ -449,14 +450,14 @@ export function printReport(
     printFinishCommands(report, options.templateRef, output.printAlways);
     if (report.errors.length > 0) {
       for (const err of report.errors) {
-        output.printAlways(chalk.red(`Error: ${sanitizeTty(err.storyId)}: ${sanitizeTty(err.error)}`));
+        output.printAlways(chalk.red(`Error: ${sanitizeTty(err.parentId)}: ${sanitizeTty(err.error)}`));
       }
     }
 
-    if (report.storiesFailed > 0) {
+    if (report.parentsFailed > 0) {
       output.printAlways(
         chalk.red(
-          `Generation finished with ${report.storiesFailed} failed ${report.storiesFailed === 1 ? "story" : "stories"}.`,
+          `Generation finished with ${report.parentsFailed} failed ${report.parentsFailed === 1 ? "Parent Work Item" : "Parent Work Items"}.`,
         ),
       );
       return reportExitCode(report);
@@ -465,13 +466,13 @@ export function printReport(
     if (dryRun) {
       output.printAlways(
         chalk.yellow(
-          `Dry run complete for ${report.storiesSuccess} ${report.storiesSuccess === 1 ? "story" : "stories"}.`,
+          `Dry run complete for ${report.parentsSuccess} ${report.parentsSuccess === 1 ? "Parent Work Item" : "Parent Work Items"}.`,
         ),
       );
-    } else if (report.storiesSuccess > 0) {
+    } else if (report.parentsSuccess > 0) {
       output.printAlways(
         chalk.green(
-          `Created ${report.tasksCreated} tasks for ${report.storiesSuccess} ${report.storiesSuccess === 1 ? "story" : "stories"}.`,
+          `Created ${report.tasksCreated} tasks for ${report.parentsSuccess} ${report.parentsSuccess === 1 ? "Parent Work Item" : "Parent Work Items"}.`,
         ),
       );
       if (report.runId) output.printAlways(`Run id: ${report.runId}`);
@@ -485,30 +486,30 @@ export function printReport(
   output.blankLine();
   output.print(chalk.cyan(" Summary:"));
   output.print(`  Template:          ${chalk.bold(report.templateName)}`);
-  output.print(`  Stories processed: ${chalk.bold(report.storiesProcessed)}`);
-  output.print(`  Stories success:   ${chalk.green.bold(report.storiesSuccess)}`);
-  if (report.storiesFailed > 0)
-    output.print(`  Stories failed:    ${chalk.red.bold(report.storiesFailed)}`);
+  output.print(`  Parents processed: ${chalk.bold(report.parentsProcessed)}`);
+  output.print(`  Parents success:   ${chalk.green.bold(report.parentsSuccess)}`);
+  if (report.parentsFailed > 0)
+    output.print(`  Parents failed:    ${chalk.red.bold(report.parentsFailed)}`);
   output.print(`  Tasks calculated:  ${chalk.bold(report.tasksCalculated)}`);
   output.print(`  Tasks created:     ${chalk.bold(report.tasksCreated)}`);
   output.print(`  Execution time:    ${chalk.gray(`${report.executionTime}ms`)}`);
   if (report.runId) output.print(`  Run id:            ${chalk.bold(report.runId)}`);
   output.blankLine();
 
-  if (options.verbose || report.storiesProcessed <= 5) {
+  if (options.verbose || report.parentsProcessed <= 5) {
     output.print(chalk.cyan(" Details:\n"));
     for (const result of report.results) {
       if (result.success) {
         if (result.skipReason) {
-          output.print(chalk.yellow(`⊘ ${sanitizeTty(result.story.id)}: ${sanitizeTty(result.story.title)}`));
+          output.print(chalk.yellow(`⊘ ${sanitizeTty(result.parent.id)}: ${sanitizeTty(result.parent.title)}`));
           output.print(chalk.gray(`  Skipped: ${sanitizeTty(result.skipReason)}`));
           continue;
         }
-        output.print(chalk.green(`✓ ${sanitizeTty(result.story.id)}: ${sanitizeTty(result.story.title)}`));
+        output.print(chalk.green(`✓ ${sanitizeTty(result.parent.id)}: ${sanitizeTty(result.parent.title)}`));
         const withUnit = (value: number) =>
           result.estimateUnit ? `${formatEstimateValue(value)} ${result.estimateUnit}` : formatEstimateValue(value);
-        const rawEstimate = result.storyEstimate;
-        const converted = result.estimationSummary?.storyEstimation;
+        const rawEstimate = result.parentEstimate;
+        const converted = result.estimationSummary?.parentEstimation;
         const conversionNote =
           converted !== undefined && converted !== rawEstimate ? ` (converted to ${withUnit(converted)})` : "";
         output.print(
@@ -531,7 +532,7 @@ export function printReport(
           }
         }
       } else {
-        output.print(chalk.red(`✗ ${sanitizeTty(result.story.id)}: ${sanitizeTty(result.story.title)}`));
+        output.print(chalk.red(`✗ ${sanitizeTty(result.parent.id)}: ${sanitizeTty(result.parent.title)}`));
         output.print(chalk.red(`  Error: ${sanitizeTty(result.error)}`));
       }
       output.blankLine();
@@ -543,7 +544,7 @@ export function printReport(
   if (report.errors.length > 0) {
     output.print(chalk.red.bold("Errors:\n"));
     for (const err of report.errors) {
-      output.print(chalk.red(`  • ${sanitizeTty(err.storyId)}: ${sanitizeTty(err.error)}`));
+      output.print(chalk.red(`  • ${sanitizeTty(err.parentId)}: ${sanitizeTty(err.error)}`));
     }
     output.blankLine();
   }
@@ -559,8 +560,8 @@ export function printReport(
   if (dryRun) {
     output.print(chalk.yellow("Dry run complete. No tasks were created."));
     output.print(chalk.gray("  Run with --execute to create tasks for real.\n"));
-  } else if (report.storiesSuccess > 0) {
-    output.print(chalk.green(`Created ${report.tasksCreated} tasks for ${report.storiesSuccess} ${report.storiesSuccess === 1 ? "story" : "stories"}.\n`));
+  } else if (report.parentsSuccess > 0) {
+    output.print(chalk.green(`Created ${report.tasksCreated} tasks for ${report.parentsSuccess} ${report.parentsSuccess === 1 ? "Parent Work Item" : "Parent Work Items"}.\n`));
   } else {
     output.print(chalk.red("No tasks were created.\n"));
   }
@@ -568,7 +569,7 @@ export function printReport(
   return reportExitCode(report);
 }
 
-/** A resumed Story's plan: the Tasks that exist, those it creates, and children not in the plan. */
+/** A resumed Parent's plan: the Tasks that exist, those it creates, and children not in the plan. */
 function printResumePlan(result: AtomizationReport["results"][number], print: (msg: string) => void): void {
   const resume = result.resume;
   if (!resume) return;
@@ -592,17 +593,17 @@ export function shellArg(value: string, platform: NodeJS.Platform = process.plat
   return `'${value.replace(/'/g, "'\\''")}'`;
 }
 
-export function resumeCommand(templateRef: string | undefined, storyIds: string[], placeholder = "<template>"): string {
+export function resumeCommand(templateRef: string | undefined, parentIds: string[], placeholder = "<template>"): string {
   const template = templateRef === undefined ? sanitizeTty(placeholder) : shellArg(sanitizeTty(templateRef));
-  return `atomize generate ${template} --story ${storyIds.map((id) => shellArg(sanitizeTty(id))).join(" ")} --resume`;
+  return `atomize generate ${template} --parent ${parentIds.map((id) => shellArg(sanitizeTty(id))).join(" ")} --resume`;
 }
 
-function finishCommand(templateRef: string | undefined, storyIds: string[]): string {
-  return `To finish: ${resumeCommand(templateRef, storyIds)} --execute`;
+function finishCommand(templateRef: string | undefined, parentIds: string[]): string {
+  return `To finish: ${resumeCommand(templateRef, parentIds)} --execute`;
 }
 
 /**
- * For a run that stopped, the Stories left partly created and those never started; for Stories
+ * For a run that stopped, the Parent Work Items left partly created and those never started; for Parent Work Items
  * excludeIfHasTasks skipped that look partly created, the same. Each list ends with the command
  * that finishes it.
  */
@@ -614,32 +615,32 @@ function printFinishCommands(report: AtomizationReport, templateRef: string | un
     for (const result of stoppedEarly) {
       print(
         chalk.yellow(
-          `  • ${sanitizeTty(result.story.id)}: ${sanitizeTty(result.story.title)} · ${result.tasksCreated.length} of ${result.tasksCalculated.length} Tasks created`,
+          `  • ${sanitizeTty(result.parent.id)}: ${sanitizeTty(result.parent.title)} · ${result.tasksCreated.length} of ${result.tasksCalculated.length} Tasks created`,
         ),
       );
     }
-    const notStarted = report.stopped.storiesNotStarted;
+    const notStarted = report.stopped.parentsNotStarted;
     if (notStarted.length > 0) print(chalk.yellow(`  • ${notStarted.map((id) => sanitizeTty(id)).join(", ")}: not started`));
-    // A Resume of a Story with no Tasks creates all of them, so one command finishes both kinds.
-    const toFinish = [...stoppedEarly.map((r) => r.story.id), ...notStarted];
+    // A Resume of a Parent Work Item with no Tasks creates all of them, so one command finishes both kinds.
+    const toFinish = [...stoppedEarly.map((r) => r.parent.id), ...notStarted];
     if (toFinish.length > 0) print(chalk.bold(`  ${finishCommand(templateRef, toFinish)}`));
     print("");
   }
 
   if (report.partlyCreated.length > 0) {
     print(chalk.yellow.bold("Partly created (skipped by excludeIfHasTasks):\n"));
-    for (const story of report.partlyCreated) {
+    for (const parent of report.partlyCreated) {
       print(
         chalk.yellow(
-          `  • ${sanitizeTty(story.storyId)}: ${sanitizeTty(story.title)} · ${story.tasksExisting} of ${story.tasksPlanned} planned Tasks exist`,
+          `  • ${sanitizeTty(parent.parentId)}: ${sanitizeTty(parent.title)} · ${parent.tasksExisting} of ${parent.tasksPlanned} planned Tasks exist`,
         ),
       );
     }
-    const partlyIds = report.partlyCreated.map((story) => story.storyId);
+    const partlyIds = report.partlyCreated.map((parent) => parent.parentId);
     print(chalk.bold(`  ${finishCommand(templateRef, partlyIds)}`));
-    // A Resume of a Story with no Tasks creates all of them, so a dry run's Stories and the partly
+    // A Resume of a Parent Work Item with no Tasks creates all of them, so a dry run's Parent Work Items and the partly
     // created ones can be previewed, then created, as one run.
-    const previewed = report.dryRun ? report.results.filter((result) => result.success).map((result) => result.story.id) : [];
+    const previewed = report.dryRun ? report.results.filter((result) => result.success).map((result) => result.parent.id) : [];
     if (previewed.length > 0) {
       print(chalk.bold(`  To include them in this run: ${resumeCommand(templateRef, [...previewed, ...partlyIds])}`));
     }
@@ -649,16 +650,16 @@ function printFinishCommands(report: AtomizationReport, templateRef: string | un
 
 function renderFilterCriteria(input: {
   template: TaskTemplate;
-  storyIds: string[] | undefined;
+  parentIds: string[] | undefined;
   resume?: boolean;
   limit: string | undefined;
   isQuiet: boolean;
   outputPolicy: CommandOutputPolicy;
   output: Pick<ReturnType<typeof createCommandOutput>, "print" | "blankLine" | "warn">;
 }): void {
-  const { template, storyIds, resume, limit, isQuiet, outputPolicy, output } = input;
+  const { template, parentIds, resume, limit, isQuiet, outputPolicy, output } = input;
   const hasFilterCriteria =
-    storyIds ||
+    parentIds ||
     template.filter.savedQuery ||
     template.filter.workItemTypes ||
     template.filter.states ||
@@ -666,8 +667,8 @@ function renderFilterCriteria(input: {
     template.filter.excludeIfHasTasks;
 
   if (isQuiet) {
-    const filterLabel = storyIds
-      ? `Story IDs: ${storyIds.map((id) => sanitizeTty(id)).join(", ")}`
+    const filterLabel = parentIds
+      ? `Parent IDs: ${parentIds.map((id) => sanitizeTty(id)).join(", ")}`
       : [
           template.filter.workItemTypes
             ?.map((value) => sanitizeTty(value))
@@ -681,12 +682,12 @@ function renderFilterCriteria(input: {
     }
   } else if (outputPolicy.showStandardOutput) {
     output.print(chalk.cyan(" Filter Criteria:"));
-    if (storyIds) {
+    if (parentIds) {
       output.print(
-        chalk.gray(`  Story IDs: ${storyIds.map((id) => sanitizeTty(id)).join(", ")} (template filter bypassed)`),
+        chalk.gray(`  Parent IDs: ${parentIds.map((id) => sanitizeTty(id)).join(", ")} (template filter bypassed)`),
       );
       if (resume)
-        output.print(chalk.gray("  Resume: create only the Tasks each Story is missing (excludeIfHasTasks ignored)"));
+        output.print(chalk.gray("  Resume: create only the Tasks each Parent Work Item is missing (excludeIfHasTasks ignored)"));
       else if (template.filter.excludeIfHasTasks)
         output.print(chalk.gray("  Exclude if has tasks: Yes"));
     } else if (template.filter.savedQuery?.id) {
@@ -715,7 +716,7 @@ function renderFilterCriteria(input: {
       if (template.filter.excludeIfHasTasks)
         output.print(chalk.gray("  Exclude if has tasks: Yes"));
     }
-    if (!storyIds && limit !== undefined)
+    if (!parentIds && limit !== undefined)
       output.print(chalk.gray(`  Limit: ${limit} items`));
     if (!hasFilterCriteria)
       output.print(chalk.gray("  Matches all work items"));
@@ -728,16 +729,16 @@ function renderFilterCriteria(input: {
 export function makeGenerateCommand(makeOutput: OutputSinkFactory, prompts: PromptDriver, config: Config): Command {
   return new Command("generate")
   .alias("gen")
-  .description("Generate tasks from user stories using a template")
-  .argument("[template]", "Path to a YAML template file or catalog ref (e.g. template:backend-api). With --resume, may be omitted when the named Stories record one Catalog Template.")
+  .description("Generate tasks from Work Items using a template")
+  .argument("[template]", "Path to a YAML template file or catalog ref (e.g. template:backend-api). With --resume, may be omitted when the named Parent Work Items record one Catalog Template.")
   .option("-p, --platform <platform>", "Platform to use")
   .option("--execute", "Execute task creation (default is dry-run preview)", false)
-  .option("--continue-on-error", "Continue processing remaining stories if one fails", false)
+  .option("--continue-on-error", "Continue processing remaining Parent Work Items if one fails", false)
   .option("--auto-approve", "Skip the live-execution confirmation (required with --execute when there is no terminal)", false)
-  .addOption(new Option("--story-concurrency <number>", "Max concurrent stories to process").default(String(DEFAULT_STORY_CONCURRENCY)).hideHelp())
-  .addOption(new Option("--task-concurrency <number>", "Max concurrent tasks to create per story").default("5").hideHelp())
+  .addOption(new Option("--parent-concurrency <number>", "Max concurrent Parent Work Items to process").default(String(DEFAULT_PARENT_CONCURRENCY)).hideHelp())
+  .addOption(new Option("--task-concurrency <number>", "Max concurrent tasks to create per Parent").default("5").hideHelp())
   .addOption(new Option("--dependency-concurrency <number>", "Max concurrent dependency links to create").default("5").hideHelp())
-  .addOption(new Option("--timings <file>", "Write where the run spent its time (phases, Stories, every platform request) to a JSON file").hideHelp())
+  .addOption(new Option("--timings <file>", "Write where the run spent its time (phases, Parent Work Items, every platform request) to a JSON file").hideHelp())
   .addOption(new Option("--no-batch-create", "Create Tasks one request each instead of in Azure DevOps $batch requests").hideHelp())
   .option("-v, --verbose", "Show detailed output", false)
   .option("-o, --output <file>", "Write JSON report to file")
@@ -749,18 +750,22 @@ export function makeGenerateCommand(makeOutput: OutputSinkFactory, prompts: Prom
   .option("-q, --quiet", "Suppress non-essential output", false)
   .option("--limit <number>", "Cap the number of work items processed (useful for testing)")
   .option(
-    "--story <ids...>",
-    "Apply this template's task definitions and estimation rules to specific stories by ID (commas or spaces: 39,67 or 39 67), bypassing the template's story filter. excludeIfHasTasks still applies.",
+    "--parent <ids...>",
+    "Apply this template's task definitions and estimation rules to specific Parent Work Items by ID (commas or spaces: 39,67 or 39 67), bypassing the template's parent filter. excludeIfHasTasks still applies.",
   )
+  .addOption(deprecatedAlias("--story <ids...>"))
+  .addOption(deprecatedAlias("--story-concurrency <number>"))
   .option(
     "--resume",
-    "With --story: finish Stories a stopped run left partly created, creating only the Tasks whose title isn't already among each Story's child Tasks. excludeIfHasTasks is ignored for them.",
+    "With --parent: finish Parent Work Items a stopped run left partly created, creating only the Tasks whose title isn't already among each Parent's child Tasks. excludeIfHasTasks is ignored for them.",
     false,
   )
   .option("--profile <name>", "Named connection profile to use (uses default if omitted)")
   .option("--json", "Emit AtomizationReport as JSON to stdout; implies --quiet. Runs a dry run unless --execute is passed", false)
   .option("--json-stream", "Emit NDJSON progress events then final report to stdout; implies --quiet. Runs a dry run unless --execute is passed", false)
-  .action(async (templateArg: string | undefined, options) => {
+  .action(async (templateArg: string | undefined, options, command: Command) => {
+    applyDeprecatedAlias(command, "story", "parent");
+    applyDeprecatedAlias(command, "storyConcurrency", "parentConcurrency");
     const startedAt = Date.now();
     const facts: GenerateRunFacts = {};
     const finish = (exitCode: number, error?: unknown): Promise<never> => {
@@ -839,8 +844,8 @@ export function makeGenerateCommand(makeOutput: OutputSinkFactory, prompts: Prom
             return answers;
           },
           getNonInteractiveLiveExecutionError,
-          resolveRecordedTemplate: (platform, storyIds) =>
-            resolveRecordedTemplate(platform, storyIds, {
+          resolveRecordedTemplate: (platform, parentIds) =>
+            resolveRecordedTemplate(platform, parentIds, {
               canResolve: async (ref) => (await new TemplateLibrary().findCatalogItem("template", ref)) !== undefined,
             }),
           findTemplateFiles: findTemplateFilesNamed,

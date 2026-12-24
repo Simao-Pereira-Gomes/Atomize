@@ -19,7 +19,7 @@ export type PreviewResult = {
   skippedTasks: PreviewSkippedTask[];
   unresolvedEstimate?: { action: "blank" | "skip"; reason: string };
   estimateUnit?: string;
-  estimationSummary: { storyEstimation: number; totalTaskEstimation: number; percentageUsed: number };
+  estimationSummary: { parentEstimation: number; totalTaskEstimation: number; percentageUsed: number };
 };
 
 /** Appends the platform's unit when it is known; overridden target fields have no known unit. */
@@ -64,8 +64,8 @@ export function describeSkippedTaskReason(reason: string): string {
   if (!reason.startsWith(prefix)) return "Atomize could not include this Task because its condition could not be evaluated.";
   try {
     const description = describeCondition(JSON.parse(reason.slice(prefix.length)));
-    return description ? `The Mock Story did not satisfy this rule: ${description}.` : "The Mock Story did not satisfy this Task’s rule.";
-  } catch { return "The Mock Story did not satisfy this Task’s rule."; }
+    return description ? `The Mock Parent did not satisfy this rule: ${description}.` : "The Mock Parent did not satisfy this Task’s rule.";
+  } catch { return "The Mock Parent did not satisfy this Task’s rule."; }
 }
 
 export function parsePreviewResult(value: unknown): PreviewResult {
@@ -96,15 +96,15 @@ export function previewSourceDetail(source: PreviewSource): string {
   return `Local file · ${segments.slice(-2).join("/")}`;
 }
 
-/** Converts the mock-Story form's raw per-field text into the typed JSON string `preview.mockStory` expects. */
-export function buildMockStoryJson(fields: PreviewField[], values: Record<string, string>): string {
-  const story: Record<string, unknown> = {};
+/** Converts the mock-Parent form's raw per-field text into the typed JSON string `preview.mockParent` expects. */
+export function buildMockParentJson(fields: PreviewField[], values: Record<string, string>): string {
+  const parent: Record<string, unknown> = {};
   const customFields: Record<string, string | number | boolean | string[]> = {};
   const setValue = (field: PreviewField, value: string | number | boolean | string[]) => {
     // Custom Azure DevOps references (e.g. Custom.DataClassification) are nested
     // on WorkItem.customFields, even though Studio presents them as a flat form field.
     if (field.name.includes(".")) customFields[field.name] = value;
-    else story[field.name] = value;
+    else parent[field.name] = value;
   };
   for (const field of fields) {
     const raw = values[field.name];
@@ -121,6 +121,6 @@ export function buildMockStoryJson(fields: PreviewField[], values: Record<string
       setValue(field, raw);
     }
   }
-  if (Object.keys(customFields).length > 0) story.customFields = customFields;
-  return JSON.stringify(story);
+  if (Object.keys(customFields).length > 0) parent.customFields = customFields;
+  return JSON.stringify(parent);
 }

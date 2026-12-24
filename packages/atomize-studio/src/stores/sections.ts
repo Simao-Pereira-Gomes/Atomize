@@ -4,7 +4,7 @@ import {
   copyCount,
   type EstimationConfig,
   type FilterCriteria,
-  isConvertibleStoryEstimate,
+  isConvertibleParentEstimate,
   type Metadata,
   normalizeEstimationPercentages,
   type TaskDefaults,
@@ -26,7 +26,7 @@ export const SECTION_META: { id: SectionId; label: string; description: string }
   { id: "filter", label: "Filter", description: "Define which Azure DevOps work items this template can apply to." },
   { id: "task-defaults", label: "Task Defaults", description: "Set tags, assignment, priority, activity and custom fields once for every Task." },
   { id: "tasks", label: "Tasks", description: "Define the child work items this template generates." },
-  { id: "estimation", label: "Estimation", description: "Map story estimates into generated task estimates." },
+  { id: "estimation", label: "Estimation", description: "Map parent estimates into generated task estimates." },
   { id: "validation", label: "Validation", description: "Set the guardrails that keep generated tasks within expected bounds." },
   { id: "metadata", label: "Metadata", description: "Add classification and guidance for template discovery and review." },
   { id: "review", label: "Review", description: "Review the completed Template and its Atomize YAML before saving." },
@@ -288,8 +288,8 @@ function optionalNumber(value: string): number | undefined {
   return trimmed === "" ? undefined : Number(trimmed);
 }
 
-/** A Story Estimate typed into a text field: numbers stay numeric, anything else is a category such as "M". */
-function optionalStoryEstimate(value: string): number | string | undefined {
+/** A Parent Estimate typed into a text field: numbers stay numeric, anything else is a category such as "M". */
+function optionalParentEstimate(value: string): number | string | undefined {
   const trimmed = value.trim();
   if (trimmed === "") return undefined;
   const numeric = Number(trimmed);
@@ -548,12 +548,12 @@ function makeEstimation() {
     clearErrors(errors, (value) => setErrors(reconcile(value)));
   };
   const defaultEstimateError = (): string | undefined => {
-    const value = optionalStoryEstimate(fields.defaultParentEstimation);
+    const value = optionalParentEstimate(fields.defaultParentEstimation);
     if (typeof value === "number" && value < 0) return "Must be 0 or greater";
     if (fields.ifParentHasNoEstimation !== "use-default") return undefined;
     if (value === undefined) return "A default estimate is required";
     const conversion = buildConversion(fields);
-    return isConvertibleStoryEstimate(value, conversion)
+    return isConvertibleParentEstimate(value, conversion)
       ? undefined
       : conversion?.table
         ? "Must be one of the conversion table's values"
@@ -804,7 +804,7 @@ function buildEstimation(store: EstimationStore): EstimationConfig | undefined {
     rounding: store.fields.rounding,
     minimumTaskEstimate: optionalNumber(store.fields.minimumTaskEstimate),
     ifParentHasNoEstimation: store.fields.ifParentHasNoEstimation || undefined,
-    defaultParentEstimation: optionalStoryEstimate(store.fields.defaultParentEstimation),
+    defaultParentEstimation: optionalParentEstimate(store.fields.defaultParentEstimation),
   };
 
   const hasMeaningfulValue =

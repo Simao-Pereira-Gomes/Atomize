@@ -2,7 +2,7 @@
 // counterpart to preview.ts's Mock Preview types. Frontend-local mirrors of atomize-core's
 // WorkItem/AtomizationReport/ProgressEvent shapes, since atomize-studio doesn't depend on atomize-core.
 
-/** `taskCount`: how many child Tasks the Story has, when Azure DevOps reported it. */
+/** `taskCount`: how many child Tasks the Parent Work Item has, when Azure DevOps reported it. */
 export type GenerateWorkItem = { id: string; title: string; url?: string; type?: string; state?: string; areaPath?: string; taskCount?: number };
 
 /** A Task a dry run would create; atomize-core reports these as `tasksCalculated`, leaving `tasksCreated` empty. */
@@ -11,52 +11,52 @@ export type GeneratePlannedTask = { title: string; estimation?: number };
 /** A child Task a resume found for a planned Task, or a child no planned Task matched. `url` opens it. */
 export type GenerateExistingTask = { title: string; workItemId: string; url?: string };
 
-/** A resumed Story: the planned Tasks that already exist (the rest are `tasksPlanned`), children not in the plan, and whether nothing was missing. */
+/** A resumed Parent Work Item: the planned Tasks that already exist (the rest are `tasksPlanned`), children not in the plan, and whether nothing was missing. */
 export type GenerateResumePlan = { existing: GenerateExistingTask[]; notInPlan: GenerateExistingTask[]; complete: boolean };
 
 export type GenerateResultRow = {
-  story: GenerateWorkItem;
+  parent: GenerateWorkItem;
   tasksCreated: GenerateWorkItem[];
   tasksPlanned: GeneratePlannedTask[];
   success: boolean;
   error?: string;
   estimateUnit?: string;
-  /** The run stopped while this Story's Tasks were being created; those created are kept. */
+  /** The run stopped while this Parent's Tasks were being created; those created are kept. */
   stoppedEarly?: boolean;
   resume?: GenerateResumePlan;
 };
 
-/** Why a run stopped before finishing, and the Stories it never started. */
-export type GenerateStopped = { reason: "cancelled" | "timedOut"; message: string; storiesNotStarted: string[] };
+/** Why a run stopped before finishing, and the Parent Work Items it never started. */
+export type GenerateStopped = { reason: "cancelled" | "timedOut"; message: string; parentsNotStarted: string[] };
 
-/** A Story excludeIfHasTasks skipped that looks partly created: some planned Tasks exist, some don't. */
-export type GeneratePartlyCreated = { storyId: string; title: string; tasksExisting: number; tasksPlanned: number };
+/** A Parent Work Item excludeIfHasTasks skipped that looks partly created: some planned Tasks exist, some don't. */
+export type GeneratePartlyCreated = { parentId: string; title: string; tasksExisting: number; tasksPlanned: number };
 
 export type GenerateReport = {
-  storiesProcessed: number;
-  storiesSuccess: number;
-  storiesFailed: number;
+  parentsProcessed: number;
+  parentsSuccess: number;
+  parentsFailed: number;
   tasksCreated: number;
   tasksPlanned: number;
   results: GenerateResultRow[];
   stopped?: GenerateStopped;
   partlyCreated: GeneratePartlyCreated[];
-  /** Resume only: a note per Story whose Tasks record a different Template than the one used. Absent when none. */
+  /** Resume only: a note per Parent whose Tasks record a different Template than the one used. Absent when none. */
   templateWarnings?: string[];
   /** The Generation Run's id, written on every Task it created; absent for a dry run. */
   runId?: string;
 };
 
 export type GenerateProgressEventType =
-  | "query_start" | "query_complete" | "story_start" | "story_complete" | "story_error" | "task_created";
+  | "query_start" | "query_complete" | "parent_start" | "parent_complete" | "parent_error" | "task_created";
 
 export type GenerateProgressEvent = {
   type: GenerateProgressEventType;
-  story?: GenerateWorkItem;
+  parent?: GenerateWorkItem;
   task?: GenerateWorkItem;
   error?: string;
-  totalStories?: number;
-  completedStories?: number;
+  totalParents?: number;
+  completedParents?: number;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -84,12 +84,12 @@ function parseWorkItems(value: unknown): GenerateWorkItem[] {
   });
 }
 
-/** Parses `generate_query_stories`' response into the Stories a Generate Scope's Story browser can pick from. */
-export function parseGenerateStories(value: unknown): GenerateWorkItem[] {
-  if (!isRecord(value) || !Array.isArray(value.stories)) {
-    throw new Error("Atomize Studio received an unexpected response while fetching Stories.");
+/** Parses `generate_query_parents`' response into the Parent Work Items a Generate Scope's Work Item Browser can pick from. */
+export function parseGenerateParents(value: unknown): GenerateWorkItem[] {
+  if (!isRecord(value) || !Array.isArray(value.parents)) {
+    throw new Error("Atomize Studio received an unexpected response while fetching Parent Work Items.");
   }
-  return parseWorkItems(value.stories);
+  return parseWorkItems(value.parents);
 }
 
 function parsePlannedTasks(value: unknown): GeneratePlannedTask[] {
@@ -116,16 +116,16 @@ function parseStopped(value: unknown): GenerateStopped | undefined {
   return {
     reason: value.reason,
     message: typeof value.message === "string" ? value.message : "",
-    storiesNotStarted: Array.isArray(value.storiesNotStarted) ? value.storiesNotStarted.filter((id): id is string => typeof id === "string") : [],
+    parentsNotStarted: Array.isArray(value.parentsNotStarted) ? value.parentsNotStarted.filter((id): id is string => typeof id === "string") : [],
   };
 }
 
 function parsePartlyCreated(value: unknown): GeneratePartlyCreated[] {
   if (!Array.isArray(value)) return [];
-  return value.flatMap((story) => isRecord(story)
-    && typeof story.storyId === "string" && typeof story.title === "string"
-    && typeof story.tasksExisting === "number" && typeof story.tasksPlanned === "number"
-    ? [{ storyId: story.storyId, title: story.title, tasksExisting: story.tasksExisting, tasksPlanned: story.tasksPlanned }]
+  return value.flatMap((parent) => isRecord(parent)
+    && typeof parent.parentId === "string" && typeof parent.title === "string"
+    && typeof parent.tasksExisting === "number" && typeof parent.tasksPlanned === "number"
+    ? [{ parentId: parent.parentId, title: parent.title, tasksExisting: parent.tasksExisting, tasksPlanned: parent.tasksPlanned }]
     : []);
 }
 
@@ -135,10 +135,10 @@ function parseTemplateWarnings(value: unknown): string[] {
 
 function parseResultRow(value: unknown): GenerateResultRow | undefined {
   if (!isRecord(value)) return undefined;
-  const story = parseWorkItem(value.story);
-  if (!story) return undefined;
+  const parent = parseWorkItem(value.parent);
+  if (!parent) return undefined;
   return {
-    story,
+    parent,
     tasksCreated: parseWorkItems(value.tasksCreated),
     tasksPlanned: parsePlannedTasks(value.tasksCalculated),
     success: value.success === true,
@@ -159,9 +159,9 @@ export function parseGenerateReport(value: unknown): GenerateReport {
     ? report.results.flatMap((row) => { const parsed = parseResultRow(row); return parsed ? [parsed] : []; })
     : [];
   return {
-    storiesProcessed: typeof report.storiesProcessed === "number" ? report.storiesProcessed : results.length,
-    storiesSuccess: typeof report.storiesSuccess === "number" ? report.storiesSuccess : results.filter((row) => row.success).length,
-    storiesFailed: typeof report.storiesFailed === "number" ? report.storiesFailed : results.filter((row) => !row.success).length,
+    parentsProcessed: typeof report.parentsProcessed === "number" ? report.parentsProcessed : results.length,
+    parentsSuccess: typeof report.parentsSuccess === "number" ? report.parentsSuccess : results.filter((row) => row.success).length,
+    parentsFailed: typeof report.parentsFailed === "number" ? report.parentsFailed : results.filter((row) => !row.success).length,
     tasksCreated: typeof report.tasksCreated === "number" ? report.tasksCreated : results.reduce((sum, row) => sum + row.tasksCreated.length, 0),
     tasksPlanned: typeof report.tasksCalculated === "number" ? report.tasksCalculated : results.reduce((sum, row) => sum + row.tasksPlanned.length, 0),
     results,
@@ -177,10 +177,10 @@ export function parseGenerateProgressEvent(value: unknown): GenerateProgressEven
   if (!isRecord(value) || typeof value.type !== "string") return undefined;
   return {
     type: value.type as GenerateProgressEventType,
-    story: parseWorkItem(value.story),
+    parent: parseWorkItem(value.parent),
     task: parseWorkItem(value.task),
     error: typeof value.error === "string" ? value.error : undefined,
-    totalStories: typeof value.totalStories === "number" ? value.totalStories : undefined,
-    completedStories: typeof value.completedStories === "number" ? value.completedStories : undefined,
+    totalParents: typeof value.totalParents === "number" ? value.totalParents : undefined,
+    completedParents: typeof value.completedParents === "number" ? value.completedParents : undefined,
   };
 }

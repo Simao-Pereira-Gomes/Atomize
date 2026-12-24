@@ -671,7 +671,7 @@ export function SchemaReference(props: SchemaReferenceProps) {
 							<h2>{tab() === "template" ? "Template" : "Mixin"}</h2>
 							<p>
 								{tab() === "template"
-									? "A recipe for turning Stories into Tasks."
+									? "A recipe for turning Parent Work Items into Tasks."
 									: "Reusable Tasks to compose into your Templates."}
 							</p>
 						</div>

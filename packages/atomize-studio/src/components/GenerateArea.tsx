@@ -1,7 +1,7 @@
 import { type Accessor, createSignal, For, Match, onMount, Show, Switch } from "solid-js";
 import { type CatalogItem, parseCatalogItems } from "../catalog/catalog-item";
 import { pickLocalFile } from "../files/pick-local-file";
-import { buildMockStoryJson, type InspectResult, type PreviewResult, type PreviewSource, parseInspectResult, parsePreviewResult, previewSourceLabel, previewSourceValue } from "../generate/preview";
+import { buildMockParentJson, type InspectResult, type PreviewResult, type PreviewSource, parseInspectResult, parsePreviewResult, previewSourceLabel, previewSourceValue } from "../generate/preview";
 import { inspectPreview, listCatalogItems, runMockPreview, SidecarRequestError } from "../sidecar/sidecar-client";
 import type { RunsSession } from "../undo/runs-session";
 import { lookbackSince } from "../undo/undo";
@@ -98,12 +98,12 @@ export function GenerateArea(props: { sidecarAvailable: Accessor<boolean>; groun
     if (!current || currentInspect.kind !== "ready") return;
     setRun({ kind: "loading" });
     try {
-      const mockStory = buildMockStoryJson(currentInspect.result.fields, formValues());
-      const result = parsePreviewResult(await runMockPreview(previewSourceValue(current), mockStory));
+      const mockParent = buildMockParentJson(currentInspect.result.fields, formValues());
+      const result = parsePreviewResult(await runMockPreview(previewSourceValue(current), mockParent));
       setRun({ kind: "ready", result });
     } catch (error) {
-      const message = error instanceof SidecarRequestError && error.code === "MOCK_STORY_INVALID"
-        ? "Your mock Story values don't look right. Check them and try again."
+      const message = error instanceof SidecarRequestError && error.code === "MOCK_PARENT_INVALID"
+        ? "Your Mock Parent values don't look right. Check them and try again."
         : error instanceof Error ? error.message : "We could not run Mock Preview.";
       setRun({ kind: "error", message });
     }
@@ -115,7 +115,7 @@ export function GenerateArea(props: { sidecarAvailable: Accessor<boolean>; groun
         <h1 class="text-2xl font-bold tracking-tight text-slate-950 dark:text-white">Generate</h1>
         <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
           {generateMode() === "live"
-            ? "Preview against real Stories, then execute to create real Work Items in Azure DevOps."
+            ? "Preview against real Parent Work Items, then execute to create real Work Items in Azure DevOps."
             : "Run Mock Preview against a Template - offline, without connecting to a platform."}
         </p>
 
@@ -142,7 +142,7 @@ export function GenerateArea(props: { sidecarAvailable: Accessor<boolean>; groun
                 <Match when={inspect().kind === "ready"}>
                   <div class="contents">
                     <Show when={(inspect() as Extract<InspectState, { kind: "ready" }>).result.fields.length === 0}>
-                      <p class="mt-6 text-sm text-slate-600 dark:text-slate-300">This Template references no Story fields.</p>
+                      <p class="mt-6 text-sm text-slate-600 dark:text-slate-300">This Template references no Parent fields.</p>
                     </Show>
                     <Show when={generateMode() === "mock"}>
                       <GenerateMockPreview inspect={(inspect() as Extract<InspectState, { kind: "ready" }>).result} formValues={formValues} setFormValues={setFormValues} run={run} onRun={() => void runPreview()} />

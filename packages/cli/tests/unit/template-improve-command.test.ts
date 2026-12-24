@@ -97,7 +97,7 @@ function session(outputs: string[] = [PROPOSAL]) {
 function project(options: { failConnect?: boolean; wikiStatus?: number } = {}) {
   const connects: (string | undefined)[] = [];
   const adapter = {
-    getEstimationDefaults: () => ({ storyEstimateFields: [], taskWorkItemType: "Task", taskEstimateFields: ["Microsoft.VSTS.Scheduling.OriginalEstimate"], unitLabel: "hours" }),
+    getEstimationDefaults: () => ({ parentEstimateFields: [], taskWorkItemType: "Task", taskEstimateFields: ["Microsoft.VSTS.Scheduling.OriginalEstimate"], unitLabel: "hours" }),
     getWorkItemTypes: async () => ["PROJECT-TYPE-MARKER"],
     getStatesForWorkItemType: async () => ["New"],
     getAreaPaths: async () => [],
@@ -110,7 +110,7 @@ function project(options: { failConnect?: boolean; wikiStatus?: number } = {}) {
       return [{ id: "wiki-1", name: "Team.wiki" }];
     },
     listWikiPages: async () => ["/Process", "/Process/Sizing"],
-    readWikiPage: async (_wiki: string, path: string) => `WIKI-MARKER ${path}: reviews are 10% of the Story`,
+    readWikiPage: async (_wiki: string, path: string) => `WIKI-MARKER ${path}: reviews are 10% of the Parent Work Item`,
   };
   const connect = async (profile?: string) => {
     connects.push(profile);

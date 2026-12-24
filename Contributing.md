@@ -105,7 +105,7 @@ Bundled templates are templates that ship with Atomize.
 - Solve a common, real-world use case
 - Have clear, descriptive names
 - Include comprehensive documentation
-- Are well-tested with real stories
+- Are well-tested with real Parent Work Items
 
 **Process:**
 1. Create the template in `templates/templates/`

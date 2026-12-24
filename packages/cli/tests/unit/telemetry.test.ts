@@ -70,8 +70,8 @@ const outcomeOf = (event: object): unknown => (event as { outcome: unknown }).ou
 describe("buildGenerateTelemetryEvent", () => {
 	const report = {
 		dryRun: false,
-		storiesProcessed: 4,
-		storiesFailed: 1,
+		parentsProcessed: 4,
+		parentsFailed: 1,
 		tasksCalculated: 12,
 		tasksCreated: 9,
 	} as AtomizationReport;
@@ -92,9 +92,9 @@ describe("buildGenerateTelemetryEvent", () => {
 			mode: "execute",
 			output: "json",
 			continueOnError: true,
-			storyCount: 4,
+			parentCount: 4,
 			taskCount: 9,
-			failedStoryCount: 1,
+			failedParentCount: 1,
 		});
 	});
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildMockStoryJson, describeSkippedTaskReason, formatAllocationPercentage, formatEstimateAmount, formatTaskEstimate, parseInspectResult, parsePreviewResult, previewSourceDetail, previewSourceLabel, previewSourceValue } from "../preview";
+import { buildMockParentJson, describeSkippedTaskReason, formatAllocationPercentage, formatEstimateAmount, formatTaskEstimate, parseInspectResult, parsePreviewResult, previewSourceDetail, previewSourceLabel, previewSourceValue } from "../preview";
 
 describe("parseInspectResult", () => {
   it("accepts a well-formed InspectResult", () => {
@@ -14,7 +14,7 @@ describe("parseInspectResult", () => {
 
 describe("parsePreviewResult", () => {
   it("accepts a well-formed PreviewResult", () => {
-    const value = { tasks: [], skippedTasks: [], estimationSummary: { storyEstimation: 0, totalTaskEstimation: 0, percentageUsed: 0 } };
+    const value = { tasks: [], skippedTasks: [], estimationSummary: { parentEstimation: 0, totalTaskEstimation: 0, percentageUsed: 0 } };
     expect(parsePreviewResult(value)).toEqual(value);
   });
 
@@ -32,7 +32,7 @@ describe("formatAllocationPercentage", () => {
 
 describe("describeSkippedTaskReason", () => {
   it("translates a serialized condition into a sentence", () => {
-    expect(describeSkippedTaskReason('Condition not met: {"field":"tags","operator":"contains","value":"backend"}')).toBe("The Mock Story did not satisfy this rule: tags includes “backend”.");
+    expect(describeSkippedTaskReason('Condition not met: {"field":"tags","operator":"contains","value":"backend"}')).toBe("The Mock Parent did not satisfy this rule: tags includes “backend”.");
   });
 });
 
@@ -52,7 +52,7 @@ describe("previewSourceValue / previewSourceLabel", () => {
   });
 });
 
-describe("buildMockStoryJson", () => {
+describe("buildMockParentJson", () => {
   const fields = [
     { name: "estimation", type: "number" as const, sources: ["estimation" as const] },
     { name: "tags", type: "string[]" as const, sources: ["condition" as const] },
@@ -62,7 +62,7 @@ describe("buildMockStoryJson", () => {
   ];
 
   it("coerces each field to its typed JSON value", () => {
-    const json = buildMockStoryJson(fields, {
+    const json = buildMockParentJson(fields, {
       estimation: "10",
       tags: "backend, urgent",
       "Custom.Flag": "true",
@@ -81,17 +81,17 @@ describe("buildMockStoryJson", () => {
   });
 
   it("omits fields left blank", () => {
-    const json = buildMockStoryJson(fields, { estimation: "10" });
+    const json = buildMockParentJson(fields, { estimation: "10" });
     expect(JSON.parse(json)).toEqual({ estimation: 10 });
   });
 
   it("omits a number field whose input does not parse", () => {
-    const json = buildMockStoryJson(fields, { estimation: "not a number" });
+    const json = buildMockParentJson(fields, { estimation: "not a number" });
     expect(JSON.parse(json)).toEqual({});
   });
 
   it("drops empty entries from a comma-separated list", () => {
-    const json = buildMockStoryJson(fields, { tags: "backend, , urgent," });
+    const json = buildMockParentJson(fields, { tags: "backend, , urgent," });
     expect(JSON.parse(json)).toEqual({ tags: ["backend", "urgent"] });
   });
 });

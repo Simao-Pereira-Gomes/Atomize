@@ -4,14 +4,14 @@ description: "Example documentation tasks. Add the tasks relevant to your change
 # Illustrative percentages add to the consuming Template; rebalance its total.
 tasks:
   - id: "update-docs"
-    title: "Update Documentation: ${story.title}"
+    title: "Update Documentation: ${parent.title}"
     description: "Update or create user-facing documentation, API docs, and README files to reflect the changes."
     estimationPercent: 10
     activity: "Documentation"
     assignTo: "@Unassigned"
 
   - id: "changelog-entry"
-    title: "Add Changelog Entry: ${story.title}"
+    title: "Add Changelog Entry: ${parent.title}"
     description: "Add a clear, user-focused entry to the project changelog describing what changed and why."
     estimationPercent: 5
     activity: "Documentation"

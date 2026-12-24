@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { TaskTemplate } from "../../src/templates/schema";
 import {
   inspectTemplate,
-  parseMockStory,
+  parseMockParent,
   runPreview,
 } from "../../src/templates/template-inspector";
 
@@ -238,40 +238,40 @@ describe("inspectTemplate", () => {
 });
 
 // ---------------------------------------------------------------------------
-// parseMockStory
+// parseMockParent
 // ---------------------------------------------------------------------------
 
-describe("parseMockStory", () => {
+describe("parseMockParent", () => {
   test("applies defaults for all required WorkItem fields", async () => {
-    const story = parseMockStory("{}");
-    expect(story.id).toBe("mock");
-    expect(story.title).toBe("Mock Story");
-    expect(story.type).toBe("User Story");
-    expect(story.state).toBe("Active");
+    const parent = parseMockParent("{}");
+    expect(parent.id).toBe("mock");
+    expect(parent.title).toBe("Mock Parent");
+    expect(parent.type).toBe("User Story");
+    expect(parent.state).toBe("Active");
   });
 
   test("preserves user-provided fields", async () => {
-    const story = parseMockStory('{"estimation":8,"tags":["backend"]}');
-    expect(story.estimation).toBe(8);
-    expect(story.tags).toEqual(["backend"]);
+    const parent = parseMockParent('{"estimation":8,"tags":["backend"]}');
+    expect(parent.estimation).toBe(8);
+    expect(parent.tags).toEqual(["backend"]);
   });
 
   test("user values override defaults", async () => {
-    const story = parseMockStory('{"state":"Resolved","type":"Bug"}');
-    expect(story.state).toBe("Resolved");
-    expect(story.type).toBe("Bug");
+    const parent = parseMockParent('{"state":"Resolved","type":"Bug"}');
+    expect(parent.state).toBe("Resolved");
+    expect(parent.type).toBe("Bug");
   });
 
   test("throws a clear error on invalid JSON", async () => {
-    expect(() => parseMockStory("{not json}")).toThrow("Invalid mock story JSON");
+    expect(() => parseMockParent("{not json}")).toThrow("Invalid Mock Parent JSON");
   });
 
   test("throws when JSON is an array", async () => {
-    expect(() => parseMockStory("[1,2,3]")).toThrow("JSON object");
+    expect(() => parseMockParent("[1,2,3]")).toThrow("JSON object");
   });
 
   test("throws when JSON is a primitive", async () => {
-    expect(() => parseMockStory('"hello"')).toThrow("JSON object");
+    expect(() => parseMockParent('"hello"')).toThrow("JSON object");
   });
 });
 
@@ -295,14 +295,14 @@ describe("runPreview", () => {
       estimation: { strategy: "percentage", rounding: "none", source: "Custom.TShirtSize", conversion: { table: { L: 5 } } },
     });
 
-  test("Mock Preview reads the Story Estimate from the overridden source field", async () => {
+  test("Mock Preview reads the Parent Estimate from the overridden source field", async () => {
     const result = await runPreview(tShirtTemplate(), '{"estimation":40,"customFields":{"Custom.TShirtSize":"L"}}');
 
     expect(result.tasks.map((t) => t.estimation)).toEqual([4, 1]);
-    expect(result.estimationSummary.storyEstimation).toBe(5);
+    expect(result.estimationSummary.parentEstimation).toBe(5);
   });
 
-  test("Mock Preview shows an Unresolvable Story Estimate when the Mock Story lacks the source field", async () => {
+  test("Mock Preview shows an Unresolvable Parent Estimate when the Mock Parent lacks the source field", async () => {
     const result = await runPreview(tShirtTemplate(), '{"estimation":40}');
 
     expect(result.tasks.every((t) => t.estimation === undefined)).toBe(true);
@@ -316,14 +316,14 @@ describe("runPreview", () => {
     expect(fields).not.toContain("estimation");
   });
 
-  test("Mock Preview leaves Task Estimates blank and explains why when the Story has no estimate", async () => {
+  test("Mock Preview leaves Task Estimates blank and explains why when the Parent Work Item has no estimate", async () => {
     const result = await runPreview(makeTemplate(), "{}");
 
     expect(result.tasks.every((t) => t.estimation === undefined)).toBe(true);
-    expect(result.unresolvedEstimate).toEqual({ action: "blank", reason: "Story has no estimate" });
+    expect(result.unresolvedEstimate).toEqual({ action: "blank", reason: "Parent Work Item has no estimate" });
   });
 
-  test("Mock Preview shows the converted Story total and converted Task Estimates", async () => {
+  test("Mock Preview shows the converted Parent Work Item total and converted Task Estimates", async () => {
     const template = makeTemplate({
       tasks: [
         { title: "Task A", estimationPercent: 60 },
@@ -333,7 +333,7 @@ describe("runPreview", () => {
     });
     const result = await runPreview(template, '{"estimation":5}');
 
-    expect(result.estimationSummary.storyEstimation).toBe(20);
+    expect(result.estimationSummary.parentEstimation).toBe(20);
     expect(result.tasks.map((t) => t.estimation)).toEqual([12, 8]);
   });
 
@@ -435,7 +435,7 @@ describe("runPreview", () => {
 
     const result = await runPreview(template, '{"estimation":10}');
 
-    expect(result.estimationSummary.storyEstimation).toBe(10);
+    expect(result.estimationSummary.parentEstimation).toBe(10);
     expect(result.estimationSummary.totalTaskEstimation).toBe(10);
     expect(result.estimationSummary.percentageUsed).toBe(100);
   });
@@ -454,8 +454,8 @@ describe("runPreview", () => {
     expect(titles.indexOf("Task A")).toBeLessThan(titles.indexOf("Task B"));
   });
 
-  test("throws on invalid mock story JSON", async () => {
+  test("throws on invalid Mock Parent JSON", async () => {
     const template = makeTemplate();
-    await expect(runPreview(template, "not json")).rejects.toThrow("Invalid mock story JSON");
+    await expect(runPreview(template, "not json")).rejects.toThrow("Invalid Mock Parent JSON");
   });
 });

@@ -6,4 +6,4 @@ filter:
 tasks:
   - title: "Build"
     estimationPercent: 100
-    customFields: { "Custom.ClientTier": "Enterprise", "Custom.Note": "For ${story.title}" }
+    customFields: { "Custom.ClientTier": "Enterprise", "Custom.Note": "For ${parent.title}" }

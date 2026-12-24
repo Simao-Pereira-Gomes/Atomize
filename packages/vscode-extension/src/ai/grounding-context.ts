@@ -30,8 +30,8 @@ export function groundingSummary(context: GroundingContext, ungrounded: string):
 /** An example description that refers to what was chosen, so it's clear the description can. */
 export function draftDescriptionPlaceholder(context: GroundingContext): string {
 	const [document] = context.documents;
-	if (document) return `e.g. Backend API stories, estimated the way "${document.title}" describes`;
-	return 'e.g. Backend API stories with design, implementation, and testing tasks';
+	if (document) return `e.g. Backend API Parent Work Items, estimated the way "${document.title}" describes`;
+	return 'e.g. Backend API Parent Work Items with design, implementation, and testing tasks';
 }
 
 /** An example focus that refers to what was chosen, so it's clear the focus can. */

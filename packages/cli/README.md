@@ -1,14 +1,14 @@
 # Atomize CLI
 
-**Break down stories, build up velocity.**
+**Break down Parent Work Items, build up velocity.**
 
-Atomize turns Stories into consistent child Tasks using reusable YAML Templates. Capture your team's task breakdown once, then validate, preview, and reuse it from your terminal or CI/CD pipeline.
+Atomize turns Parent Work Items into consistent child Tasks using reusable YAML Templates. Capture your team's task breakdown once, then validate, preview, and reuse it from your terminal or CI/CD pipeline.
 
-- Try built-in Templates offline with Mock Stories.
+- Try built-in Templates offline with Mock Parents.
 - Customize task titles, descriptions, conditions, dependencies, and estimation rules in YAML.
 - Reuse Templates and Mixins from built-in, user, and project Catalogs.
 - Draft and improve Templates with your GitHub Copilot account.
-- Preview real Azure DevOps Stories before confirming task creation.
+- Preview real Azure DevOps Parent Work Items before confirming task creation.
 
 Connected generation currently supports **Azure DevOps**. Offline Validation and Mock Preview require no platform account or Connection Profile.
 
@@ -39,15 +39,15 @@ npx @sppg2001/atomize --help
 
 ### Try it offline
 
-The `backend-api` Template ships with the CLI. Validate it, then preview a task breakdown using a Mock Story:
+The `backend-api` Template ships with the CLI. Validate it, then preview a task breakdown using a Mock Parent:
 
 ```bash
 atomize validate template:backend-api
 atomize preview template:backend-api \
-  --mock-story '{"id":"123","title":"Add password reset","estimation":8}'
+  --mock-parent '{"id":"123","title":"Add password reset","estimation":8}'
 ```
 
-The preview returns three Tasks: define API behavior, implement the change, and verify it. The example Template converts the Story Estimate of 8 into a 32-hour budget and splits it 20% / 50% / 30%. Change the title or estimate and run it again to see the breakdown change. No Work Items are created.
+The preview returns three Tasks: define API behavior, implement the change, and verify it. The example Template converts the Parent Estimate of 8 into a 32-hour budget and splits it 20% / 50% / 30%. Change the title or estimate and run it again to see the breakdown change. No Work Items are created.
 
 ### Connect Azure DevOps
 
@@ -58,7 +58,7 @@ atomize auth add work-ado
 atomize auth test work-ado
 ```
 
-Preview real Stories, then create Tasks after reviewing the plan:
+Preview real Parent Work Items, then create Tasks after reviewing the plan:
 
 ```bash
 # Dry run, no tasks created
@@ -68,7 +68,7 @@ atomize generate template:backend-api --profile work-ado
 atomize generate template:backend-api --profile work-ado --execute
 ```
 
-Use `--story 123 456` (or `--story 123,456`) to select specific Stories. See the [Auth Guide](https://atomize-docs.pages.dev/connections/profiles/) for PAT permissions, credential storage, and profile setup.
+Use `--parent 123 456` (or `--parent 123,456`) to select specific Parent Work Items. See the [Auth Guide](https://atomize-docs.pages.dev/connections/profiles/) for PAT permissions, credential storage, and profile setup.
 
 ## Safety Model
 
@@ -92,19 +92,19 @@ Use `--auto-approve` only in non-interactive automation where task creation is i
 atomize validate template:backend-api
 atomize validate ./templates/backend.atomize.yaml --strict
 
-# Inspect required story fields
+# Inspect required parent fields
 atomize preview template:backend-api --inspect
 
 # Preview with mock data
 atomize preview template:backend-api \
-  --mock-story '{"id":"123","title":"Add password reset","estimation":8}'
+  --mock-parent '{"id":"123","title":"Add password reset","estimation":8}'
 
 # Generate from catalog or file templates
 atomize generate template:backend-api
 atomize generate ./templates/backend.atomize.yaml --profile work-ado
 
-# Target specific stories
-atomize generate template:backend-api --profile work-ado --story 123 456
+# Target specific Parent Work Items
+atomize generate template:backend-api --profile work-ado --parent 123 456
 
 # Manage profiles
 atomize auth list

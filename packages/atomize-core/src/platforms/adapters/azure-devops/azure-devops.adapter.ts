@@ -24,7 +24,7 @@ import type {
   WikiInfo,
 } from "../../interfaces/platform.interface";
 import type { CreateTasksOptions, QueryWorkItemsOptions } from "../../interfaces/platform-capabilities";
-import type { StorySearch } from "../../interfaces/story-search.interface";
+import type { WorkItemSearch } from "../../interfaces/work-item-search.interface";
 import { trimTrailingSlashes } from "../../../utils/url";
 import type {
   BatchTaskDefinition,
@@ -88,7 +88,7 @@ export interface AzureDevOpsConfig extends PlatformConfig {
   maxConcurrency?: number;
 
   /**
-   * Create each Story's Tasks with Work Item $batch requests (default true). `false` creates them one
+   * Create each Parent's Tasks with Work Item $batch requests (default true). `false` creates them one
    * request each (`generate --no-batch-create`), as the adapter also does by itself on a server that
    * refuses $batch.
    */
@@ -326,9 +326,9 @@ export class AzureDevOpsAdapter implements IPlatformAdapter, UndoPlatform {
   }
 
   /**
-   * Run a Story Search, newest first
+   * Run a Work Item Search, newest first
    */
-  async searchStories(search: StorySearch): Promise<WorkItem[]> {
+  async searchWorkItems(search: WorkItemSearch): Promise<WorkItem[]> {
     this.ensureAuthenticated();
 
     try {
@@ -346,12 +346,12 @@ export class AzureDevOpsAdapter implements IPlatformAdapter, UndoPlatform {
       }).search({ ...search, ...(excludeStates?.length ? { excludeStates } : {}) });
     } catch (error) {
       const message = sanitizeAzureErrorMessage(error);
-      logger.debug("AzureDevOps: Story Search failed", { error: message });
+      logger.debug("AzureDevOps: Work Item Search failed", { error: message });
       if (error instanceof PlatformError || error instanceof ConfigurationError) {
         throw error;
       }
       throw new PlatformError(
-        `Failed to search Stories in Azure DevOps: ${message}`,
+        `Failed to search Parent Work Items in Azure DevOps: ${message}`,
         "azure-devops",
       );
     }

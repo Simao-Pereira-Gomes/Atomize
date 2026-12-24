@@ -17,21 +17,21 @@ const template: TaskTemplate = {
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * Stories whose Tasks each take `taskMs` to create. A Story listed in `hangOn` never finishes
+ * Parent Work Items whose Tasks each take `taskMs` to create. A Parent Work Item listed in `hangOn` never finishes
  * creating its Tasks, standing in for an Azure DevOps request that never comes back.
  */
-function timedPlatform(storyCount: number, taskMs: number, hangOn = new Set<string>()) {
+function timedPlatform(parentCount: number, taskMs: number, hangOn = new Set<string>()) {
   const created: WorkItem[] = [];
-  const stories: WorkItem[] = Array.from({ length: storyCount }, (_, i) => ({
+  const parents: WorkItem[] = Array.from({ length: parentCount }, (_, i) => ({
     id: String(i + 1),
-    title: `Story ${i + 1}`,
+    title: `Parent Work Item ${i + 1}`,
     type: "User Story",
     state: "New",
     estimation: 10,
   }));
   const platform: GenerationPlatform = {
     getConnectUserEmail: async () => "",
-    queryWorkItems: async () => stories,
+    queryWorkItems: async () => parents,
     createTasksBulk: async (parentId, tasks, onTaskCreated, options) => {
       if (hangOn.has(parentId)) await new Promise(() => undefined);
       const done: WorkItem[] = [];
@@ -51,10 +51,10 @@ function timedPlatform(storyCount: number, taskMs: number, hangOn = new Set<stri
 
 describe("Atomizer stall deadline and cancel", () => {
   test("a run that keeps making progress finishes, however much longer than the deadline it takes", async () => {
-    // 8 Stories x 2 Tasks x 30 ms, one Story at a time: ~480 ms, well past a 150 ms deadline.
+    // 8 Parent Work Items x 2 Tasks x 30 ms, one Parent Work Item at a time: ~480 ms, well past a 150 ms deadline.
     const { platform, created } = timedPlatform(8, 30);
 
-    const report = await new Atomizer(platform).atomize(template, { storyConcurrency: 1, stallTimeoutMs: 150 });
+    const report = await new Atomizer(platform).atomize(template, { parentConcurrency: 1, stallTimeoutMs: 150 });
 
     expect(report.tasksCreated).toBe(16);
     expect(created).toHaveLength(16);
@@ -63,29 +63,29 @@ describe("Atomizer stall deadline and cancel", () => {
   test("once the run makes no progress for the deadline, resolves with what it did and starts nothing new", async () => {
     const { platform, created } = timedPlatform(4, 5, new Set(["2"]));
 
-    const report = await new Atomizer(platform).atomize(template, { storyConcurrency: 1, stallTimeoutMs: 100 });
+    const report = await new Atomizer(platform).atomize(template, { parentConcurrency: 1, stallTimeoutMs: 100 });
 
-    // Story 1 finished; Story 2 hangs; Stories 3 and 4 never start.
-    expect(report.results.map((r) => [r.story.id, r.tasksCreated.length, r.stoppedEarly ?? false])).toEqual([
+    // Parent Work Item 1 finished; Parent Work Item 2 hangs; Parent Work Items 3 and 4 never start.
+    expect(report.results.map((r) => [r.parent.id, r.tasksCreated.length, r.stoppedEarly ?? false])).toEqual([
       ["1", 2, false],
       ["2", 0, true],
     ]);
     expect(report.stopped).toEqual({
       reason: "timedOut",
       message: "Generation timed out: no progress for 100 ms. No new work was started after that, and Tasks already created were kept.",
-      storiesNotStarted: ["3", "4"],
+      parentsNotStarted: ["3", "4"],
     });
     expect(report.tasksCreated).toBe(2);
     await sleep(200);
     expect(created.map((task) => task.parentId)).toEqual(["1", "1"]);
   });
 
-  test("a Story stuck part-way through keeps the Tasks it got and is marked stopped early", async () => {
+  test("a Parent Work Item stuck part-way through keeps the Tasks it got and is marked stopped early", async () => {
     let calls = 0;
-    const stories: WorkItem[] = [{ id: "1", title: "Story 1", type: "User Story", state: "New", estimation: 10 }];
+    const parents: WorkItem[] = [{ id: "1", title: "Parent Work Item 1", type: "User Story", state: "New", estimation: 10 }];
     const platform: GenerationPlatform = {
       getConnectUserEmail: async () => "",
-      queryWorkItems: async () => stories,
+      queryWorkItems: async () => parents,
       createTasksBulk: async (parentId, tasks, onTaskCreated) => {
         for (const [index, task] of tasks.entries()) {
           if (calls++ === 1) await new Promise(() => undefined);
@@ -102,7 +102,7 @@ describe("Atomizer stall deadline and cancel", () => {
     expect(report.stopped?.reason).toBe("timedOut");
   });
 
-  test("still rejects when the Story query itself stalls, since there is nothing to report", async () => {
+  test("still rejects when the Parent query itself stalls, since there is nothing to report", async () => {
     const platform: GenerationPlatform = {
       getConnectUserEmail: async () => "",
       queryWorkItems: () => new Promise(() => undefined),
@@ -137,7 +137,7 @@ describe("Atomizer stall deadline and cancel", () => {
     controller.abort();
     const report = await new Atomizer(platform).atomize(template, { signal: controller.signal, stallTimeoutMs: 60_000 });
     expect(report.tasksCreated).toBe(0);
-    expect(report.stopped).toEqual({ reason: "cancelled", message: "The run was cancelled.", storiesNotStarted: ["1", "2", "3"] });
+    expect(report.stopped).toEqual({ reason: "cancelled", message: "The run was cancelled.", parentsNotStarted: ["1", "2", "3"] });
   });
 
   test("a run that isn't stopped has no stopped entry", async () => {

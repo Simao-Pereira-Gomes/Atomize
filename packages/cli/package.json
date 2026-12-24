@@ -1,7 +1,7 @@
 {
 	"name": "@sppg2001/atomize",
 	"version": "5.7.0",
-	"description": "Automatically generate tasks from user stories with smart templates",
+	"description": "Automatically generate tasks from Work Items with smart templates",
 	"type": "module",
 	"main": "./dist/cli/index.js",
 	"bin": {

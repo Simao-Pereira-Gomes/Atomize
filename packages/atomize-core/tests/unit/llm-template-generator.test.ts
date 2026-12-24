@@ -96,7 +96,7 @@ describe("buildSystemPrompt estimation configuration", () => {
   });
 
   test("points the model at the estimation grounding section", () => {
-    expect(buildUserPrompt("t-shirt sized stories", '{"estimation":{}}')).toContain('"estimation" section');
+    expect(buildUserPrompt("t-shirt sized Parent Work Items", '{"estimation":{}}')).toContain('"estimation" section');
   });
 
   test("a draft using the new estimation keys passes Offline Validation", () => {
@@ -188,8 +188,8 @@ describe("buildSystemPrompt repeated tasks", () => {
 
 describe("buildUserPrompt", () => {
   test("wraps description in plain form on first attempt", () => {
-    const prompt = buildUserPrompt("backend API stories");
-    expect(prompt).toContain("backend API stories");
+    const prompt = buildUserPrompt("backend API Parent Work Items");
+    expect(prompt).toContain("backend API Parent Work Items");
     expect(prompt).not.toContain("Previous attempt");
   });
 

@@ -10,7 +10,7 @@ import { authFailureDetail } from '../profiles/auth-failure.js';
 import type { CredentialResolver } from '../profiles/credential-resolver.js';
 import { pickProfile } from '../profiles/profile-picker.js';
 import type { ProfileStore } from '../profiles/profile-store.js';
-import { browseStories, prepareTemplateStoryBrowser } from '../stories/story-browser.js';
+import { browseWorkItems, prepareTemplateWorkItemBrowser } from '../work-items/work-item-browser.js';
 import { renderLivePreviewError, renderLivePreviewLoading, renderLivePreviewResults } from './live-preview-html.js';
 
 interface SwitchModeMessage { type: 'switchMode'; mode: 'default' | 'compact'; }
@@ -21,22 +21,22 @@ interface OpenLinkMessage { type: 'openLink'; url: string; }
 type WebviewMessage = SwitchModeMessage | RerunMessage | OpenTemplateMessage | ManageProfilesMessage | OpenLinkMessage;
 
 /**
- * Picks the one Story to preview with the Story Browser, falling back to typing its ID when the
+ * Picks the one Parent Work Item to preview with the Work Item Browser, falling back to typing its ID when the
  * browser can't load, so the panel's own auth and not-found views still report the problem.
  */
-async function pickPreviewStory(credentialResolver: CredentialResolver, profile: string, fileUri: vscode.Uri): Promise<string | null> {
-	const source = await prepareTemplateStoryBrowser(credentialResolver, profile, fileUri);
-	if (!source) return pickStoryId();
-	const pick = await browseStories({
+async function pickPreviewParent(credentialResolver: CredentialResolver, profile: string, fileUri: vscode.Uri): Promise<string | null> {
+	const source = await prepareTemplateWorkItemBrowser(credentialResolver, profile, fileUri);
+	if (!source) return pickParentId();
+	const pick = await browseWorkItems({
 		...source,
 		title: 'Atomize: Live Preview',
 		canPickMany: false,
-		placeholder: 'Choose the Story to preview against.',
+		placeholder: 'Choose the Parent Work Item to preview against.',
 	});
 	return pick?.ids[0] ?? null;
 }
 
-async function pickStoryId(): Promise<string | null> {
+async function pickParentId(): Promise<string | null> {
 	const value = await vscode.window.showInputBox({
 		title: 'Atomize: Live Preview',
 		prompt: 'Work item ID to preview against',
@@ -49,13 +49,13 @@ async function runLivePreview(
 	credentialResolver: CredentialResolver,
 	profile: string,
 	fileUri: vscode.Uri,
-	storyId: string,
+	parentId: string,
 ): Promise<{ report: AtomizationReport } | { error: 'auth' | 'notfound'; detail: string }> {
 	try {
 		const adapter = await credentialResolver.resolveByName(profile);
 		const { template } = await createTemplateLibrary().loadSource(resolveDocumentPath(fileUri));
 		const atomizer = new Atomizer(adapter);
-		const report = await atomizer.atomize(template, { dryRun: true, storyIds: [storyId], stallTimeoutMs: DEFAULT_GENERATION_STALL_TIMEOUT_MS });
+		const report = await atomizer.atomize(template, { dryRun: true, parentIds: [parentId], stallTimeoutMs: DEFAULT_GENERATION_STALL_TIMEOUT_MS });
 		return { report };
 	} catch (err) {
 		if (err instanceof AuthError) {
@@ -95,8 +95,8 @@ export class LivePreviewPanel {
 		const profile = await pickProfile(store, credentialResolver, { title: 'Atomize: Live Preview', allowOffline: false, defaultProfile });
 		if (profile == null) return;
 
-		const storyId = await pickPreviewStory(credentialResolver, profile, fileUri);
-		if (storyId === null) return;
+		const parentId = await pickPreviewParent(credentialResolver, profile, fileUri);
+		if (parentId === null) return;
 
 		const fileName = basename(fileUri.fsPath);
 
@@ -120,14 +120,14 @@ export class LivePreviewPanel {
 			LivePreviewPanel._instance = panel;
 		}
 
-		await panel._run(storyId, profile);
+		await panel._run(parentId, profile);
 	}
 
-	private async _run(storyId: string, profile: string): Promise<void> {
+	private async _run(parentId: string, profile: string): Promise<void> {
 		const fileName = basename(this._fileUri.fsPath);
 		this._panel.webview.html = renderLivePreviewLoading(fileName);
 
-		const outcome = await runLivePreview(this._credentialResolver, profile, this._fileUri, storyId);
+		const outcome = await runLivePreview(this._credentialResolver, profile, this._fileUri, parentId);
 
 		if ('error' in outcome) {
 			this._panel.webview.html = renderLivePreviewError(outcome.error, outcome.detail, fileName);

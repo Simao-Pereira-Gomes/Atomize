@@ -58,7 +58,7 @@ export function RecentRunsPanel(props: {
                     <div class="min-w-0">
                       <p class="truncate text-sm font-semibold text-slate-950 dark:text-white">{describeRunTemplate(run.template)}</p>
                       <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                        {formatWhen(run.lastCreatedAt)} · {taskCount(run.taskCount)} on {run.storyIds.length} {run.storyIds.length === 1 ? "Story" : "Stories"} · <code class="font-mono">{run.runId}</code>
+                        {formatWhen(run.lastCreatedAt)} · {taskCount(run.taskCount)} on {run.parentIds.length} {run.parentIds.length === 1 ? "Parent Work Item" : "Parent Work Items"} · <code class="font-mono">{run.runId}</code>
                       </p>
                     </div>
                     <button type="button" class="shrink-0 rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-700 !shadow-none hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/30" onClick={() => props.onUndo(run.runId)}>Undo</button>

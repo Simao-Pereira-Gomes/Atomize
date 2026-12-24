@@ -1,5 +1,5 @@
 import { fmtEstimate, withUnit } from '../estimate-format.js';
-import { SKELETON_CSS, skeletonRegion, skeletonStoryCards } from '../webview/panel-css.js';
+import { SKELETON_CSS, skeletonParentCards, skeletonRegion } from '../webview/panel-css.js';
 import css from '../webview/styles.generated.css';
 
 // ─── Types matching CLI AtomizationReport JSON output ─────────────────────────
@@ -13,7 +13,7 @@ export interface LivePreviewTask {
 	dependsOn?: string[];
 }
 
-export interface LivePreviewStory {
+export interface LivePreviewParent {
 	id: string;
 	title: string;
 	url?: string;
@@ -21,14 +21,14 @@ export interface LivePreviewStory {
 }
 
 export interface LivePreviewResult {
-	story: LivePreviewStory;
+	parent: LivePreviewParent;
 	tasksCalculated: LivePreviewTask[];
 	tasksSkipped?: Array<{ templateTask: { title: string }; reason: string }>;
 	success: boolean;
 	error?: string;
 	estimateUnit?: string;
 	estimationSummary?: {
-		storyEstimation: number;
+		parentEstimation: number;
 		totalTaskEstimation: number;
 		percentageUsed: number;
 	};
@@ -36,7 +36,7 @@ export interface LivePreviewResult {
 
 export interface AtomizationReport {
 	results: LivePreviewResult[];
-	storiesFailed: number;
+	parentsFailed: number;
 }
 
 // ─── Shared utilities ─────────────────────────────────────────────────────────
@@ -87,15 +87,15 @@ function modeToggle(mode: 'default' | 'compact'): string {
 </div>`;
 }
 
-// ─── Story header (Variant C — pill + story title) ─────────────────────────────
+// ─── Parent header (Variant C — pill + parent title) ─────────────────────────────
 
-function storyHeader(story: LivePreviewStory, shortFile: string, mode: 'default' | 'compact'): string {
-	const storyLink = story.url
-		? `<a data-url="${esc(story.url)}" onclick="event.stopPropagation()" style="font-size:.78em;color:var(--vscode-focusBorder);text-decoration:none;cursor:pointer">${esc(story.id)} ↗</a>`
-		: `<span style="font-size:.78em;color:var(--vscode-descriptionForeground)">${esc(story.id)}</span>`;
+function parentHeader(parent: LivePreviewParent, shortFile: string, mode: 'default' | 'compact'): string {
+	const parentLink = parent.url
+		? `<a data-url="${esc(parent.url)}" onclick="event.stopPropagation()" style="font-size:.78em;color:var(--vscode-focusBorder);text-decoration:none;cursor:pointer">${esc(parent.id)} ↗</a>`
+		: `<span style="font-size:.78em;color:var(--vscode-descriptionForeground)">${esc(parent.id)}</span>`;
 
-	const estimation = story.estimation != null
-		? `<div style="font-size:.82em;color:var(--vscode-testing-iconPassed);font-weight:700">Story Estimate: ${esc(String(story.estimation))}</div>`
+	const estimation = parent.estimation != null
+		? `<div style="font-size:.82em;color:var(--vscode-testing-iconPassed);font-weight:700">Parent Estimate: ${esc(String(parent.estimation))}</div>`
 		: '';
 
 	return `
@@ -104,11 +104,11 @@ function storyHeader(story: LivePreviewStory, shortFile: string, mode: 'default'
     <div style="min-width:0;flex:1">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap">
         <span style="font-size:.78em;font-weight:700;background:rgba(0,122,204,.15);border:1px solid rgba(0,122,204,.3);color:var(--vscode-focusBorder);border-radius:10px;padding:1px 9px;letter-spacing:.04em">DRY RUN</span>
-        ${storyLink}
+        ${parentLink}
         <span style="font-size:.78em;color:var(--vscode-descriptionForeground)">·</span>
         <span style="font-size:.78em;color:var(--vscode-descriptionForeground)">via Live Preview</span>
       </div>
-      <h1 style="font-size:1em;font-weight:600;margin:0 0 4px;line-height:1.4">${esc(story.title)}</h1>
+      <h1 style="font-size:1em;font-weight:600;margin:0 0 4px;line-height:1.4">${esc(parent.title)}</h1>
       <div style="font-size:.8em;color:var(--vscode-descriptionForeground);font-family:var(--vscode-editor-font-family,monospace)">${esc(shortFile)}</div>
     </div>
     <div style="flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;gap:4px">
@@ -120,7 +120,7 @@ function storyHeader(story: LivePreviewStory, shortFile: string, mode: 'default'
 <div style="border-top:1px solid var(--vscode-panel-border,#3d3d3d);margin-bottom:14px"></div>`;
 }
 
-// ─── Error header (plain, no story context) ────────────────────────────────────
+// ─── Error header (plain, no parent context) ────────────────────────────────────
 
 function errorPageHeader(shortFile: string, fileName: string): string {
 	return `
@@ -179,17 +179,17 @@ function resultsBody(result: LivePreviewResult): string {
     <div style="font-size:.75em;color:var(--vscode-descriptionForeground);margin-top:2px">${esc(lbl)}</div>
   </div>`).join('')}
 </div>
-${s.storyEstimation > 0 ? `
+${s.parentEstimation > 0 ? `
 <div style="margin-bottom:16px">
   <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px">
-    <span style="font-size:.75em;color:var(--vscode-descriptionForeground)">Story budget</span>
+    <span style="font-size:.75em;color:var(--vscode-descriptionForeground)">Parent Work Item budget</span>
     <span style="font-size:.95em;font-weight:700;color:${col}">${fmtPct(pc)}%</span>
   </div>
   <div class="est-track" style="height:6px">
     <div class="est-fill" style="width:${Math.min(pc, 100)}%;background:${col}"></div>
   </div>
   <div style="display:flex;justify-content:space-between;font-size:.75em;color:var(--vscode-descriptionForeground);margin-top:3px">
-    <span>${withUnit(0, u)}</span><span>${withUnit(s.totalTaskEstimation, u)} of ${withUnit(s.storyEstimation, u)}</span>
+    <span>${withUnit(0, u)}</span><span>${withUnit(s.totalTaskEstimation, u)} of ${withUnit(s.parentEstimation, u)}</span>
   </div>
 </div>` : ''}`;
 
@@ -252,9 +252,9 @@ function resultsBodyCompact(result: LivePreviewResult): string {
 	const meta = `
 <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:center;margin-bottom:12px;padding:6px 0;border-bottom:1px solid var(--vscode-panel-border,#3d3d3d);font-size:.85em">
   <span style="color:var(--vscode-descriptionForeground)">Tasks: <strong style="color:var(--vscode-editor-foreground)">${tasks.length}</strong></span>
-  ${s.storyEstimation > 0 ? `<span style="color:var(--vscode-descriptionForeground)">Budget: <strong style="color:var(--vscode-editor-foreground)">${withUnit(s.storyEstimation, u)}</strong></span>` : ''}
+  ${s.parentEstimation > 0 ? `<span style="color:var(--vscode-descriptionForeground)">Budget: <strong style="color:var(--vscode-editor-foreground)">${withUnit(s.parentEstimation, u)}</strong></span>` : ''}
   <span style="color:var(--vscode-descriptionForeground)">Total: <strong style="color:var(--vscode-testing-iconPassed)">${withUnit(s.totalTaskEstimation, u)}</strong></span>
-  ${s.storyEstimation > 0 ? `<span style="color:${col};font-weight:600">${fmtPct(pc)}% used</span>` : ''}
+  ${s.parentEstimation > 0 ? `<span style="color:${col};font-weight:600">${fmtPct(pc)}% used</span>` : ''}
   ${skipped.length ? `<span style="color:var(--vscode-descriptionForeground)">${skipped.length} skipped</span>` : ''}
 </div>`;
 
@@ -339,21 +339,21 @@ export function renderLivePreviewResults(
 	fileName: string,
 ): string {
 	const result = report.results[0];
-	const story = result.story;
+	const parent = result.parent;
 	const shortFile = fileName.split(/[/\\]/).pop() ?? fileName;
-	const header = storyHeader(story, shortFile, mode);
+	const header = parentHeader(parent, shortFile, mode);
 
 	let body: string;
 	let extraScript = '';
 
 	if (!result.success && result.error) {
 		// Skipped state — amber icon, no CTA
-		body = header + errorBubbleState('⊘', 'Story was skipped', result.error, false, '');
+		body = header + errorBubbleState('⊘', 'Parent Work Item was skipped', result.error, false, '');
 	} else if (result.tasksCalculated.length === 0) {
 		// Empty state — amber icon, "Open template" CTA
 		const cta = `<button id="btn-open-template" class="btn-primary" style="margin-top:4px">Open template</button>`;
 		body = header + errorBubbleState('○', 'No tasks generated',
-			'The template produced no tasks for this story. All tasks may have been filtered out by conditions.',
+			'The template produced no tasks for this parent. All tasks may have been filtered out by conditions.',
 			false, cta);
 		extraScript = `document.getElementById('btn-open-template').addEventListener('click', function() { vscode.postMessage({ type: 'openTemplate' }); });`;
 	} else {
@@ -370,7 +370,7 @@ ${extraScript}`;
 
 export function renderLivePreviewLoading(fileName: string, caption = 'Running…'): string {
 	const shortFile = fileName.split(/[/\\]/).pop() ?? fileName;
-	const blocks = `<div class="skeleton skeleton-summary" aria-hidden="true"></div><div class="skeleton skeleton-meta" aria-hidden="true"></div>${skeletonStoryCards(1, [78, 64, 70, 56])}`;
+	const blocks = `<div class="skeleton skeleton-summary" aria-hidden="true"></div><div class="skeleton skeleton-meta" aria-hidden="true"></div>${skeletonParentCards(1, [78, 64, 70, 56])}`;
 	return page('Atomize: Live Preview · Dry Run', errorPageHeader(shortFile, fileName) + skeletonRegion(esc(caption), blocks), '');
 }
 

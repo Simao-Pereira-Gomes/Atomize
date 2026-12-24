@@ -1,5 +1,5 @@
 import { fmtEstimate, withUnit } from '../estimate-format.js';
-import { PANEL_CSS, skeletonRegion, skeletonStoryCards } from '../webview/panel-css.js';
+import { PANEL_CSS, skeletonParentCards, skeletonRegion } from '../webview/panel-css.js';
 import css from '../webview/styles.generated.css';
 
 // Types matching CLI AtomizationReport JSON output
@@ -13,7 +13,7 @@ export interface GenerateTask {
 	dependsOn?: string[];
 }
 
-export interface GenerateStory {
+export interface GenerateParent {
 	id: string;
 	title: string;
 	url?: string;
@@ -32,7 +32,7 @@ export interface GenerateSkippedTask {
 }
 
 export interface GenerateResult {
-	story: GenerateStory;
+	parent: GenerateParent;
 	tasksCalculated: GenerateTask[];
 	tasksCreated: GenerateCreatedTask[];
 	tasksSkipped?: GenerateSkippedTask[];
@@ -40,13 +40,13 @@ export interface GenerateResult {
 	error?: string;
 	estimateUnit?: string;
 	estimationSummary?: {
-		storyEstimation: number;
+		parentEstimation: number;
 		totalTaskEstimation: number;
 		percentageUsed: number;
 	};
-	/** The run stopped while this Story's Tasks were being created; those created are kept. */
+	/** The run stopped while this Parent's Tasks were being created; those created are kept. */
 	stoppedEarly?: boolean;
-	/** A resumed Story: planned Tasks that already exist (the rest are `tasksCalculated`), and children not in the plan. */
+	/** A resumed Parent Work Item: planned Tasks that already exist (the rest are `tasksCalculated`), and children not in the plan. */
 	resume?: {
 		/** `url` opens the Work Item, so the user can check it is the right Task. */
 		existing: Array<{ title: string; workItemId: string; url?: string }>;
@@ -57,25 +57,25 @@ export interface GenerateResult {
 
 export interface GenerateReport {
 	templateName: string;
-	storiesProcessed: number;
-	storiesSuccess: number;
-	storiesFailed: number;
+	parentsProcessed: number;
+	parentsSuccess: number;
+	parentsFailed: number;
 	tasksCalculated: number;
 	tasksCreated: number;
 	tasksSkipped: number;
 	dryRun: boolean;
 	results: GenerateResult[];
-	errors: Array<{ storyId: string; error: string }>;
+	errors: Array<{ parentId: string; error: string }>;
 	warnings: string[];
 	executionTime: number;
 	/** Present when the run was cancelled or timed out before it finished. */
-	stopped?: { reason: 'cancelled' | 'timedOut'; message: string; storiesNotStarted: string[] };
+	stopped?: { reason: 'cancelled' | 'timedOut'; message: string; parentsNotStarted: string[] };
 	/** The Generation Run's id, written on every Task it created; absent for a dry run. */
 	runId?: string;
-	/** Resume only: a note per Story whose Tasks record a different Template than the one used. Absent when none. */
+	/** Resume only: a note per Parent whose Tasks record a different Template than the one used. Absent when none. */
 	templateWarnings?: string[];
-	/** Stories excludeIfHasTasks skipped that look partly created. Absent in reports from before #331. */
-	partlyCreated?: Array<{ storyId: string; title: string; tasksExisting: number; tasksPlanned: number }>;
+	/** Parent Work Items excludeIfHasTasks skipped that look partly created. Absent in reports from before #331. */
+	partlyCreated?: Array<{ parentId: string; title: string; tasksExisting: number; tasksPlanned: number }>;
 }
 
 // Shared utilities
@@ -93,7 +93,7 @@ function workItemLink(item: { workItemId: string; url?: string }): string {
 		: `#${esc(item.workItemId)}`;
 }
 
-/** A resumed Story's Tasks that already exist, and its children no planned Task matched, each linked to its Work Item. */
+/** A resumed Parent's Tasks that already exist, and its children no planned Task matched, each linked to its Work Item. */
 function resumeLines(result: GenerateResult): string {
 	const resume = result.resume;
 	if (!resume) return '';
@@ -111,20 +111,20 @@ function resumeLines(result: GenerateResult): string {
 	return complete + existing + notInPlan;
 }
 
-/** Resume only: the Stories whose Tasks record a different Template than the one this run used. */
+/** Resume only: the Parent Work Items whose Tasks record a different Template than the one this run used. */
 function templateWarningsBlock(report: GenerateReport): string {
 	const warnings = report.templateWarnings ?? [];
 	if (warnings.length === 0) return '';
 	return noticeBox(`<div style="font-weight:600;margin-bottom:4px">Resuming with a different Template than the one recorded</div>${warnings.map(w => `<div>${esc(w)}</div>`).join('')}`);
 }
 
-function finishButton(storyIds: string[], label: string): string {
-	return `<button class="btn-primary" style="margin-top:8px" data-finish="${esc(storyIds.join(','))}">${esc(label)}</button>`;
+function finishButton(parentIds: string[], label: string): string {
+	return `<button class="btn-primary" style="margin-top:8px" data-finish="${esc(parentIds.join(','))}">${esc(label)}</button>`;
 }
 
-/** One Story the user can tick or untick before finishing; the block's button takes the ticked ones. */
-function selectableStory(storyId: string, text: string, ticked = true): string {
-	return `<label style="display:flex;align-items:center;gap:6px;padding:2px 0;cursor:pointer"><input type="checkbox"${ticked ? ' checked' : ''} data-story="${esc(storyId)}">${text}</label>`;
+/** One Parent Work Item the user can tick or untick before finishing; the block's button takes the ticked ones. */
+function selectableParent(parentId: string, text: string, ticked = true): string {
+	return `<label style="display:flex;align-items:center;gap:6px;padding:2px 0;cursor:pointer"><input type="checkbox"${ticked ? ' checked' : ''} data-parent="${esc(parentId)}">${text}</label>`;
 }
 
 function noticeBox(content: string): string {
@@ -132,32 +132,32 @@ function noticeBox(content: string): string {
 }
 
 /**
- * Stories excludeIfHasTasks skipped that look partly created. In a dry run that previewed other
- * Stories, they can be ticked to join it: the run becomes one Resume of the previewed Stories and the
- * ticked ones (a Resume of a Story with no Tasks creates all of them). Otherwise they are finished on
+ * Parent Work Items excludeIfHasTasks skipped that look partly created. In a dry run that previewed other
+ * Parent Work Items, they can be ticked to join it: the run becomes one Resume of the previewed Parent Work Items and the
+ * ticked ones (a Resume of a Parent Work Item with no Tasks creates all of them). Otherwise they are finished on
  * their own.
  */
 function partlyCreatedBlock(report: GenerateReport): string {
-	const stories = report.partlyCreated ?? [];
-	if (stories.length === 0) return '';
-	const previewed = report.dryRun ? report.results.filter(result => result.success).map(result => result.story.id) : [];
+	const parents = report.partlyCreated ?? [];
+	if (parents.length === 0) return '';
+	const previewed = report.dryRun ? report.results.filter(result => result.success).map(result => result.parent.id) : [];
 	const joining = previewed.length > 0;
-	const rows = stories.map(story => selectableStory(
-		story.storyId,
-		`${esc(story.storyId)} · ${esc(story.title)}: ${story.tasksExisting} of ${story.tasksPlanned} planned Tasks exist`,
+	const rows = parents.map(parent => selectableParent(
+		parent.parentId,
+		`${esc(parent.parentId)} · ${esc(parent.title)}: ${parent.tasksExisting} of ${parent.tasksPlanned} planned Tasks exist`,
 		!joining,
 	)).join('');
-	const ids = esc(stories.map(story => story.storyId).join(','));
+	const ids = esc(parents.map(parent => parent.parentId).join(','));
 	const action = joining
 		? `<button class="btn-primary" style="margin-top:8px" data-finish="${ids}" data-base="${esc(previewed.join(','))}">Include in this run</button>
-<div style="margin-top:4px;color:var(--vscode-descriptionForeground)">Tick the Stories to finish along with the ones above. The preview runs again with only the missing Tasks.</div>`
-		: finishButton(stories.map(story => story.storyId), 'Finish selected Stories');
+<div style="margin-top:4px;color:var(--vscode-descriptionForeground)">Tick the Parent Work Items to finish along with the ones above. The preview runs again with only the missing Tasks.</div>`
+		: finishButton(parents.map(parent => parent.parentId), 'Finish selected Parent Work Items');
 	return noticeBox(`<div style="font-weight:600;margin-bottom:4px;color:#cca700">Skipped as already having Tasks, but they look partly created</div>${rows}${action}`);
 }
 
 /**
- * Why a run stopped, and one list of the Stories it left part-way through and those it never
- * started: a Resume finishes both, since for a Story with no Tasks it creates all of them.
+ * Why a run stopped, and one list of the Parent Work Items it left part-way through and those it never
+ * started: a Resume finishes both, since for a Parent Work Item with no Tasks it creates all of them.
  */
 function stoppedBlock(report: GenerateReport): string {
 	const stopped = report.stopped;
@@ -165,11 +165,11 @@ function stoppedBlock(report: GenerateReport): string {
 	const stoppedEarly = report.results.filter(result => result.stoppedEarly);
 	const title = stopped.reason === 'timedOut' ? stopped.message : 'Run cancelled. Tasks already created were kept.';
 	const rows = [
-		...stoppedEarly.map(result => selectableStory(result.story.id, `${esc(result.story.id)} · ${esc(result.story.title)}: ${result.tasksCreated.length} of ${result.tasksCalculated.length} Tasks created`)),
-		...stopped.storiesNotStarted.map(id => selectableStory(id, `${esc(id)}: not started`)),
+		...stoppedEarly.map(result => selectableParent(result.parent.id, `${esc(result.parent.id)} · ${esc(result.parent.title)}: ${result.tasksCreated.length} of ${result.tasksCalculated.length} Tasks created`)),
+		...stopped.parentsNotStarted.map(id => selectableParent(id, `${esc(id)}: not started`)),
 	].join('');
-	const ids = [...stoppedEarly.map(result => result.story.id), ...stopped.storiesNotStarted];
-	const finish = ids.length > 0 ? finishButton(ids, 'Finish selected Stories') : '';
+	const ids = [...stoppedEarly.map(result => result.parent.id), ...stopped.parentsNotStarted];
+	const finish = ids.length > 0 ? finishButton(ids, 'Finish selected Parent Work Items') : '';
 	return noticeBox(`<div style="font-weight:600;margin-bottom:4px;color:#cca700">${esc(title)}</div>${rows}${finish}`);
 }
 
@@ -217,7 +217,7 @@ function panelHeader(
 	shortFile: string,
 	profile: string,
 	filterLabel?: string,
-	storyIds?: string[],
+	parentIds?: string[],
 ): string {
 	const toggleHtml = showToggle
 		? `<div class="view-toggle" role="tablist" aria-label="Panel layout">
@@ -232,8 +232,8 @@ function panelHeader(
        <span style="font-size:.78em;font-weight:600">${esc(profile)}</span>`
 		: `<span style="font-size:.78em;font-weight:600">${esc(profile)}</span>`;
 
-	const storyFilterHtml = storyIds && storyIds.length > 0
-		? `<div style="font-size:.75em;color:var(--vscode-focusBorder);margin-top:3px">Stories: ${esc(storyIds.join(', '))}</div>`
+	const parentFilterHtml = parentIds && parentIds.length > 0
+		? `<div style="font-size:.75em;color:var(--vscode-focusBorder);margin-top:3px">Parent Work Items: ${esc(parentIds.join(', '))}</div>`
 		: '';
 
 	return `
@@ -245,7 +245,7 @@ function panelHeader(
         ${subtitle}
       </div>
       <div style="font-size:.8em;color:var(--vscode-descriptionForeground);font-family:var(--vscode-editor-font-family,monospace)">${esc(shortFile)}</div>
-      ${storyFilterHtml}
+      ${parentFilterHtml}
     </div>
     ${toggleHtml}
   </div>
@@ -255,12 +255,12 @@ function panelHeader(
 
 function dryRunKpis(report: GenerateReport): string {
 	const totalH = report.results.reduce((s, r) => s + (r.estimationSummary?.totalTaskEstimation ?? 0), 0);
-	const totalBudget = report.results.reduce((s, r) => s + (r.estimationSummary?.storyEstimation ?? 0), 0);
+	const totalBudget = report.results.reduce((s, r) => s + (r.estimationSummary?.parentEstimation ?? 0), 0);
 	const pct = totalBudget > 0 ? (totalH / totalBudget) * 100 : 0;
 	const col = pctColor(pct);
 
 	const kpis: [string, string, string][] = [
-		['Stories', String(report.storiesSuccess), 'var(--vscode-editor-foreground)'],
+		['Parent Work Items', String(report.parentsSuccess), 'var(--vscode-editor-foreground)'],
 		['Tasks', String(report.tasksCalculated), 'var(--vscode-editor-foreground)'],
 		['Total', withUnit(totalH, report.results[0]?.estimateUnit), 'var(--vscode-testing-iconPassed)'],
 		['Budget', totalBudget > 0 ? `${fmtPct(pct)}%` : '—', col],
@@ -282,15 +282,15 @@ function dryRunKpis(report: GenerateReport): string {
 </div>`;
 }
 
-function storySection(result: GenerateResult): string {
-	const { story, tasksCalculated: tasks, tasksSkipped } = result;
+function parentSection(result: GenerateResult): string {
+	const { parent, tasksCalculated: tasks, tasksSkipped } = result;
 	const u = result.estimateUnit;
-	const storyH = result.estimationSummary?.totalTaskEstimation ?? tasks.reduce((s, t) => s + (t.estimation ?? 0), 0);
+	const parentH = result.estimationSummary?.totalTaskEstimation ?? tasks.reduce((s, t) => s + (t.estimation ?? 0), 0);
 	const skippedCount = tasksSkipped?.length ?? 0;
 
-	const storyLink = story.url
-		? `<a data-url="${esc(story.url)}" onclick="event.stopPropagation()" style="color:var(--vscode-focusBorder);text-decoration:none;cursor:pointer">#${esc(story.id)} ↗</a>`
-		: `<span style="color:var(--vscode-focusBorder)">#${esc(story.id)}</span>`;
+	const parentLink = parent.url
+		? `<a data-url="${esc(parent.url)}" onclick="event.stopPropagation()" style="color:var(--vscode-focusBorder);text-decoration:none;cursor:pointer">#${esc(parent.id)} ↗</a>`
+		: `<span style="color:var(--vscode-focusBorder)">#${esc(parent.id)}</span>`;
 
 	const warningHtml = skippedCount > 0
 		? `<div style="margin:4px 0 8px;padding:5px 10px;background:rgba(204,167,0,.06);border-left:2px solid rgba(204,167,0,.35);border-radius:1px;font-size:.82em;color:#cca700">${skippedCount} task${skippedCount === 1 ? '' : 's'} skipped${tasksSkipped?.[0] ? `: ${esc(tasksSkipped[0].reason)}` : ''}</div>`
@@ -311,26 +311,26 @@ function storySection(result: GenerateResult): string {
 <details open style="margin-bottom:10px">
   <summary style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--vscode-panel-border,#3d3d3d);margin-bottom:8px">
     <span class="chev">›</span>
-    <div style="font-size:.88em;font-weight:600;flex:1">${esc(story.title)}</div>
+    <div style="font-size:.88em;font-weight:600;flex:1">${esc(parent.title)}</div>
     <div style="display:flex;align-items:center;gap:10px;font-size:.78em;color:var(--vscode-descriptionForeground)">
-      ${storyLink}
+      ${parentLink}
       <span>${tasks.length} task${tasks.length !== 1 ? 's' : ''}</span>
-      <span style="color:var(--vscode-testing-iconPassed);font-weight:700">${withUnit(storyH, u)}</span>
+      <span style="color:var(--vscode-testing-iconPassed);font-weight:700">${withUnit(parentH, u)}</span>
     </div>
   </summary>
   ${warningHtml}${resumeLines(result)}${taskItems}
 </details>`;
 }
 
-function storySectionCompact(result: GenerateResult): string {
-	const { story, tasksCalculated: tasks, tasksSkipped } = result;
+function parentSectionCompact(result: GenerateResult): string {
+	const { parent, tasksCalculated: tasks, tasksSkipped } = result;
 	const u = result.estimateUnit;
-	const storyH = result.estimationSummary?.totalTaskEstimation ?? tasks.reduce((s, t) => s + (t.estimation ?? 0), 0);
+	const parentH = result.estimationSummary?.totalTaskEstimation ?? tasks.reduce((s, t) => s + (t.estimation ?? 0), 0);
 	const skippedCount = tasksSkipped?.length ?? 0;
 
-	const storyLink = story.url
-		? `<a data-url="${esc(story.url)}" onclick="event.stopPropagation()" style="color:var(--vscode-focusBorder);text-decoration:none;cursor:pointer">#${esc(story.id)} ↗</a>`
-		: `<span style="color:var(--vscode-focusBorder)">#${esc(story.id)}</span>`;
+	const parentLink = parent.url
+		? `<a data-url="${esc(parent.url)}" onclick="event.stopPropagation()" style="color:var(--vscode-focusBorder);text-decoration:none;cursor:pointer">#${esc(parent.id)} ↗</a>`
+		: `<span style="color:var(--vscode-focusBorder)">#${esc(parent.id)}</span>`;
 
 	const warningHtml = skippedCount > 0
 		? `<div style="margin-bottom:5px;font-size:.78em;color:#cca700">⚠ ${skippedCount} task${skippedCount === 1 ? '' : 's'} skipped${tasksSkipped?.[0] ? `: ${esc(tasksSkipped[0].reason)}` : ''}</div>`
@@ -350,9 +350,9 @@ function storySectionCompact(result: GenerateResult): string {
 <details open style="margin-bottom:10px">
   <summary style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--vscode-panel-border,#3d3d3d);margin-bottom:6px">
     <span class="chev">›</span>
-    <span style="font-size:.85em;font-weight:600;flex:1">${esc(story.title)}</span>
+    <span style="font-size:.85em;font-weight:600;flex:1">${esc(parent.title)}</span>
     <span style="font-size:.78em;color:var(--vscode-descriptionForeground)">
-      ${storyLink} · ${tasks.length} tasks · <strong style="color:var(--vscode-testing-iconPassed)">${withUnit(storyH, u)}</strong>
+      ${parentLink} · ${tasks.length} tasks · <strong style="color:var(--vscode-testing-iconPassed)">${withUnit(parentH, u)}</strong>
     </span>
   </summary>
   ${warningHtml}${resumeLines(result)}<div style="overflow-x:auto">
@@ -369,9 +369,9 @@ function storySectionCompact(result: GenerateResult): string {
 </details>`;
 }
 
-/** Runs the dry run again with the same profile, Stories, and Finish setting. */
+/** Runs the dry run again with the same profile, Parent Work Items, and Finish setting. */
 function rerunButton(): string {
-	return `<button type="button" class="btn-secondary" data-rerun title="Run the dry run again with the same profile, Stories, and Finish setting"><span class="btn-secondary__icon" aria-hidden="true">↻</span>Re-run dry run</button>`;
+	return `<button type="button" class="btn-secondary" data-rerun title="Run the dry run again with the same profile, Parent Work Items, and Finish setting"><span class="btn-secondary__icon" aria-hidden="true">↻</span>Re-run dry run</button>`;
 }
 
 /**
@@ -413,14 +413,14 @@ function splitButton(nTasks: number, profile: string, stale = false): string {
 function collapsedDryRun(dryReport: GenerateReport): string {
 	const totalH = dryReport.results.reduce((s, r) => s + (r.estimationSummary?.totalTaskEstimation ?? 0), 0);
 
-	const storyRows = dryReport.results.map(r => {
-		const { story, tasksCalculated: tasks } = r;
+	const parentRows = dryReport.results.map(r => {
+		const { parent, tasksCalculated: tasks } = r;
 		const u = r.estimateUnit;
-		const storyH = r.estimationSummary?.totalTaskEstimation ?? tasks.reduce((s, t) => s + (t.estimation ?? 0), 0);
+		const parentH = r.estimationSummary?.totalTaskEstimation ?? tasks.reduce((s, t) => s + (t.estimation ?? 0), 0);
 
-		const storyLink = story.url
-			? `<a data-url="${esc(story.url)}" onclick="event.stopPropagation()" style="color:var(--vscode-focusBorder);text-decoration:none;cursor:pointer">#${esc(story.id)} ↗</a>`
-			: `<span style="color:var(--vscode-focusBorder)">#${esc(story.id)}</span>`;
+		const parentLink = parent.url
+			? `<a data-url="${esc(parent.url)}" onclick="event.stopPropagation()" style="color:var(--vscode-focusBorder);text-decoration:none;cursor:pointer">#${esc(parent.id)} ↗</a>`
+			: `<span style="color:var(--vscode-focusBorder)">#${esc(parent.id)}</span>`;
 
 		const taskItems = tasks.map((t, i) => `
 <div style="display:flex;align-items:center;gap:8px;padding:3px 0 3px 20px;font-size:.81em">
@@ -435,9 +435,9 @@ function collapsedDryRun(dryReport: GenerateReport): string {
   <summary style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:.84em">
     <span class="chev" style="font-size:.8em">›</span>
     <span style="color:var(--vscode-testing-iconPassed);flex-shrink:0">✓</span>
-    <span style="flex:1;min-width:0">${esc(story.title)}</span>
+    <span style="flex:1;min-width:0">${esc(parent.title)}</span>
     <span style="flex-shrink:0;color:var(--vscode-descriptionForeground)">
-      ${storyLink} · ${tasks.length} tasks · <span style="color:var(--vscode-testing-iconPassed);font-weight:600">${withUnit(storyH, u)}</span>
+      ${parentLink} · ${tasks.length} tasks · <span style="color:var(--vscode-testing-iconPassed);font-weight:600">${withUnit(parentH, u)}</span>
     </span>
   </summary>
   <div style="padding:4px 0 8px">${taskItems}</div>
@@ -449,17 +449,17 @@ function collapsedDryRun(dryReport: GenerateReport): string {
   <summary style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--vscode-panel-border,#3d3d3d)">
     <span class="chev">›</span>
     <span class="dry-run-badge" style="opacity:.7">DRY RUN</span>
-    <span style="font-size:.82em;color:var(--vscode-descriptionForeground)">${dryReport.storiesSuccess} ${dryReport.storiesSuccess === 1 ? 'story' : 'stories'} · ${dryReport.tasksCalculated} tasks · ${withUnit(totalH, dryReport.results[0]?.estimateUnit)}</span>
+    <span style="font-size:.82em;color:var(--vscode-descriptionForeground)">${dryReport.parentsSuccess} ${dryReport.parentsSuccess === 1 ? 'Parent Work Item' : 'Parent Work Items'} · ${dryReport.tasksCalculated} tasks · ${withUnit(totalH, dryReport.results[0]?.estimateUnit)}</span>
   </summary>
-  <div style="padding:4px 0 8px;opacity:.75">${storyRows}</div>
+  <div style="padding:4px 0 8px;opacity:.75">${parentRows}</div>
 </details>`;
 }
 
-function execStoryResult(result: GenerateResult): string {
-	const { story } = result;
-	const storyLink = story.url
-		? `<a data-url="${esc(story.url)}" onclick="event.stopPropagation()" style="color:var(--vscode-focusBorder);text-decoration:none;cursor:pointer">#${esc(story.id)} ↗</a>`
-		: `<span style="color:var(--vscode-focusBorder)">#${esc(story.id)}</span>`;
+function execParentResult(result: GenerateResult): string {
+	const { parent } = result;
+	const parentLink = parent.url
+		? `<a data-url="${esc(parent.url)}" onclick="event.stopPropagation()" style="color:var(--vscode-focusBorder);text-decoration:none;cursor:pointer">#${esc(parent.id)} ↗</a>`
+		: `<span style="color:var(--vscode-focusBorder)">#${esc(parent.id)}</span>`;
 
 	if (result.success) {
 		const tasks = result.tasksCreated;
@@ -478,9 +478,9 @@ function execStoryResult(result: GenerateResult): string {
 <details open style="margin-bottom:10px">
   <summary style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid rgba(115,201,145,.2);margin-bottom:8px">
     <span style="color:var(--vscode-testing-iconPassed)">✓</span>
-    <div style="font-size:.88em;font-weight:600;flex:1">${esc(story.title)}</div>
+    <div style="font-size:.88em;font-weight:600;flex:1">${esc(parent.title)}</div>
     <div style="font-size:.78em;color:var(--vscode-descriptionForeground)">
-      ${storyLink} · <span style="color:var(--vscode-testing-iconPassed);font-weight:600">${tasks.length} created</span>
+      ${parentLink} · <span style="color:var(--vscode-testing-iconPassed);font-weight:600">${tasks.length} created</span>
     </div>
   </summary>
   ${taskRows}
@@ -492,20 +492,20 @@ function execStoryResult(result: GenerateResult): string {
 <details open style="margin-bottom:10px">
   <summary style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid rgba(241,76,76,.2);margin-bottom:8px">
     <span style="color:var(--vscode-testing-iconFailed)">✗</span>
-    <div style="font-size:.88em;font-weight:600;flex:1">${esc(story.title)}</div>
+    <div style="font-size:.88em;font-weight:600;flex:1">${esc(parent.title)}</div>
     <div style="font-size:.78em;color:var(--vscode-descriptionForeground)">
-      ${storyLink}${nCreated > 0 ? ` · <span style="color:var(--vscode-testing-iconPassed);font-weight:600">${nCreated} created</span>` : ''} · <span style="color:var(--vscode-testing-iconFailed);font-weight:600">failed</span>
+      ${parentLink}${nCreated > 0 ? ` · <span style="color:var(--vscode-testing-iconPassed);font-weight:600">${nCreated} created</span>` : ''} · <span style="color:var(--vscode-testing-iconFailed);font-weight:600">failed</span>
     </div>
   </summary>
   <div style="padding:7px 10px;background:rgba(241,76,76,.06);border:1px solid rgba(241,76,76,.15);border-radius:3px;font-size:.82em;color:var(--vscode-descriptionForeground)">${esc(result.error ?? 'Unknown error')}</div>
 </details>`;
 }
 
-function execStoryResultCompact(result: GenerateResult): string {
-	const { story } = result;
-	const storyLink = story.url
-		? `<a data-url="${esc(story.url)}" onclick="event.stopPropagation()" style="color:var(--vscode-focusBorder);text-decoration:none;cursor:pointer">#${esc(story.id)} ↗</a>`
-		: `<span style="color:var(--vscode-focusBorder)">#${esc(story.id)}</span>`;
+function execParentResultCompact(result: GenerateResult): string {
+	const { parent } = result;
+	const parentLink = parent.url
+		? `<a data-url="${esc(parent.url)}" onclick="event.stopPropagation()" style="color:var(--vscode-focusBorder);text-decoration:none;cursor:pointer">#${esc(parent.id)} ↗</a>`
+		: `<span style="color:var(--vscode-focusBorder)">#${esc(parent.id)}</span>`;
 
 	if (result.success) {
 		const tasks = result.tasksCreated;
@@ -517,9 +517,9 @@ function execStoryResultCompact(result: GenerateResult): string {
 		return `
 <div style="display:flex;align-items:baseline;gap:10px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.05)">
   <span style="color:var(--vscode-testing-iconPassed);flex-shrink:0;font-size:.85em">✓</span>
-  <div style="font-size:.85em;font-weight:600;flex:1;min-width:0">${esc(story.title)}</div>
+  <div style="font-size:.85em;font-weight:600;flex:1;min-width:0">${esc(parent.title)}</div>
   <div style="font-size:.78em;flex-shrink:0;display:flex;align-items:center;gap:8px">
-    ${storyLink}
+    ${parentLink}
     <span style="color:var(--vscode-testing-iconPassed);font-weight:600">${tasks.length} created</span>
   </div>
 </div>
@@ -531,9 +531,9 @@ function execStoryResultCompact(result: GenerateResult): string {
 	return `
 <div style="display:flex;align-items:baseline;gap:10px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.05)">
   <span style="color:var(--vscode-testing-iconFailed);flex-shrink:0;font-size:.85em">✗</span>
-  <div style="font-size:.85em;font-weight:600;flex:1;min-width:0">${esc(story.title)}</div>
+  <div style="font-size:.85em;font-weight:600;flex:1;min-width:0">${esc(parent.title)}</div>
   <div style="font-size:.78em;flex-shrink:0;display:flex;align-items:center;gap:8px">
-    ${storyLink}
+    ${parentLink}
     <span style="color:var(--vscode-testing-iconFailed);font-weight:600">failed</span>
   </div>
 </div>
@@ -587,13 +587,13 @@ document.addEventListener('click', function(e) {
 document.addEventListener('click', function(e) {
   var finish = e.target.closest('[data-finish]');
   if (finish) {
-    var boxes = finish.parentElement.querySelectorAll('input[data-story]');
+    var boxes = finish.parentElement.querySelectorAll('input[data-parent]');
     var ticked = boxes.length > 0
-      ? Array.prototype.filter.call(boxes, function(box) { return box.checked; }).map(function(box) { return box.getAttribute('data-story'); })
+      ? Array.prototype.filter.call(boxes, function(box) { return box.checked; }).map(function(box) { return box.getAttribute('data-parent'); })
       : finish.getAttribute('data-finish').split(',');
     var base = finish.getAttribute('data-base');
     var ids = (base ? base.split(',') : []).concat(ticked);
-    if (ticked.length > 0) vscode.postMessage({ type: 'finishStories', storyIds: ids });
+    if (ticked.length > 0) vscode.postMessage({ type: 'finishParents', parentIds: ids });
   }
 });
 </script>
@@ -607,18 +607,18 @@ const SWITCH_MODE_SCRIPT = `function switchMode(m) { vscode.postMessage({ type: 
 const LIVE_PROGRESS_SCRIPT = `window.addEventListener('message', function(e) {
   var msg = e.data;
   if (!msg || msg.type !== 'liveProgress') return;
-  var storiesEl = document.getElementById('live-stories');
+  var parentsEl = document.getElementById('live-parents');
   var tasksEl   = document.getElementById('live-tasks');
   var fillEl    = document.getElementById('progress-fill');
-  if (!storiesEl || !tasksEl) return;
-  var total = msg.totalStories;
-  var done  = msg.storiesCompleted;
+  if (!parentsEl || !tasksEl) return;
+  var total = msg.totalParents;
+  var done  = msg.parentsCompleted;
   var tasks = msg.tasksCreated;
-  storiesEl.textContent = done + ' / ' + total + ' stories';
+  parentsEl.textContent = done + ' / ' + total + ' Parent Work Items';
   if (tasks !== undefined) tasksEl.textContent = String(tasks);
   if (fillEl) fillEl.style.width = (total > 0 ? (done / total) * 100 : 0) + '%';
   [
-    { el: storiesEl, color: 'var(--vscode-descriptionForeground)' },
+    { el: parentsEl, color: 'var(--vscode-descriptionForeground)' },
     { el: tasksEl,   color: 'var(--vscode-testing-iconPassed)' },
   ].forEach(function(item) {
     item.el.style.transition = 'none';
@@ -656,14 +656,14 @@ if (btn) {
   });
 }`;
 
-export function renderGenerateLoading(fileName: string, profile: string, storyIds?: string[]): string {
+export function renderGenerateLoading(fileName: string, profile: string, parentIds?: string[]): string {
 	const shortFile = fileName.split(/[/\\]/).pop() ?? fileName;
-	const header = panelHeader('default', false, shortFile, profile, undefined, storyIds);
-	const fetchingNote = storyIds && storyIds.length > 0
-		? `Fetching ${storyIds.length} specific ${storyIds.length === 1 ? 'story' : 'stories'} by ID`
-		: 'Fetching matching stories from template filter';
+	const header = panelHeader('default', false, shortFile, profile, undefined, parentIds);
+	const fetchingNote = parentIds && parentIds.length > 0
+		? `Fetching ${parentIds.length} specific ${parentIds.length === 1 ? 'Parent Work Item' : 'Parent Work Items'} by ID`
+		: 'Fetching matching Parent Work Items from template filter';
 	const caption = `Running dry run against <strong>${esc(profile)}</strong>…<br>${fetchingNote}`;
-	const body = `${header}${skeletonRegion(caption, `<div class="skeleton skeleton-summary" aria-hidden="true"></div><div class="skeleton skeleton-meta" aria-hidden="true"></div>${skeletonStoryCards()}`)}`;
+	const body = `${header}${skeletonRegion(caption, `<div class="skeleton skeleton-summary" aria-hidden="true"></div><div class="skeleton skeleton-meta" aria-hidden="true"></div>${skeletonParentCards()}`)}`;
 	return page('Atomize: Generate · Dry Run', body, '');
 }
 
@@ -675,16 +675,16 @@ export function renderGenerateDrySuccess(
 	mode: 'default' | 'compact',
 	fileName: string,
 	profile: string,
-	storyIds?: string[],
+	parentIds?: string[],
 	options: DryRunViewOptions = {},
 ): string {
 	const shortFile = fileName.split(/[/\\]/).pop() ?? fileName;
-	const header = panelHeader(mode, true, shortFile, profile, report.templateName, storyIds);
+	const header = panelHeader(mode, true, shortFile, profile, report.templateName, parentIds);
 	const kpis = dryRunKpis(report);
-	const stories = mode === 'default'
-		? report.results.map(storySection).join('')
-		: report.results.map(storySectionCompact).join('');
-	const body = header + kpis + templateWarningsBlock(report) + partlyCreatedBlock(report) + stories + splitButton(report.tasksCalculated, profile, options.stale);
+	const parents = mode === 'default'
+		? report.results.map(parentSection).join('')
+		: report.results.map(parentSectionCompact).join('');
+	const body = header + kpis + templateWarningsBlock(report) + partlyCreatedBlock(report) + parents + splitButton(report.tasksCalculated, profile, options.stale);
 	return page('Atomize: Generate', body, SPLIT_BUTTON_SCRIPT);
 }
 
@@ -693,20 +693,20 @@ export function renderGenerateDryWarnings(
 	mode: 'default' | 'compact',
 	fileName: string,
 	profile: string,
-	storyIds?: string[],
+	parentIds?: string[],
 	options: DryRunViewOptions = {},
 ): string {
 	const shortFile = fileName.split(/[/\\]/).pop() ?? fileName;
-	const header = panelHeader(mode, true, shortFile, profile, report.templateName, storyIds);
+	const header = panelHeader(mode, true, shortFile, profile, report.templateName, parentIds);
 	const kpis = dryRunKpis(report);
-	const stories = mode === 'default'
-		? report.results.map(storySection).join('')
-		: report.results.map(storySectionCompact).join('');
-	const action = report.storiesFailed === 0
+	const parents = mode === 'default'
+		? report.results.map(parentSection).join('')
+		: report.results.map(parentSectionCompact).join('');
+	const action = report.parentsFailed === 0
 		? splitButton(report.tasksCalculated, profile, options.stale)
-		: `<div class="action-zone"><div style="font-size:.84em;color:var(--vscode-descriptionForeground);margin-bottom:10px">⚠ ${report.storiesFailed} ${report.storiesFailed === 1 ? 'story' : 'stories'} failed. Fix errors before creating tasks.</div>${rerunButton()}</div>`;
-	const body = header + kpis + templateWarningsBlock(report) + partlyCreatedBlock(report) + stories + action;
-	return page('Atomize: Generate', body, report.storiesFailed === 0 ? SPLIT_BUTTON_SCRIPT : SWITCH_MODE_SCRIPT);
+		: `<div class="action-zone"><div style="font-size:.84em;color:var(--vscode-descriptionForeground);margin-bottom:10px">⚠ ${report.parentsFailed} ${report.parentsFailed === 1 ? 'Parent Work Item' : 'Parent Work Items'} failed. Fix errors before creating tasks.</div>${rerunButton()}</div>`;
+	const body = header + kpis + templateWarningsBlock(report) + partlyCreatedBlock(report) + parents + action;
+	return page('Atomize: Generate', body, report.parentsFailed === 0 ? SPLIT_BUTTON_SCRIPT : SWITCH_MODE_SCRIPT);
 }
 
 export function renderGenerateBlocked(
@@ -714,12 +714,12 @@ export function renderGenerateBlocked(
 	detail: string,
 	fileName: string,
 	profile: string,
-	storyIds?: string[],
-	/** The dry run's report, so Stories excludeIfHasTasks skipped that look partly created can still be finished. */
+	parentIds?: string[],
+	/** The dry run's report, so Parent Work Items excludeIfHasTasks skipped that look partly created can still be finished. */
 	report?: GenerateReport,
 ): string {
 	const shortFile = fileName.split(/[/\\]/).pop() ?? fileName;
-	const header = panelHeader('default', false, shortFile, profile, undefined, storyIds);
+	const header = panelHeader('default', false, shortFile, profile, undefined, parentIds);
 
 	if (kind === 'auth') {
 		const ctaHtml = `<button id="btn-manage-profiles" class="btn-primary" style="margin-top:4px">Manage Profiles</button> ${rerunButton()}`;
@@ -736,7 +736,7 @@ export function renderGenerateBlocked(
 	if (kind === 'no-matches') {
 		const body = header
 			+ `<div style="margin-bottom:14px"><span class="dry-run-badge">DRY RUN</span></div>`
-			+ errorBubble('○', 'No matching stories', detail, false, rerunButton())
+			+ errorBubble('○', 'No matching Parent Work Items', detail, false, rerunButton())
 			+ (report ? templateWarningsBlock(report) + partlyCreatedBlock(report) : '');
 		return page('Atomize: Generate · No Matches', body, '');
 	}
@@ -753,12 +753,12 @@ export function renderGenerateLiveRunning(
 	dryReport: GenerateReport,
 	fileName: string,
 	profile: string,
-	storyIds?: string[],
+	parentIds?: string[],
 ): string {
 	const shortFile = fileName.split(/[/\\]/).pop() ?? fileName;
-	const header = panelHeader('default', false, shortFile, profile, dryReport.templateName, storyIds);
+	const header = panelHeader('default', false, shortFile, profile, dryReport.templateName, parentIds);
 	const collapsed = collapsedDryRun(dryReport);
-	const totalStories = dryReport.storiesSuccess;
+	const totalParents = dryReport.parentsSuccess;
 	const body = `${header}${collapsed}
 <div style="border-top:1px solid var(--vscode-panel-border,#3d3d3d);margin-bottom:14px"></div>
 <div class="live-card">
@@ -772,7 +772,7 @@ export function renderGenerateLiveRunning(
     <div class="progress-track" style="flex:1">
       <div class="progress-fill" id="progress-fill" style="width:0%"></div>
     </div>
-    <span id="live-stories" style="font-size:.78em;color:var(--vscode-descriptionForeground);flex-shrink:0">0 / ${totalStories} stories</span>
+    <span id="live-parents" style="font-size:.78em;color:var(--vscode-descriptionForeground);flex-shrink:0">0 / ${totalParents} Parent Work Items</span>
   </div>
   <div style="font-size:.78em;color:var(--vscode-descriptionForeground)">
     <span style="color:var(--vscode-testing-iconPassed)">✓</span>
@@ -815,25 +815,25 @@ export function renderGenerateLiveSuccess(
 	mode: 'default' | 'compact',
 	fileName: string,
 	profile: string,
-	storyIds?: string[],
+	parentIds?: string[],
 	options: LiveResultOptions = {},
 ): string {
 	const shortFile = fileName.split(/[/\\]/).pop() ?? fileName;
-	const header = panelHeader(mode, true, shortFile, profile, execReport.templateName, storyIds);
+	const header = panelHeader(mode, true, shortFile, profile, execReport.templateName, parentIds);
 	const collapsed = collapsedDryRun(dryReport);
-	const stories = mode === 'default'
-		? execReport.results.map(execStoryResult).join('')
-		: execReport.results.map(execStoryResultCompact).join('');
+	const parents = mode === 'default'
+		? execReport.results.map(execParentResult).join('')
+		: execReport.results.map(execParentResultCompact).join('');
 	const body = `${header}${collapsed}
 <div style="border-top:1px solid var(--vscode-panel-border,#3d3d3d);margin-bottom:14px"></div>
 <div>
   <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
     <span class="live-badge">CREATED</span>
-    <span style="font-size:.82em;color:var(--vscode-descriptionForeground)">${execReport.tasksCreated} task${execReport.tasksCreated === 1 ? '' : 's'} created across ${execReport.storiesSuccess} ${execReport.storiesSuccess === 1 ? 'story' : 'stories'} in ${esc(profile)}${runIdNote(execReport)}</span>
+    <span style="font-size:.82em;color:var(--vscode-descriptionForeground)">${execReport.tasksCreated} task${execReport.tasksCreated === 1 ? '' : 's'} created across ${execReport.parentsSuccess} ${execReport.parentsSuccess === 1 ? 'Parent Work Item' : 'Parent Work Items'} in ${esc(profile)}${runIdNote(execReport)}</span>
     ${undoButton(execReport, options)}
   </div>
   ${templateWarningsBlock(execReport) + partlyCreatedBlock(execReport)}
-  ${stories}
+  ${parents}
 </div>`;
 	return page('Atomize: Generate · Done', body, SWITCH_MODE_SCRIPT);
 }
@@ -844,25 +844,25 @@ export function renderGenerateLivePartial(
 	mode: 'default' | 'compact',
 	fileName: string,
 	profile: string,
-	storyIds?: string[],
+	parentIds?: string[],
 	options: LiveResultOptions = {},
 ): string {
 	const shortFile = fileName.split(/[/\\]/).pop() ?? fileName;
-	const header = panelHeader(mode, true, shortFile, profile, execReport.templateName, storyIds);
+	const header = panelHeader(mode, true, shortFile, profile, execReport.templateName, parentIds);
 	const collapsed = collapsedDryRun(dryReport);
-	const stories = mode === 'default'
-		? execReport.results.map(execStoryResult).join('')
-		: execReport.results.map(execStoryResultCompact).join('');
+	const parents = mode === 'default'
+		? execReport.results.map(execParentResult).join('')
+		: execReport.results.map(execParentResultCompact).join('');
 	const body = `${header}${collapsed}
 <div style="border-top:1px solid var(--vscode-panel-border,#3d3d3d);margin-bottom:14px"></div>
 <div>
   <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
     <span class="partial-badge">PARTIAL</span>
-    <span style="font-size:.82em;color:var(--vscode-descriptionForeground)">${execReport.tasksCreated} task${execReport.tasksCreated === 1 ? '' : 's'} created · ${execReport.storiesFailed} ${execReport.storiesFailed === 1 ? 'story' : 'stories'} failed${runIdNote(execReport)}</span>
+    <span style="font-size:.82em;color:var(--vscode-descriptionForeground)">${execReport.tasksCreated} task${execReport.tasksCreated === 1 ? '' : 's'} created · ${execReport.parentsFailed} ${execReport.parentsFailed === 1 ? 'Parent Work Item' : 'Parent Work Items'} failed${runIdNote(execReport)}</span>
     ${undoButton(execReport, options)}
   </div>
   ${templateWarningsBlock(execReport) + partlyCreatedBlock(execReport)}
-  ${stories}
+  ${parents}
 </div>`;
 	return page('Atomize: Generate · Done', body, SWITCH_MODE_SCRIPT);
 }
@@ -873,15 +873,15 @@ export function renderGenerateLiveStopped(
 	mode: 'default' | 'compact',
 	fileName: string,
 	profile: string,
-	storyIds?: string[],
+	parentIds?: string[],
 	options: LiveResultOptions = {},
 ): string {
 	const shortFile = fileName.split(/[/\\]/).pop() ?? fileName;
-	const header = panelHeader(mode, true, shortFile, profile, execReport.templateName, storyIds);
+	const header = panelHeader(mode, true, shortFile, profile, execReport.templateName, parentIds);
 	const collapsed = collapsedDryRun(dryReport);
-	const stories = mode === 'default'
-		? execReport.results.map(execStoryResult).join('')
-		: execReport.results.map(execStoryResultCompact).join('');
+	const parents = mode === 'default'
+		? execReport.results.map(execParentResult).join('')
+		: execReport.results.map(execParentResultCompact).join('');
 	const body = `${header}${collapsed}
 <div style="border-top:1px solid var(--vscode-panel-border,#3d3d3d);margin-bottom:14px"></div>
 <div>
@@ -892,7 +892,7 @@ export function renderGenerateLiveStopped(
   </div>
   ${stoppedBlock(execReport)}
   ${templateWarningsBlock(execReport) + partlyCreatedBlock(execReport)}
-  ${stories}
+  ${parents}
 </div>`;
 	return page('Atomize: Generate · Stopped', body, SWITCH_MODE_SCRIPT);
 }

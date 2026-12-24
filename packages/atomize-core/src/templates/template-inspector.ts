@@ -4,7 +4,7 @@ import {
   extractStandardFieldRefs,
 } from "../core/condition-evaluator";
 import { silently } from "../logger";
-import { MockStoryPlatform } from "../platforms/adapters/mock/mock-story.platform";
+import { MockParentPlatform } from "../platforms/adapters/mock/mock-parent.platform";
 import type { WorkItem } from "../platforms/interfaces/work-item.interface";
 import type { FilterCriteria, TaskTemplate } from "./schema";
 
@@ -24,7 +24,7 @@ export interface InspectResult {
 
 export interface PreviewTask {
   title: string;
-  /** Absent when the Story Estimate is unresolvable and the Task Estimate is left blank. */
+  /** Absent when the Parent Estimate is unresolvable and the Task Estimate is left blank. */
   estimation?: number;
   estimationPercent?: number;
   dependsOn?: string[];
@@ -45,10 +45,10 @@ export interface PreviewResult {
   skippedTasks: PreviewSkippedTask[];
   /** Unit of the Task Estimates when they go to the platform's default fields; absent when unknown. */
   estimateUnit?: string;
-  /** Why the Story Estimate could not be resolved, and whether Tasks were left blank or the Story skipped. */
+  /** Why the Parent Estimate could not be resolved, and whether Tasks were left blank or the Parent Work Item skipped. */
   unresolvedEstimate?: { action: "blank" | "skip"; reason: string };
   estimationSummary: {
-    storyEstimation: number;
+    parentEstimation: number;
     totalTaskEstimation: number;
     percentageUsed: number;
   };
@@ -151,39 +151,39 @@ export function inspectTemplate(template: TaskTemplate): InspectResult {
 
 const MOCK_DEFAULTS = {
   id: "mock",
-  title: "Mock Story",
+  title: "Mock Parent",
   type: "User Story" as const,
   state: "Active",
 };
 
-export function parseMockStory(json: string): WorkItem {
+export function parseMockParent(json: string): WorkItem {
   let parsed: unknown;
   try {
     parsed = JSON.parse(json);
   } catch (e) {
-    throw new Error(`Invalid mock story JSON: ${(e as Error).message}`);
+    throw new Error(`Invalid Mock Parent JSON: ${(e as Error).message}`);
   }
 
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-    throw new Error("Mock story must be a JSON object, not an array or primitive");
+    throw new Error("Mock Parent must be a JSON object, not an array or primitive");
   }
 
   return { ...MOCK_DEFAULTS, ...(parsed as Record<string, unknown>) } as WorkItem;
 }
 
 /**
- * Mock Preview: a dry Generation Run of the Template against the Mock Story, so it produces
- * the same Tasks, skipped Tasks and estimates a Live Preview of the same Story would.
+ * Mock Preview: a dry Generation Run of the Template against the Mock Parent, so it produces
+ * the same Tasks, skipped Tasks and estimates a Live Preview of the same Parent Work Item would.
  */
-export async function runPreview(template: TaskTemplate, mockStoryJson: string): Promise<PreviewResult> {
-  const story = parseMockStory(mockStoryJson);
+export async function runPreview(template: TaskTemplate, mockParentJson: string): Promise<PreviewResult> {
+  const parent = parseMockParent(mockParentJson);
   // The preview reports warnings and failures in its result, so the run's own log stays quiet.
   const report = await silently(() =>
-    new Atomizer(new MockStoryPlatform(story)).atomize(template, { dryRun: true, storyIds: [story.id] }),
+    new Atomizer(new MockParentPlatform(parent)).atomize(template, { dryRun: true, parentIds: [parent.id] }),
   );
   const result = report.results[0];
   if (!result) {
-    throw new Error("Mock Preview did not process the Mock Story.");
+    throw new Error("Mock Preview did not process the Mock Parent.");
   }
   if (!result.success) {
     throw new Error(result.error ?? "Mock Preview failed.");
@@ -211,7 +211,7 @@ export async function runPreview(template: TaskTemplate, mockStoryJson: string):
     ...(result.unresolvedEstimate ? { unresolvedEstimate: result.unresolvedEstimate } : {}),
     ...(result.estimateUnit ? { estimateUnit: result.estimateUnit } : {}),
     estimationSummary: {
-      storyEstimation: result.estimationSummary?.storyEstimation ?? 0,
+      parentEstimation: result.estimationSummary?.parentEstimation ?? 0,
       totalTaskEstimation: result.estimationSummary?.totalTaskEstimation ?? 0,
       percentageUsed: result.estimationSummary?.percentageUsed ?? 0,
     },

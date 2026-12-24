@@ -17,16 +17,16 @@ import { connectPlatform } from "../orchestrator/atomize-orchestrator";
 import type { CommandOutputPolicy } from "../utilities/command-output";
 import { ExitCode, ExitError } from "../utilities/exit-codes";
 import type { OutputSink } from "../utilities/output-sink";
+import { parseParentIds } from "../utilities/parent-ids";
 import type { PromptDriver } from "../utilities/prompt-driver";
 import { sanitizeTty } from "../utilities/prompt-utilities";
-import { parseStoryIds } from "../utilities/story-ids";
 
 export interface GenerateCommandOptions {
   platform?: string;
   execute: boolean;
   continueOnError: boolean;
   autoApprove?: boolean;
-  storyConcurrency: string;
+  parentConcurrency: string;
   taskConcurrency: string;
   dependencyConcurrency: string;
   verbose: boolean;
@@ -34,7 +34,7 @@ export interface GenerateCommandOptions {
   includeSensitiveReportData: boolean;
   quiet?: boolean;
   limit?: string;
-  story?: string[];
+  parent?: string[];
   resume?: boolean;
   profile?: string;
   jsonStream?: boolean;
@@ -45,7 +45,7 @@ export interface GenerateCommandOptions {
 }
 
 export interface GenerateConcurrencySettings {
-  storyConcurrency: number;
+  parentConcurrency: number;
   taskConcurrency: number;
   dependencyConcurrency: number;
 }
@@ -55,15 +55,15 @@ export interface GenerateCommandApplicationDeps {
     templateArg: string | undefined,
     options: { platform: string | undefined; execute: boolean; profile?: string; templateOptional?: boolean },
   ): Promise<{ templatePath: string | undefined; platform: string; dryRun: boolean }>;
-  /** The Catalog Template a Resume's Stories record on their Tasks, or why there isn't one to use. */
+  /** The Catalog Template a Resume's Parent Work Items record on their Tasks, or why there isn't one to use. */
   resolveRecordedTemplate(
     platform: GenerationPlatform,
-    storyIds: string[],
+    parentIds: string[],
   ): Promise<RecordedTemplate>;
   /** Template files whose `name:` is the one given, found in the current and project folders. */
   findTemplateFiles(name: string): Promise<string[]>;
-  /** The `atomize generate ... --resume` command for a Template and Stories, with a placeholder when no Template is given. */
-  resumeCommand(templateRef: string | undefined, storyIds: string[], placeholder?: string): string;
+  /** The `atomize generate ... --resume` command for a Template and Parent Work Items, with a placeholder when no Template is given. */
+  resumeCommand(templateRef: string | undefined, parentIds: string[], placeholder?: string): string;
   getNonInteractiveLiveExecutionError(options: {
     dryRun: boolean;
     isTTYSession: boolean;
@@ -74,7 +74,7 @@ export interface GenerateCommandApplicationDeps {
     output: Pick<OutputSink, "print" | "cancel">,
   ): Promise<TaskTemplate>;
   parseConcurrency(
-    options: Pick<GenerateCommandOptions, "taskConcurrency" | "storyConcurrency" | "dependencyConcurrency">,
+    options: Pick<GenerateCommandOptions, "taskConcurrency" | "parentConcurrency" | "dependencyConcurrency">,
     print: (msg: string) => void,
   ): GenerateConcurrencySettings;
   initPlatform(
@@ -89,7 +89,7 @@ export interface GenerateCommandApplicationDeps {
   ): Promise<boolean>;
   renderFilterCriteria(input: {
     template: TaskTemplate;
-    storyIds: string[] | undefined;
+    parentIds: string[] | undefined;
     resume?: boolean;
     limit: string | undefined;
     isQuiet: boolean;
@@ -100,7 +100,7 @@ export interface GenerateCommandApplicationDeps {
     template: TaskTemplate,
     options: { platform: string; resume?: boolean },
     output: Pick<OutputSink, "outro">,
-    storyIds?: string[],
+    parentIds?: string[],
   ): Promise<void>;
   runWorkflow(
     template: TaskTemplate,
@@ -109,9 +109,9 @@ export interface GenerateCommandApplicationDeps {
       dryRun: boolean;
       continueOnError: boolean;
       limit?: number;
-      storyIds?: string[];
+      parentIds?: string[];
       resume?: boolean;
-      storyConcurrency: number;
+      parentConcurrency: number;
       dependencyConcurrency: number;
       forceNormalize: boolean;
       isTTYSession: boolean;
@@ -128,7 +128,7 @@ export interface GenerateCommandApplicationDeps {
     report: AtomizationReport,
     options: { verbose: boolean; quiet?: boolean; templateRef?: string },
     dryRun: boolean,
-    storyIds?: string[],
+    parentIds?: string[],
   ): number;
 }
 
@@ -155,26 +155,26 @@ export async function runGenerateCommandApplication(input: {
     deps,
   } = input;
 
-  if (options.resume && !options.story?.length) {
-    output.cancel("--resume needs --story <ids...>: it finishes only the Stories you name.");
+  if (options.resume && !options.parent?.length) {
+    output.cancel("--resume needs --parent <ids...>: it finishes only the Parent Work Items you name.");
     throw new ExitError(ExitCode.Failure);
   }
 
-  // A Resume with no Template named reads it from the Stories' Tasks instead of asking.
+  // A Resume with no Template named reads it from the Parent Work Items' Tasks instead of asking.
   const templateOptional = options.resume === true && templateArg === undefined;
   const { templatePath: namedTemplatePath, platform, dryRun } = await deps.promptMissingArgs(
     templateArg,
     { platform: options.platform, execute: options.execute, profile: options.profile ?? config.profile, templateOptional },
   );
 
-  // The mock platform's Story IDs are free-form (STORY-003); Azure DevOps IDs are whole numbers.
+  // The mock platform's Parent IDs are free-form (STORY-003); Azure DevOps IDs are whole numbers.
   // Parsed before anything reads them, so a Resume's recorded-Template lookup sees the same IDs the run uses.
-  const parsedStories = options.story?.length ? parseStoryIds(options.story, { numeric: platform !== "mock" }) : undefined;
-  if (parsedStories && "error" in parsedStories) {
-    output.cancel(parsedStories.error);
+  const parsedParents = options.parent?.length ? parseParentIds(options.parent, { numeric: platform !== "mock" }) : undefined;
+  if (parsedParents && "error" in parsedParents) {
+    output.cancel(parsedParents.error);
     throw new ExitError(ExitCode.Failure);
   }
-  const storyIds: string[] | undefined = parsedStories && "ids" in parsedStories && parsedStories.ids.length > 0 ? parsedStories.ids : undefined;
+  const parentIds: string[] | undefined = parsedParents && "ids" in parsedParents && parsedParents.ids.length > 0 ? parsedParents.ids : undefined;
 
   const liveExecutionError = deps.getNonInteractiveLiveExecutionError({
     dryRun,
@@ -193,7 +193,7 @@ export async function runGenerateCommandApplication(input: {
   if (dryRun) output.info("Dry-run mode: no tasks will be created");
   else output.warn("Live mode: tasks will be created");
 
-  const { storyConcurrency, taskConcurrency, dependencyConcurrency } =
+  const { parentConcurrency, taskConcurrency, dependencyConcurrency } =
     deps.parseConcurrency(options, output.print);
   const timingsFile = options.timings;
   const timings = timingsFile ? new RunTimings() : undefined;
@@ -204,16 +204,16 @@ export async function runGenerateCommandApplication(input: {
       output,
     );
 
-  // A Resume that names no Template needs the platform first, to read what the Stories' Tasks record.
+  // A Resume that names no Template needs the platform first, to read what the Parent Work Items' Tasks record.
   let platformAdapter: Awaited<ReturnType<typeof connect>> | undefined;
   let templatePath = namedTemplatePath;
   let connected = false;
   if (templatePath === undefined) {
     platformAdapter = await connect();
-    // Reading Stories needs an authenticated platform; the workflow then skips its own connect.
+    // Reading Parent Work Items needs an authenticated platform; the workflow then skips its own connect.
     await connectPlatform(platformAdapter, { isTTYSession, profileLabel: options.profile }, output);
     connected = true;
-    const recorded = await deps.resolveRecordedTemplate(platformAdapter, storyIds ?? []);
+    const recorded = await deps.resolveRecordedTemplate(platformAdapter, parentIds ?? []);
     if (!recorded.ok) {
       if (recorded.fileTemplateName === undefined) {
         output.cancel(sanitizeTty(recorded.message));
@@ -246,7 +246,7 @@ export async function runGenerateCommandApplication(input: {
 
   deps.renderFilterCriteria({
     template,
-    storyIds,
+    parentIds,
     resume: options.resume,
     limit: options.limit,
     isQuiet,
@@ -255,13 +255,13 @@ export async function runGenerateCommandApplication(input: {
   });
 
   if (!dryRun && isTTYSession && !options.autoApprove) {
-    await deps.confirmLiveExecution(template, { platform, resume: options.resume }, output, storyIds);
+    await deps.confirmLiveExecution(template, { platform, resume: options.resume }, output, parentIds);
   } else if (!dryRun && outputPolicy.showClackStatus) {
     output.warn("Live mode: confirmation skipped (--auto-approve)");
   }
 
-  if (storyIds && options.limit !== undefined) {
-    output.warn("--limit is ignored when --story is used");
+  if (parentIds && options.limit !== undefined) {
+    output.warn("--limit is ignored when --parent is used");
   }
 
   let report: AtomizationReport;
@@ -273,9 +273,9 @@ export async function runGenerateCommandApplication(input: {
         dryRun,
         continueOnError: options.continueOnError,
         limit: options.limit !== undefined ? parseInt(options.limit, 10) : undefined,
-        storyIds,
+        parentIds,
         resume: options.resume,
-        storyConcurrency,
+        parentConcurrency,
         dependencyConcurrency,
         forceNormalize,
         isTTYSession,
@@ -296,7 +296,7 @@ export async function runGenerateCommandApplication(input: {
     report,
     { verbose: options.verbose === true, quiet: isQuiet, templateRef: templatePath },
     dryRun,
-    storyIds,
+    parentIds,
   );
 
   if (options.output) {
@@ -318,7 +318,7 @@ export async function runGenerateCommandApplication(input: {
   }
 
   output.outro(
-    exitCode === ExitCode.NoMatch ? "No stories matched" :
+    exitCode === ExitCode.NoMatch ? "No Parent Work Items matched" :
     exitCode === ExitCode.Stopped ? "Generation stopped before finishing ✗" :
     dryRun ? "Dry run complete ✓" :
     exitCode === ExitCode.Success ? "Generation complete ✓" :
@@ -332,12 +332,12 @@ export async function runGenerateCommandApplication(input: {
 function fileTemplateRefusal(
   name: string,
   matches: string[],
-  options: Pick<GenerateCommandOptions, "story" | "execute">,
+  options: Pick<GenerateCommandOptions, "parent" | "execute">,
   deps: Pick<GenerateCommandApplicationDeps, "resumeCommand">,
 ): string {
-  const storyIds = options.story ?? [];
+  const parentIds = options.parent ?? [];
   const command = (ref: string | undefined) =>
-    `${deps.resumeCommand(ref, storyIds, `<path to "${name}">`)}${options.execute ? " --execute" : ""}`;
+    `${deps.resumeCommand(ref, parentIds, `<path to "${name}">`)}${options.execute ? " --execute" : ""}`;
   const lines = [`The Tasks were made from a Template file ("${sanitizeTty(name)}"), and Atomize won't guess which file. Name the Template to resume.`];
   if (matches.length > 0) {
     lines.push(matches.length === 1 ? "A file with that name:" : "Files with that name:");

@@ -26,13 +26,13 @@ test.each(["docs/Atomize-Studio.md", "docs/VS-Code-Extension.md"])("%s Mock walk
   expect(inputs.sort()).toEqual(inspectTemplate(template).fields.map(field => field.name).sort());
   expect(markdown).toContain(`expect **${preview.tasks.length} Tasks**`);
   expect(markdown).toContain(`**${preview.estimationSummary.totalTaskEstimation} hours**`);
-  expect(markdown).toContain(preview.tasks[0].title.replace(mock.title, "Mock Story"));
+  expect(markdown).toContain(preview.tasks[0].title.replace(mock.title, "Mock Parent"));
 });
 
-test("VS Code generation screenshot captions match two Stories with estimate 8", async () => {
+test("VS Code generation screenshot captions match two Parent Work Items with estimate 8", async () => {
   const markdown = await read("docs/VS-Code-Extension.md");
   expect(markdown).toContain(`${2 * preview.tasks.length} Tasks, ${2 * preview.estimationSummary.totalTaskEstimation} hours`);
-  expect(markdown).toContain(`create ${2 * preview.tasks.length} tasks for 2 stories`);
+  expect(markdown).toContain(`create ${2 * preview.tasks.length} tasks for 2 Parent Work Items`);
 });
 
 test("CLI dry-run transcript matches the current Task titles, estimates, and allocation", async () => {
@@ -40,7 +40,7 @@ test("CLI dry-run transcript matches the current Task titles, estimates, and all
   const result = await runPreview(template, JSON.stringify({ ...mock, title: "Implement user authentication API" }));
   expect(markdown).toContain(`Tasks calculated:  ${result.tasks.length}`);
   expect(markdown).toContain(`Tasks created:     ${result.tasks.length}`);
-  expect(markdown).toContain(`Created ${result.tasks.length} tasks for 1 story.`);
+  expect(markdown).toContain(`Created ${result.tasks.length} tasks for 1 Parent Work Item.`);
   expect(markdown).toContain(`Distribution: ${result.estimationSummary.totalTaskEstimation} hours (100%)`);
   for (const task of result.tasks) {
     expect(markdown).toContain(`- ${task.title}: ${task.estimation} hours (${task.estimationPercent}%)`);

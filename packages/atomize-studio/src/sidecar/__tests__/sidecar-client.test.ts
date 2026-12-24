@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cancelGenerate, cancelOnlineValidation, cancelUndoExecute, cancelUndoPlan, checkCopilotAuthStatus, executeUndo, inspectPreview, installCatalogItem, listUndoRuns, planUndo, queryGenerateStories, removeCatalogItem, runGenerate, runMockPreview, SidecarRequestError, validateOnline } from '../sidecar-client.js';
+import { cancelGenerate, cancelOnlineValidation, cancelUndoExecute, cancelUndoPlan, checkCopilotAuthStatus, executeUndo, inspectPreview, installCatalogItem, listUndoRuns, planUndo, queryGenerateParents, removeCatalogItem, runGenerate, runMockPreview, SidecarRequestError, validateOnline } from '../sidecar-client.js';
 
 describe('Online Validation bridge', () => {
 	it('sends the Template, selected profile, and client validation id through the native bridge', async () => {
@@ -117,16 +117,16 @@ describe('inspectPreview', () => {
 });
 
 describe('runMockPreview', () => {
-	it('invokes preview_mock_story with the Preview Source and mock Story JSON', async () => {
+	it('invokes preview_mock_parent with the Preview Source and Mock Parent JSON', async () => {
 		const calls: Array<{ command: string; args?: Record<string, unknown> }> = [];
 		const call = async <T>(command: string, args?: Record<string, unknown>): Promise<T> => {
 			calls.push({ command, args });
-			return { tasks: [], skippedTasks: [], estimationSummary: { storyEstimation: 0, totalTaskEstimation: 0, percentageUsed: 0 } } as T;
+			return { tasks: [], skippedTasks: [], estimationSummary: { parentEstimation: 0, totalTaskEstimation: 0, percentageUsed: 0 } } as T;
 		};
 
 		await runMockPreview('/tmp/delivery.atomize.yaml', '{"estimation":10}', call);
 
-		expect(calls).toEqual([{ command: 'preview_mock_story', args: { source: '/tmp/delivery.atomize.yaml', mockStory: '{"estimation":10}' } }]);
+		expect(calls).toEqual([{ command: 'preview_mock_parent', args: { source: '/tmp/delivery.atomize.yaml', mockParent: '{"estimation":10}' } }]);
 	});
 
 	it('wraps an unstructured failure as SIDECAR_REQUEST_FAILED', async () => {
@@ -141,28 +141,28 @@ describe('runMockPreview', () => {
 	});
 });
 
-describe('queryGenerateStories', () => {
-	it('invokes generate_query_stories with the Preview Source and profile name', async () => {
+describe('queryGenerateParents', () => {
+	it('invokes generate_query_parents with the Preview Source and profile name', async () => {
 		const calls: Array<{ command: string; args?: Record<string, unknown> }> = [];
 		const call = async <T>(command: string, args?: Record<string, unknown>): Promise<T> => {
 			calls.push({ command, args });
-			return { stories: [] } as T;
+			return { parents: [] } as T;
 		};
 
-		const result = await queryGenerateStories('template:release-checklist', 'contoso-prod', false, call);
+		const result = await queryGenerateParents('template:release-checklist', 'contoso-prod', false, call);
 
-		expect(calls).toEqual([{ command: 'generate_query_stories', args: { source: 'template:release-checklist', profile: 'contoso-prod', withTasks: false } }]);
-		expect(result).toEqual({ stories: [] });
+		expect(calls).toEqual([{ command: 'generate_query_parents', args: { source: 'template:release-checklist', profile: 'contoso-prod', withTasks: false } }]);
+		expect(result).toEqual({ parents: [] });
 	});
 
-	it('asks for Stories that already have Tasks when finishing Partly Created Stories', async () => {
+	it('asks for Parent Work Items that already have Tasks when finishing Partly Created Parents', async () => {
 		const calls: Array<{ command: string; args?: Record<string, unknown> }> = [];
 		const call = async <T>(command: string, args?: Record<string, unknown>): Promise<T> => {
 			calls.push({ command, args });
-			return { stories: [] } as T;
+			return { parents: [] } as T;
 		};
 
-		await queryGenerateStories('template:release-checklist', 'contoso-prod', true, call);
+		await queryGenerateParents('template:release-checklist', 'contoso-prod', true, call);
 
 		expect(calls[0]?.args).toMatchObject({ withTasks: true });
 	});
@@ -172,7 +172,7 @@ describe('queryGenerateStories', () => {
 			throw { code: 'GENERATE_AUTH_FAILED', message: 'Atomize could not sign in to this Azure DevOps project. Check its access token, then try again.' };
 		};
 
-		const error = await queryGenerateStories('template:release-checklist', 'contoso-prod', false, call).catch((e) => e);
+		const error = await queryGenerateParents('template:release-checklist', 'contoso-prod', false, call).catch((e) => e);
 
 		expect(error).toBeInstanceOf(SidecarRequestError);
 		expect((error as SidecarRequestError).code).toBe('GENERATE_AUTH_FAILED');
@@ -184,7 +184,7 @@ describe('runGenerate', () => {
 		const calls: Array<{ command: string; args?: Record<string, unknown> }> = [];
 		const call = async <T>(command: string, args?: Record<string, unknown>): Promise<T> => {
 			calls.push({ command, args });
-			return { report: { storiesProcessed: 0 } } as T;
+			return { report: { parentsProcessed: 0 } } as T;
 		};
 
 		await runGenerate('run-1', 'template:release-checklist', 'contoso-prod', true, { kind: 'filter' }, false, call);
@@ -202,9 +202,9 @@ describe('runGenerate', () => {
 			return undefined as T;
 		};
 
-		await runGenerate('run-2', 'template:release-checklist', 'contoso-prod', false, { kind: 'stories', storyIds: ['1031'] }, undefined, call);
+		await runGenerate('run-2', 'template:release-checklist', 'contoso-prod', false, { kind: 'parents', parentIds: ['1031'] }, undefined, call);
 
-		expect(calls).toEqual([{ runId: 'run-2', source: 'template:release-checklist', profile: 'contoso-prod', dryRun: false, scope: { kind: 'stories', storyIds: ['1031'] }, continueOnError: false }]);
+		expect(calls).toEqual([{ runId: 'run-2', source: 'template:release-checklist', profile: 'contoso-prod', dryRun: false, scope: { kind: 'parents', parentIds: ['1031'] }, continueOnError: false }]);
 	});
 
 	it('wraps an unstructured failure as SIDECAR_REQUEST_FAILED', async () => {

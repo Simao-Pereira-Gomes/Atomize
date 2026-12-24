@@ -12,7 +12,7 @@ Start from the kind of problem you see. Offline authoring and Mock Preview never
 | A Template fails validation | [Fix validation errors](/validation/errors/) |
 | Validation says custom fields or queries could not be verified | [Offline and Online Validation](/validation/#offline-and-online-validation) |
 | A preview or the Resolved Template can't be produced | [Offline commands cannot complete](/vscode/settings-recovery/#offline-commands-cannot-complete) and [Compose Templates](/reference/templates/composition/#inspect-composition-in-your-tool) |
-| No Stories match, or generation stops partway | [No Stories found](#no-stories-found) and [Generate Tasks from the CLI](/cli/generate/) |
+| No Parent Work Items match, or generation stops partway | [No Parent Work Items found](#no-parent-work-items-found) and [Generate Tasks from the CLI](/cli/generate/) |
 | A profile, token, or permission fails | [Fix connection problems](/connections/troubleshooting/) |
 | Copilot sign-in, grounding, or a Reference Document fails | [AI template generation fails](/cli/reference/#ai-template-generation-fails) |
 | VS Code hovers, completions, or CodeLens actions are missing | [VS Code troubleshooting](/vscode/settings-recovery/#troubleshoot-the-offline-workflow) |

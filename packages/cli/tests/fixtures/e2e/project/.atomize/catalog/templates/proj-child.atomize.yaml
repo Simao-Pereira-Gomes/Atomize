@@ -4,5 +4,5 @@ extends: "template:user-child"
 mixins: ["mixin:proj-docs"]
 tasks:
   - id: "design"
-    title: "Project design for ${story.title}"
+    title: "Project design for ${parent.title}"
     estimationPercent: 20

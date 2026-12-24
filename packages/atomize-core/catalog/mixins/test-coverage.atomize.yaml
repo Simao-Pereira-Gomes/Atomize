@@ -4,21 +4,21 @@ description: "Example testing tasks, including a conditional task. Choose the te
 # Illustrative percentages add to the consuming Template; rebalance its total.
 tasks:
   - id: "unit-tests"
-    title: "Unit Tests: ${story.title}"
+    title: "Unit Tests: ${parent.title}"
     description: "Write unit tests covering the core logic and edge cases."
     estimationPercent: 15
     activity: "Testing"
     assignTo: "@Unassigned"
 
   - id: "integration-tests"
-    title: "Integration Tests: ${story.title}"
+    title: "Integration Tests: ${parent.title}"
     description: "Write integration tests covering interactions between components, APIs, and external dependencies."
     estimationPercent: 10
     activity: "Testing"
     assignTo: "@Unassigned"
 
   - id: "e2e-tests"
-    title: "End-to-End Tests: ${story.title}"
+    title: "End-to-End Tests: ${parent.title}"
     description: "Validate the full user journey through the feature using E2E test scenarios."
     estimationPercent: 10
     activity: "Testing"

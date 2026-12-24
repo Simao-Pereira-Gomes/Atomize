@@ -4,14 +4,14 @@ extends: "template:backend-api"
 mixins: ["mixin:security-review", "mixin:team-review"]
 tasks:
   - id: "implement"
-    title: "Implement API Change: ${story.title}"
+    title: "Implement API Change: ${parent.title}"
     estimationPercent: 45
     dependsOn: ["design"]
   - id: "verify"
-    title: "Verify API Behavior: ${story.title}"
+    title: "Verify API Behavior: ${parent.title}"
     estimationPercent: 20
     dependsOn: ["implement"]
   - id: "deploy"
-    title: "Deploy ${story.title}"
+    title: "Deploy ${parent.title}"
     estimationFixed: 1
     dependsOn: ["implement", "verify"]

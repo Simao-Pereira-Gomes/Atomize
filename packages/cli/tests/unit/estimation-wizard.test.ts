@@ -59,7 +59,7 @@ describe("configureEstimation wizard step", () => {
   test("connected: builds a t-shirt table from picklist values and offers child types and numeric target fields", async () => {
     const getTaskFields = mock(async () => [field("Custom.Effort", { type: "integer" }), field("Custom.Notes")]);
     answers = [
-      "Custom.TShirtSize", // source picked from the estimate-capable Story fields
+      "Custom.TShirtSize", // source picked from the estimate-capable Parent fields
       "table",
       "2", "4", "5", // hours for S, M, L
       "done", // table editor menu
@@ -75,7 +75,7 @@ describe("configureEstimation wizard step", () => {
     ];
 
     const { estimation, taskType } = await configureEstimation(undefined, {
-      storyFields: [field("Custom.TShirtSize", { isPicklist: true, allowedValues: ["S", "M", "L"] })],
+      parentFields: [field("Custom.TShirtSize", { isPicklist: true, allowedValues: ["S", "M", "L"] })],
       workItemTypes: ["User Story", "Task", "Sub-task"],
       defaults: AZURE_DEVOPS_ESTIMATION_DEFAULTS,
       getTaskFields,
@@ -114,11 +114,11 @@ describe("configureEstimation wizard step", () => {
     expect(estimation).toEqual({ strategy: "percentage", rounding: "none", minimumTaskEstimate: 0.5 });
   });
 
-  test("connected without platform defaults: the Story field is still chosen from the project's fields", async () => {
+  test("connected without platform defaults: the Parent field is still chosen from the project's fields", async () => {
     answers = ["Custom.TShirtSize", "none", false, "none", "0", "auto", "warn"];
 
     const { estimation } = await configureEstimation(undefined, {
-      storyFields: [field("Custom.TShirtSize", { isPicklist: true, allowedValues: ["S", "M"] })],
+      parentFields: [field("Custom.TShirtSize", { isPicklist: true, allowedValues: ["S", "M"] })],
     });
 
     const firstPrompt = next.mock.calls.at(-7)?.[0] as { options?: Array<{ value: string }> };
@@ -126,7 +126,7 @@ describe("configureEstimation wizard step", () => {
     expect(estimation.source).toBe("Custom.TShirtSize");
   });
 
-  test("the default Story Estimate is chosen from the picklist, with typing only as an explicit option for fractional sizes", async () => {
+  test("the default Parent Estimate is chosen from the picklist, with typing only as an explicit option for fractional sizes", async () => {
     answers = [
       "Custom.TShirtSize",
       "table",
@@ -143,7 +143,7 @@ describe("configureEstimation wizard step", () => {
     ];
 
     const { estimation } = await configureEstimation(undefined, {
-      storyFields: [field("Custom.TShirtSize", { isPicklist: true, allowedValues: ["S", "M"] })],
+      parentFields: [field("Custom.TShirtSize", { isPicklist: true, allowedValues: ["S", "M"] })],
     });
 
     const defaultPrompt = next.mock.calls.at(-2)?.[0] as { options?: Array<{ value: string }> };
@@ -155,7 +155,7 @@ describe("configureEstimation wizard step", () => {
     answers = ["Custom.SizeText", "none", false, "none", "0", "auto", "warn"];
 
     await configureEstimation(undefined, {
-      storyFields: [field("Custom.SizeText"), field("Custom.Notes", { isMultiline: true })],
+      parentFields: [field("Custom.SizeText"), field("Custom.Notes", { isMultiline: true })],
       defaults: AZURE_DEVOPS_ESTIMATION_DEFAULTS,
     });
 
@@ -167,7 +167,7 @@ describe("configureEstimation wizard step", () => {
     answers = ["MyCompany.TShirtSize", "none", false, "none", "0", "auto", "warn"];
 
     const { estimation } = await configureEstimation(undefined, {
-      storyFields: [
+      parentFields: [
         field("Microsoft.VSTS.Scheduling.StoryPoints", { name: "Story Points", type: "decimal", isCustom: false }),
         field("MyCompany.TShirtSize", { name: "T-shirt size", isCustom: false, isPicklist: true, allowedValues: ["S", "L"] }),
         field("Custom.Complexity", { name: "Complexity", isPicklist: true, allowedValues: ["Low", "High"] }),
@@ -222,7 +222,7 @@ describe("configureEstimation wizard step", () => {
     answers = ["", "none", true, "Task", ["Custom.Effort"], "none", "0", "auto", "warn"];
 
     const { estimation } = await configureEstimation(undefined, {
-      storyFields: [],
+      parentFields: [],
       workItemTypes: ["Task"],
       defaults: AZURE_DEVOPS_ESTIMATION_DEFAULTS,
       getTaskFields,
@@ -232,11 +232,11 @@ describe("configureEstimation wizard step", () => {
     expect(targetPrompt.options?.map((o) => o.value)).toEqual(["Custom.Effort", "Microsoft.VSTS.Scheduling.RemainingWork"]);
     expect(estimation.targetFields).toEqual(["Custom.Effort"]);
   });
-  test("does not offer platform non-estimate fields such as Priority or Value Area as the Story field", async () => {
+  test("does not offer platform non-estimate fields such as Priority or Value Area as the Parent field", async () => {
     answers = ["", "none", false, "none", "0", "auto", "warn"];
 
     await configureEstimation(undefined, {
-      storyFields: [
+      parentFields: [
         field("Microsoft.VSTS.Scheduling.StoryPoints", { name: "Story Points", type: "decimal", isCustom: false }),
         field("Microsoft.VSTS.Common.Priority", { name: "Priority", type: "integer", isPicklist: true, isCustom: false }),
         field("Microsoft.VSTS.Common.ValueArea", { name: "Value Area", isPicklist: true, isCustom: false }),
@@ -269,10 +269,10 @@ describe("renderConversionTable", () => {
     expect(lines[0]).toBe("Conversion table: T-shirt size → hours   2 of 3 values covered");
     expect(lines).toContain("  S      2       0.4 h");
     expect(lines.some((line) => line.startsWith("  Lg") && line.endsWith("not in picklist"))).toBe(true);
-    expect(lines.at(-1)).toBe("  Missing: M. Stories with this value get blank estimates.");
+    expect(lines.at(-1)).toBe("  Missing: M. Parent Work Items with this value get blank estimates.");
   });
 
   test("says when the table is empty", () => {
-    expect(renderConversionTable({})).toEqual(["Conversion table: Story Estimate → hours", "  (no values yet)"]);
+    expect(renderConversionTable({})).toEqual(["Conversion table: Parent Estimate → hours", "  (no values yet)"]);
   });
 });

@@ -12,7 +12,7 @@ Describe the Template you need and let Copilot write the first draft, or ask it 
 - **Project Grounding (optional):** a [Connection Profile](/connections/profiles/#vs-code) with the [Project and Team (Read) scope](/connections/#required-permissions). Without one, choose **No project grounding** or **No grounding**.
 - **Wiki pages (optional):** the optional **Wiki (Read)** scope on the same token. Local Markdown and text files need no connection, only an open workspace folder.
 
-You choose the Grounding for every run. Copilot receives your description or focus, the Template being improved, the project's names and allowed values, and the Reference Documents you leave ticked. It never receives your token, Stories, or other work items.
+You choose the Grounding for every run. Copilot receives your description or focus, the Template being improved, the project's names and allowed values, and the Reference Documents you leave ticked. It never receives your token, Parent Work Items, or other work items.
 
 <!-- atomize:include vscode-ai -->
 

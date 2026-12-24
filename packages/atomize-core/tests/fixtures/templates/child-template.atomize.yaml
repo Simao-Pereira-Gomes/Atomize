@@ -4,11 +4,11 @@ description: "Extends base template with overrides"
 tags: ["child"]
 tasks:
   - id: "design"
-    title: "Custom Design: ${story.title}"
+    title: "Custom Design: ${parent.title}"
     description: "Overridden design task"
     estimationPercent: 15
 
   - id: "deploy"
-    title: "Deploy: ${story.title}"
+    title: "Deploy: ${parent.title}"
     description: "Deployment phase"
     estimationPercent: 5

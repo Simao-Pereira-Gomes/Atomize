@@ -6,8 +6,8 @@ describe("summariseTimings", () => {
   test("puts each run in a row of one Markdown table", async () => {
     let now = 0;
     const timings = new RunTimings({ now: () => now });
-    timings.setRun({ storyConcurrency: 3, taskConcurrency: 5, dependencyConcurrency: 5, stories: 1 });
-    await timings.phase("processStories", async () => {
+    timings.setRun({ parentConcurrency: 3, taskConcurrency: 5, dependencyConcurrency: 5, parents: 1 });
+    await timings.phase("processParents", async () => {
       now = 1_000;
     });
     timings.recordRequest({ method: "createWorkItem", queuedAt: 0, attempts: [{ sentAt: 0, finishedAt: 1_000, inFlight: 1, limit: Number.POSITIVE_INFINITY }], ok: true });

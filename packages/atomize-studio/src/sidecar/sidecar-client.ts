@@ -174,14 +174,14 @@ export async function inspectPreview(source: string, call: SidecarInvoker = taur
   catch (error) { throw sidecarError(error); }
 }
 
-export async function runMockPreview(source: string, mockStory: string, call: SidecarInvoker = tauriInvoke): Promise<SidecarResult<"preview.mockStory">> {
-  try { return await observed("preview", { variant: "mock-story" }, () => call<SidecarResult<"preview.mockStory">>("preview_mock_story", { source, mockStory })); }
+export async function runMockPreview(source: string, mockParent: string, call: SidecarInvoker = tauriInvoke): Promise<SidecarResult<"preview.mockParent">> {
+  try { return await observed("preview", { variant: "mock-parent" }, () => call<SidecarResult<"preview.mockParent">>("preview_mock_parent", { source, mockParent })); }
   catch (error) { throw sidecarError(error); }
 }
 
-/** `withTasks` lists Stories that already have Tasks too, to pick Partly Created Stories to finish. */
-export async function queryGenerateStories(source: string, profile: string, withTasks = false, call: SidecarInvoker = tauriInvoke): Promise<SidecarResult<"generate.queryStories">> {
-  try { return await call("generate_query_stories", { source, profile, withTasks }); }
+/** `withTasks` lists Parent Work Items that already have Tasks too, to pick Partly Created Parents to finish. */
+export async function queryGenerateParents(source: string, profile: string, withTasks = false, call: SidecarInvoker = tauriInvoke): Promise<SidecarResult<"generate.queryParents">> {
+  try { return await call("generate_query_parents", { source, profile, withTasks }); }
   catch (error) { throw sidecarError(error); }
 }
 
@@ -201,9 +201,9 @@ export async function runGenerate(
         mode: dryRun ? "dry-run" as const : "execute" as const,
         output: "human" as const,
         continueOnError,
-        storyCount: count(report?.storiesProcessed),
+        parentCount: count(report?.parentsProcessed),
         taskCount: count(dryRun ? report?.tasksCalculated : report?.tasksCreated),
-        failedStoryCount: count(report?.storiesFailed),
+        failedParentCount: count(report?.parentsFailed),
       };
     };
     const endingOf = (result: SidecarResult<"generate.run">): Ending => {
@@ -211,10 +211,10 @@ export async function runGenerate(
       if (!report) return { outcome: "success" };
       return report.stopped
         ? report.stopped.reason === "timedOut" ? { outcome: "failure", errorCategory: "timeout" } : { outcome: "cancelled" }
-        : report.storiesFailed > 0 ? { outcome: "failure" } : { outcome: "success" };
+        : report.parentsFailed > 0 ? { outcome: "failure" } : { outcome: "success" };
     };
     const run = () => call<SidecarResult<"generate.run">>("generate_run", { runId, source, profile, dryRun, scope, continueOnError });
-    return scope.kind === "stories" && scope.resume === true
+    return scope.kind === "parents" && scope.resume === true
       ? await observed("generate.resume", props, run, endingOf)
       : await observed("generate", props, run, endingOf);
   }

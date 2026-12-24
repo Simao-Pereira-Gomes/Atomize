@@ -64,14 +64,14 @@ filter:
 
 tasks:
   - id: "design"
-    title: "Design: ${story.title}"
+    title: "Design: ${parent.title}"
     description: "Technical design and approach"
     estimationPercent: 15
     activity: "Design"
     assignTo: "@ParentAssignee"
 
   - id: "implement"
-    title: "Implement: ${story.title}"
+    title: "Implement: ${parent.title}"
     description: "Core implementation"
     estimationPercent: 55
     activity: "Development"

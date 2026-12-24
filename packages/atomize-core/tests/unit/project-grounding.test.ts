@@ -14,7 +14,7 @@ function metadataAdapter(overrides: Partial<Record<string, unknown>> = {}): IPla
   return {
     token: TOKEN,
     getEstimationDefaults: () => ({
-      storyEstimateFields: ["Microsoft.VSTS.Scheduling.StoryPoints"],
+      parentEstimateFields: ["Microsoft.VSTS.Scheduling.StoryPoints"],
       taskWorkItemType: "Task",
       taskEstimateFields: ["Microsoft.VSTS.Scheduling.RemainingWork"],
       unitLabel: "hours",

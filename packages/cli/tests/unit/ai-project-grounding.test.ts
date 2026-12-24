@@ -29,7 +29,7 @@ import { type GroundingInput, resolveDraftGrounding } from "@/cli/commands/templ
 function project(failures: Error[] = []) {
   const connects: (string | undefined)[] = [];
   const adapter = {
-    getEstimationDefaults: () => ({ storyEstimateFields: [], taskWorkItemType: "Task", taskEstimateFields: [], unitLabel: "hours" }),
+    getEstimationDefaults: () => ({ parentEstimateFields: [], taskWorkItemType: "Task", taskEstimateFields: [], unitLabel: "hours" }),
     getWorkItemTypes: async () => ["Bug"],
     getStatesForWorkItemType: async () => ["New"],
     getAreaPaths: async () => [],
@@ -73,7 +73,7 @@ describe("resolveDraftGrounding", () => {
     expect(prompts).toEqual([]);
   });
 
-  test("choosing AI from the menu asks only whether to ground the draft, never for example Stories", async () => {
+  test("choosing AI from the menu asks only whether to ground the draft, never for example Parent Work Items", async () => {
     answers = ["project"];
     const grounded = await resolve({}, { interactive: true });
     expect(grounded.grounding.projectGrounding).not.toBeNull();

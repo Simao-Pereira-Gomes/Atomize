@@ -161,7 +161,7 @@ describe("loadWikiReference", () => {
     expect(doc).toEqual({
       ref: "wiki:Team.wiki/Process/How we work",
       title: "How we work",
-      text: "# How we work\n\nEvery Story gets a code review and a test Task.",
+      text: "# How we work\n\nEvery Parent Work Item gets a code review and a test Task.",
     });
   });
 

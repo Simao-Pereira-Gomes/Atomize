@@ -1,7 +1,7 @@
 # Preview Panel test — Standard Fields form + conditional tasks
 #
 # Open this file in VS Code and click "Atomize: Preview (Mock)" to test:
-#   • Form: Story Fields section with Estimation (number), Tags (string[]), Priority (number)
+#   • Form: Parent Work Item Fields section with Estimation (number), Tags (string[]), Priority (number)
 #   • Source dots: Tags has green (filter) + yellow (condition) dots; Priority is green; Estimation is yellow
 #   • Skipped tasks: leave tags blank or use "backend" → oauth task skipped
 #   • Compact vs Default layout toggle in results
@@ -9,7 +9,7 @@
 # Suggested values:
 #   All tasks (including oauth):  estimation=8   tags=backend, oauth   priority=1
 #   With skipped tasks:           estimation=8   tags=backend          priority=2
-#   Large story (% adjustment):   estimation=13  tags=backend, oauth   priority=1
+#   Large Parent Work Item (% adjustment):   estimation=13  tags=backend, oauth   priority=1
 
 version: "1.0"
 name: "Auth Service Feature"

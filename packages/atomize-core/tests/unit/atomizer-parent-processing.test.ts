@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { type AtomizationOptions, Atomizer, DEFAULT_STORY_CONCURRENCY, type ProgressEvent } from "@sppg2001/atomize-core/core/atomizer";
+import { type AtomizationOptions, Atomizer, DEFAULT_PARENT_CONCURRENCY, type ProgressEvent } from "@sppg2001/atomize-core/core/atomizer";
 import { sanitizeReport } from "@sppg2001/atomize-core/core/report-formatter";
 import type { FilterCriteria } from "@sppg2001/atomize-core/platforms/interfaces/filter.interface";
 import type { GenerationPlatform } from "@sppg2001/atomize-core/platforms/interfaces/platform-capabilities";
@@ -9,7 +9,7 @@ import { RunTimings } from "@sppg2001/atomize-core/utils/run-timings";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const story = (id: string): WorkItem => ({ id, title: `Story ${id}`, type: "User Story", state: "New", estimation: 10 });
+const parent = (id: string): WorkItem => ({ id, title: `Parent Work Item ${id}`, type: "User Story", state: "New", estimation: 10 });
 
 const template: TaskTemplate = {
   version: "1.0",
@@ -21,15 +21,15 @@ const template: TaskTemplate = {
   ],
 };
 
-/** A platform whose Task creation for each Story takes `durations[id]` ms and fails for `failing` Stories. */
+/** A platform whose Task creation for each Parent Work Item takes `durations[id]` ms and fails for `failing` Parent Work Items. */
 class ScriptedPlatform implements GenerationPlatform {
   readonly events: string[] = [];
   readonly links: Array<{ from: string; to: string }> = [];
   private nextId = 1;
-  onStoryDone?: (storyId: string) => void;
+  onParentDone?: (parentId: string) => void;
 
   constructor(
-    private readonly stories: WorkItem[],
+    private readonly parents: WorkItem[],
     private readonly durations: Record<string, number> = {},
     private readonly failing = new Set<string>(),
   ) {}
@@ -39,7 +39,7 @@ class ScriptedPlatform implements GenerationPlatform {
   }
 
   async queryWorkItems(_filter: FilterCriteria): Promise<WorkItem[]> {
-    return this.stories;
+    return this.parents;
   }
 
   async createTasksBulk(
@@ -55,7 +55,7 @@ class ScriptedPlatform implements GenerationPlatform {
     created.forEach((task, index) => {
       onTaskCreated?.(task, index);
     });
-    this.onStoryDone?.(parentId);
+    this.onParentDone?.(parentId);
     return created;
   }
 
@@ -65,57 +65,57 @@ class ScriptedPlatform implements GenerationPlatform {
 }
 
 const run = (platform: ScriptedPlatform, options: AtomizationOptions = {}) =>
-  new Atomizer(platform).atomize(template, { storyConcurrency: 2, ...options });
+  new Atomizer(platform).atomize(template, { parentConcurrency: 2, ...options });
 
-describe("processing Stories in a Generation Run", () => {
-  test("starts the next Story as soon as one finishes, without waiting for the slowest", async () => {
-    const platform = new ScriptedPlatform([story("1"), story("2"), story("3")], { "1": 60, "2": 5, "3": 5 });
+describe("processing Parent Work Items in a Generation Run", () => {
+  test("starts the next Parent Work Item as soon as one finishes, without waiting for the slowest", async () => {
+    const platform = new ScriptedPlatform([parent("1"), parent("2"), parent("3")], { "1": 60, "2": 5, "3": 5 });
     await run(platform);
 
     expect(platform.events.indexOf("start 3")).toBeLessThan(platform.events.indexOf("end 1"));
   });
 
-  test("keeps results in Story order and emits progress events", async () => {
-    const platform = new ScriptedPlatform([story("1"), story("2"), story("3")], { "1": 30, "2": 5, "3": 5 });
+  test("keeps results in Parent Work Item order and emits progress events", async () => {
+    const platform = new ScriptedPlatform([parent("1"), parent("2"), parent("3")], { "1": 30, "2": 5, "3": 5 });
     const progress: ProgressEvent[] = [];
     const report = await run(platform, { onProgress: (event) => progress.push(event) });
 
-    expect(report.results.map((result) => result.story.id)).toEqual(["1", "2", "3"]);
-    expect(progress.filter((event) => event.type === "story_start")).toHaveLength(3);
-    expect(progress.filter((event) => event.type === "story_complete").map((event) => event.completedStories)).toEqual([1, 2, 3]);
+    expect(report.results.map((result) => result.parent.id)).toEqual(["1", "2", "3"]);
+    expect(progress.filter((event) => event.type === "parent_start")).toHaveLength(3);
+    expect(progress.filter((event) => event.type === "parent_complete").map((event) => event.completedParents)).toEqual([1, 2, 3]);
   });
 
-  test("stops starting Stories after the first error when continueOnError is false", async () => {
-    const platform = new ScriptedPlatform([story("1"), story("2"), story("3"), story("4")], { "1": 5, "2": 30 }, new Set(["1"]));
+  test("stops starting Parent Work Items after the first error when continueOnError is false", async () => {
+    const platform = new ScriptedPlatform([parent("1"), parent("2"), parent("3"), parent("4")], { "1": 5, "2": 30 }, new Set(["1"]));
     const report = await run(platform, { continueOnError: false });
 
     expect(platform.events).not.toContain("start 3");
-    expect(report.errors.map((error) => error.storyId)).toEqual(["1"]);
-    expect(report.results.map((result) => [result.story.id, result.success])).toEqual([["1", false], ["2", true]]);
+    expect(report.errors.map((error) => error.parentId)).toEqual(["1"]);
+    expect(report.results.map((result) => [result.parent.id, result.success])).toEqual([["1", false], ["2", true]]);
   });
 
   test("keeps going after an error when continueOnError is true", async () => {
-    const platform = new ScriptedPlatform([story("1"), story("2"), story("3")], {}, new Set(["1"]));
+    const platform = new ScriptedPlatform([parent("1"), parent("2"), parent("3")], {}, new Set(["1"]));
     const report = await run(platform, { continueOnError: true });
 
     expect(report.results).toHaveLength(3);
-    expect(report.storiesFailed).toBe(1);
+    expect(report.parentsFailed).toBe(1);
   });
 
-  test("stops starting Stories once the signal is aborted", async () => {
+  test("stops starting Parent Work Items once the signal is aborted", async () => {
     const controller = new AbortController();
-    const platform = new ScriptedPlatform([story("1"), story("2"), story("3")], { "1": 5, "2": 30 });
-    platform.onStoryDone = (id) => {
+    const platform = new ScriptedPlatform([parent("1"), parent("2"), parent("3")], { "1": 5, "2": 30 });
+    platform.onParentDone = (id) => {
       if (id === "1") controller.abort();
     };
     const report = await run(platform, { signal: controller.signal });
 
     expect(platform.events).not.toContain("start 3");
-    expect(report.results.map((result) => result.story.id)).toEqual(["1", "2"]);
+    expect(report.results.map((result) => result.parent.id)).toEqual(["1", "2"]);
   });
 
   test("links each Task to the Tasks it depends on", async () => {
-    const platform = new ScriptedPlatform([story("1")]);
+    const platform = new ScriptedPlatform([parent("1")]);
     const report = await run(platform);
 
     const [design, build] = report.results[0]?.tasksCreated ?? [];
@@ -124,7 +124,7 @@ describe("processing Stories in a Generation Run", () => {
   });
 
   test("rejects an invalid conditional allocation before creating any Tasks", async () => {
-    const platform = new ScriptedPlatform([story("1")]);
+    const platform = new ScriptedPlatform([parent("1")]);
     const invalid: TaskTemplate = {
       ...template,
       estimation: { strategy: "percentage", rounding: "none", normalize: "always" },
@@ -140,26 +140,26 @@ describe("processing Stories in a Generation Run", () => {
     expect(platform.events).toEqual([]);
   });
 
-  test("a sanitized report keeps the outcome but drops Story and Task descriptions and custom fields", async () => {
-    const sensitive = { ...story("1"), description: "secret plan", customFields: { "Custom.Budget": 1000 } };
+  test("a sanitized report keeps the outcome but drops Parent Work Item and Task descriptions and custom fields", async () => {
+    const sensitive = { ...parent("1"), description: "secret plan", customFields: { "Custom.Budget": 1000 } };
     const platform = new ScriptedPlatform([sensitive]);
     const report = sanitizeReport(await run(platform));
 
     const [result] = report.results;
     expect(result?.success).toBe(true);
-    expect(result?.story).not.toHaveProperty("description");
-    expect(result?.story).not.toHaveProperty("customFields");
+    expect(result?.parent).not.toHaveProperty("description");
+    expect(result?.parent).not.toHaveProperty("customFields");
     expect(result?.tasksCreated).toHaveLength(2);
   });
 });
 
-describe("stopping a Generation Run partway through a Story", () => {
+describe("stopping a Generation Run partway through a Parent Work Item", () => {
   /** Creates Tasks one at a time and, like a real adapter, starts none once the signal is aborted. */
   const signalAwarePlatform = (): GenerationPlatform => {
     let nextId = 1;
     return {
       getConnectUserEmail: async () => "",
-      queryWorkItems: async () => [story("1")],
+      queryWorkItems: async () => [parent("1")],
       createTasksBulk: async (parentId, tasks, onTaskCreated, options) => {
         const created: WorkItem[] = [];
         for (const [index, task] of tasks.entries()) {
@@ -173,7 +173,7 @@ describe("stopping a Generation Run partway through a Story", () => {
     };
   };
 
-  test("stops creating a Story's Tasks when the run is cancelled, even without link-on-create", async () => {
+  test("stops creating a Parent's Tasks when the run is cancelled, even without link-on-create", async () => {
     const controller = new AbortController();
     const report = await new Atomizer(signalAwarePlatform()).atomize(template, {
       signal: controller.signal,
@@ -189,7 +189,7 @@ describe("stopping a Generation Run partway through a Story", () => {
     expect(report.warnings.filter((warning) => warning.includes("stopped"))).toEqual([]);
   });
 
-  test("doesn't flag a Story the run finished", async () => {
+  test("doesn't flag a Parent Work Item the run finished", async () => {
     const report = await new Atomizer(signalAwarePlatform()).atomize(template, { signal: new AbortController().signal });
 
     expect(report.results[0]?.tasksCreated).toHaveLength(2);
@@ -197,43 +197,43 @@ describe("stopping a Generation Run partway through a Story", () => {
   });
 });
 
-describe("default Story concurrency", () => {
-  test("works on up to 10 Stories at once when the run doesn't say", async () => {
-    const stories = Array.from({ length: 11 }, (_, i) => story(String(i + 1)));
-    const platform = new ScriptedPlatform(stories, Object.fromEntries(stories.map((s) => [s.id, 30])));
+describe("default Parent concurrency", () => {
+  test("works on up to 10 Parent Work Items at once when the run doesn't say", async () => {
+    const parents = Array.from({ length: 11 }, (_, i) => parent(String(i + 1)));
+    const platform = new ScriptedPlatform(parents, Object.fromEntries(parents.map((s) => [s.id, 30])));
 
     await new Atomizer(platform).atomize(template);
 
     const firstEnd = platform.events.findIndex((event) => event.startsWith("end "));
     const startsBeforeFirstEnd = platform.events.slice(0, firstEnd).filter((event) => event.startsWith("start ")).length;
     expect(startsBeforeFirstEnd).toBe(10);
-    expect(DEFAULT_STORY_CONCURRENCY).toBe(10);
+    expect(DEFAULT_PARENT_CONCURRENCY).toBe(10);
   });
 });
 
 describe("timing a Generation Run", () => {
-  test("records the Story query, the processing phase, and each Story's slot wait, calculation and creation", async () => {
-    const platform = new ScriptedPlatform([story("1"), story("2"), story("3")], { "1": 40, "2": 40, "3": 10 });
+  test("records the Parent query, the processing phase, and each Parent's slot wait, calculation and creation", async () => {
+    const platform = new ScriptedPlatform([parent("1"), parent("2"), parent("3")], { "1": 40, "2": 40, "3": 10 });
     const timings = new RunTimings();
 
     await run(platform, { timings });
 
     const record = timings.toJSON();
-    expect(record.phases.map((phase) => phase.name)).toEqual(["storyQuery", "processStories"]);
-    expect(record.run).toMatchObject({ template: "Processing", dryRun: false, storyConcurrency: 2, dependencyConcurrency: 5, taskConcurrency: 5, taskCreation: "single", stories: 3 });
-    expect(record.stories.map((s) => [s.id, s.outcome])).toEqual([["1", "success"], ["2", "success"], ["3", "success"]]);
-    for (const s of record.stories) expect(s.plannedMs).toBeDefined();
-    // Two slots: Story 3 waits for one of the first two to finish.
-    const third = record.stories.find((s) => s.id === "3");
+    expect(record.phases.map((phase) => phase.name)).toEqual(["parentQuery", "processParents"]);
+    expect(record.run).toMatchObject({ template: "Processing", dryRun: false, parentConcurrency: 2, dependencyConcurrency: 5, taskConcurrency: 5, taskCreation: "single", parents: 3 });
+    expect(record.parents.map((s) => [s.id, s.outcome])).toEqual([["1", "success"], ["2", "success"], ["3", "success"]]);
+    for (const s of record.parents) expect(s.plannedMs).toBeDefined();
+    // Two slots: Parent Work Item 3 waits for one of the first two to finish.
+    const third = record.parents.find((s) => s.id === "3");
     expect((third?.startMs ?? 0) - (third?.readyMs ?? 0)).toBeGreaterThanOrEqual(30);
   });
 
-  test("marks a failed Story as failed", async () => {
-    const platform = new ScriptedPlatform([story("1")], {}, new Set(["1"]));
+  test("marks a failed Parent Work Item as failed", async () => {
+    const platform = new ScriptedPlatform([parent("1")], {}, new Set(["1"]));
     const timings = new RunTimings();
 
     await run(platform, { timings, continueOnError: true });
 
-    expect(timings.toJSON().stories).toMatchObject([{ id: "1", outcome: "failed" }]);
+    expect(timings.toJSON().parents).toMatchObject([{ id: "1", outcome: "failed" }]);
   });
 });

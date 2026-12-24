@@ -154,7 +154,7 @@ conversion.multipliers requires conversion.table
 conversion.multipliers cannot be used when every table key is numeric: '25' would be ambiguous between the key 25 and 2 × 5
 ```
 
-**Cause:** `estimation.conversion` turns the Story Estimate into Task hours with either a `factor` or a `table`, not both. `multipliers` (accepting values such as `0.3XL`) only works with a table of non-numeric sizes.
+**Cause:** `estimation.conversion` turns the Parent Estimate into Task hours with either a `factor` or a `table`, not both. `multipliers` (accepting values such as `0.3XL`) only works with a table of non-numeric sizes.
 
 **Solution:**
 ```yaml
@@ -165,7 +165,7 @@ estimation:
     multipliers: true
 ```
 
-### Default Story Estimate Can't Be Converted
+### Default Parent Estimate Can't Be Converted
 
 **Error Message:**
 ```
@@ -173,7 +173,7 @@ defaultParentEstimation "XXL" is not a key of conversion.table
 defaultParentEstimation "M" is not numeric and no conversion.table is set
 ```
 
-**Cause:** `defaultParentEstimation` is the Story Estimate assumed with `ifParentHasNoEstimation: use-default`, so it has to go through the same conversion as a real one.
+**Cause:** `defaultParentEstimation` is the Parent Estimate assumed with `ifParentHasNoEstimation: use-default`, so it has to go through the same conversion as a real one.
 
 **Solution:** Use one of the table's keys, or a number when there is no table.
 
@@ -204,7 +204,7 @@ Field "Custom.Points" only accepts a fixed list of values, so calculated Task Es
 
 **Warnings** (errors in strict mode):
 ```
-"XXL" is a valid value of "Custom.TShirtSize" but has no conversion; Stories with it will get blank Task Estimates.
+"XXL" is a valid value of "Custom.TShirtSize" but has no conversion; Parent Work Items with it will get blank Task Estimates.
 conversion.table key "XXS" is not an allowed value of "Custom.TShirtSize" and will never match.
 "Custom.Size" is a free-text field; any value not in the conversion table will leave Tasks unestimated.
 Field "Microsoft.VSTS.Common.BacklogPriority" holds a ranking or value, not effort; writing Task Estimates to it will overwrite that.
@@ -213,7 +213,7 @@ Field "Microsoft.VSTS.Common.BacklogPriority" holds a ranking or value, not effo
 **Solutions:**
 - Check the reference names of `estimation.source`, `taskType` and `targetFields`. When connected, the valid fields are offered by the CLI wizard<!-- atomize:feature studio --> and Studio<!-- /atomize:feature -->.
 - Write Task Estimates only to writable number fields that aren't picklists, such as `Microsoft.VSTS.Scheduling.RemainingWork` or a custom decimal field.
-- Make `conversion.table` keys match the field's allowed values exactly, and add a row for every value your Stories use.
+- Make `conversion.table` keys match the field's allowed values exactly, and add a row for every value your Parent Work Items use.
 - With a saved-query filter, declare `workItemTypes` so the source field is checked against the right type.
 
 ---
@@ -516,7 +516,7 @@ Invalid input for condition
 **Cause:** Condition uses the old string expression syntax instead of the structured condition format Atomize validates now.
 
 **Solutions:**
-1. **Use story variables:**
+1. **Use parent variables:**
    ```yaml
    tasks:
      - title: "Backend Task"
@@ -566,7 +566,7 @@ Invalid input for condition
 Field "tags" is multi-value; only "contains"/"not-contains" are supported (got "equals").
 ```
 
-**Cause:** A Story has many tags, so a tag condition can only check whether one is present.
+**Cause:** A Parent Work Item has many tags, so a tag condition can only check whether one is present.
 
 **Solution:**
 ```yaml
@@ -576,19 +576,19 @@ condition:
   value: "backend"
 ```
 
-### Numeric Operator on a Non-Numeric Story Estimate
+### Numeric Operator on a Non-Numeric Parent Estimate
 
 **Error Message** (at generation, the task is skipped):
 ```
-cannot compare the Story Estimate "L" with "gt" because it is not numeric; use equals or not-equals for categories
+cannot compare the Parent Estimate "L" with "gt" because it is not numeric; use equals or not-equals for categories
 ```
 
 Online Validation warns about this before you generate:
 ```
-This condition compares estimation numerically, but "Custom.TShirtSize" holds text values; it will skip the task for any non-numeric Story Estimate.
+This condition compares estimation numerically, but "Custom.TShirtSize" holds text values; it will skip the task for any non-numeric Parent Estimate.
 ```
 
-**Cause:** `field: estimation` compares the raw Story Estimate, before any conversion. When it is a size such as `L`, `gt`/`lt`/`gte`/`lte` have nothing to compare.
+**Cause:** `field: estimation` compares the raw Parent Estimate, before any conversion. When it is a size such as `L`, `gt`/`lt`/`gte`/`lte` have nothing to compare.
 
 **Solution:** Compare categories by value:
 ```yaml

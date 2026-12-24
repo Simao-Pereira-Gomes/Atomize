@@ -21,12 +21,12 @@ const OPERATOR_LABELS: Record<ConditionOperator, string> = {
   gte: "is at least",
   lte: "is at most",
 };
-const STORY_CONDITION_FIELDS = [
+const PARENT_CONDITION_FIELDS = [
   ["tags", "Tags"], ["title", "Title"], ["state", "State"],
   ["estimation", "Estimation"], ["priority", "Priority"], ["description", "Description"],
   ["assignedTo", "Assigned to"], ["type", "Work item type"], ["areaPath", "Area path"], ["iteration", "Iteration"],
 ] as const;
-type StoryFieldGroundedOptions = { type: string[]; state: string[]; areaPath: string[]; iteration: string[] };
+type ParentFieldGroundedOptions = { type: string[]; state: string[]; areaPath: string[]; iteration: string[] };
 
 function conditionKind(condition: Condition): ConditionKind {
   if ("all" in condition) return "all";
@@ -58,11 +58,11 @@ function conditionSummary(condition?: Condition, groundedFields?: GroundedTaskFi
   if (!condition) return "Always generate this Task";
   if ("all" in condition) return `When all ${condition.all.length} rule${condition.all.length === 1 ? "" : "s"} match`;
   if ("any" in condition) return `When any ${condition.any.length} rule${condition.any.length === 1 ? "" : "s"} matches`;
-  const subject = "customField" in condition ? condition.customField : `Story ${condition.field}`;
+  const subject = "customField" in condition ? condition.customField : `Parent Work Item ${condition.field}`;
   return `When ${subject} ${OPERATOR_LABELS[condition.operator]} ${conditionValueSummary(condition, groundedFields)}`;
 }
 
-function ConditionEditor(props: { schemaPath: string; condition: Condition; onChange: (condition: Condition) => void; groundedFields?: GroundedTaskField[]; storyFieldOptions?: StoryFieldGroundedOptions; depth?: number }) {
+function ConditionEditor(props: { schemaPath: string; condition: Condition; onChange: (condition: Condition) => void; groundedFields?: GroundedTaskField[]; parentFieldOptions?: ParentFieldGroundedOptions; depth?: number }) {
   const kind = () => conditionKind(props.condition);
   const depth = props.depth ?? 0;
   const updateClause = (patch: Partial<Extract<Condition, { field: string } | { customField: string }>>) => {
@@ -80,21 +80,21 @@ function ConditionEditor(props: { schemaPath: string; condition: Condition; onCh
     const current = clause();
     return "customField" in current ? props.groundedFields?.find((field) => field.referenceName === current.customField) : undefined;
   };
-  const storyOptions = () => {
+  const parentOptions = () => {
     const current = clause();
     if (!("field" in current)) return undefined;
-    const list = props.storyFieldOptions?.[current.field as keyof StoryFieldGroundedOptions];
+    const list = props.parentFieldOptions?.[current.field as keyof ParentFieldGroundedOptions];
     return list && list.length > 0 ? list : undefined;
   };
   const fieldTarget = () => {
     const current = clause();
-    if ("field" in current) return `story:${current.field}`;
+    if ("field" in current) return `parent:${current.field}`;
     return groundedField() ? `project:${current.customField}` : "manual";
   };
   const selectField = (target: string) => {
     const current = clause();
-    if (target.startsWith("story:")) {
-      const field = target.slice("story:".length);
+    if (target.startsWith("parent:")) {
+      const field = target.slice("parent:".length);
       props.onChange({ field, operator: field === "tags" ? "contains" : "equals", value: current.value });
     }
     else if (target.startsWith("project:")) props.onChange({ customField: target.slice("project:".length), operator: "equals", value: current.value });
@@ -130,7 +130,7 @@ function ConditionEditor(props: { schemaPath: string; condition: Condition; onCh
           <div class="mt-3 space-y-2">
             <For each={compoundItems()}>{(item, index) => (
               <div class="flex gap-2">
-                <div class="min-w-0 flex-1"><ConditionEditor schemaPath={`${props.schemaPath}.${kind()}[${index()}]`} condition={item} onChange={(next) => updateItem(index(), next)} groundedFields={props.groundedFields} storyFieldOptions={props.storyFieldOptions} depth={depth + 1} /></div>
+                <div class="min-w-0 flex-1"><ConditionEditor schemaPath={`${props.schemaPath}.${kind()}[${index()}]`} condition={item} onChange={(next) => updateItem(index(), next)} groundedFields={props.groundedFields} parentFieldOptions={props.parentFieldOptions} depth={depth + 1} /></div>
                 <button class="self-start rounded px-2 py-1 text-sm text-rose-700 hover:bg-rose-50 dark:text-rose-300" type="button" aria-label="Remove condition" onClick={() => {
                   const items = compoundItems().filter((_, itemIndex) => itemIndex !== index());
                   if ("all" in props.condition) props.onChange({ all: items });
@@ -149,7 +149,7 @@ function ConditionEditor(props: { schemaPath: string; condition: Condition; onCh
             <span>Value <SchemaInfo path={`${props.schemaPath}.value`} label="Condition value" /></span>
           </div>
           <select class="rounded border border-slate-300 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-slate-900" aria-label="Condition field" value={fieldTarget()} onChange={(event) => selectField(event.currentTarget.value)}>
-            <optgroup label="Story fields"><For each={STORY_CONDITION_FIELDS}>{([value, label]) => <option value={`story:${value}`}>{label}</option>}</For></optgroup>
+            <optgroup label="Parent fields"><For each={PARENT_CONDITION_FIELDS}>{([value, label]) => <option value={`parent:${value}`}>{label}</option>}</For></optgroup>
             <Show when={props.groundedFields?.length}><optgroup label="Connected project fields"><For each={props.groundedFields}>{(field) => <option value={`project:${field.referenceName}`}>{field.name}</option>}</For></optgroup></Show>
             <option value="manual">Enter a field reference manually…</option>
           </select>
@@ -162,11 +162,11 @@ function ConditionEditor(props: { schemaPath: string; condition: Condition; onCh
             keyed
             fallback={
               <Show
-                when={storyOptions()}
+                when={parentOptions()}
                 fallback={<input class="rounded border border-slate-300 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-slate-900" value={String(clause().value)} placeholder="Value" onInput={(event) => updateClause({ value: event.currentTarget.value })} />}
               >
                 <select class="rounded border border-slate-300 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-slate-900" value={String(clause().value)} onInput={(event) => updateClause({ value: event.currentTarget.value })}>
-                  <For each={storyOptions()}>{(option) => <option value={option}>{option}</option>}</For>
+                  <For each={parentOptions()}>{(option) => <option value={option}>{option}</option>}</For>
                 </select>
               </Show>
             }
@@ -187,7 +187,7 @@ function InheritedCustomFields(props: { inherited: Record<string, Scalar>; onOve
   return <div class="mt-2 space-y-2"><For each={Object.entries(props.inherited)}>{([name, value]) => <div class="grid gap-2 rounded-lg border border-dashed border-slate-200 p-3 sm:grid-cols-[1fr_1fr] dark:border-slate-700" data-inherited="true"><span class="truncate px-2 py-2 text-sm text-slate-400">{name}</span><input class="rounded border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" value="" placeholder={String(value)} aria-label={`Override ${name}`} onInput={(event) => { const next = event.currentTarget.value; if (next !== "") props.onOverride(name, typeof value === "number" && next.trim() !== "" && !Number.isNaN(Number(next)) ? Number(next) : next); }} /></div>}</For></div>;
 }
 
-function TaskDialog(props: { inherited: Inherited; store: TasksStore; index: () => number; onClose: () => void; groundedFields: GroundedTaskField[]; conditionFields: GroundedTaskField[]; storyFieldOptions: StoryFieldGroundedOptions; groundedFieldOptions: Record<string, string[]>; activityField?: GroundedTaskField; autoNormalize: boolean }) {
+function TaskDialog(props: { inherited: Inherited; store: TasksStore; index: () => number; onClose: () => void; groundedFields: GroundedTaskField[]; conditionFields: GroundedTaskField[]; parentFieldOptions: ParentFieldGroundedOptions; groundedFieldOptions: Record<string, string[]>; activityField?: GroundedTaskField; autoNormalize: boolean }) {
   const s = props.store;
   const taskPath = () => `tasks[${props.index()}]`;
   let dialog: HTMLElement | undefined;
@@ -226,7 +226,7 @@ function TaskDialog(props: { inherited: Inherited; store: TasksStore; index: () 
         <div class="mt-6 grid gap-6 lg:grid-cols-[1.1fr_.9fr]">
           <div class="space-y-7">
             <section><h3 class="text-sm font-bold">Basic</h3><div class="mt-4"><TextField label="Title" schemaPath={`${taskPath()}.title`} value={current().fields.title} error={s.errors[`tasks.${props.index()}.title`]} required onInput={(value) => { s.set("items", props.index(), "fields", "title", value); s.validate(); }} onBlur={s.validate} placeholder="Task title" /><TextField label="Task ID" schemaPath={`${taskPath()}.id`} value={current().fields.id} onInput={(value) => s.updateTaskId(props.index(), value)} placeholder="task-id" /><TextareaField label="Description" schemaPath={`${taskPath()}.description`} value={current().fields.description} onInput={(value) => s.set("items", props.index(), "fields", "description", value)} placeholder="What this task involves..." /><TagChipInput label="Tags" schemaPath={`${taskPath()}.tags`} value={current().fields.tags} inherited={props.inherited.tags} inheritedTitle="Inherited from Task Defaults" onChange={(value) => s.set("items", props.index(), "fields", "tags", value)} placeholder="dev, test..." /></div></section>
-            <section class="border-t border-slate-100 pt-6 dark:border-slate-800"><h3 class="text-sm font-bold">Work item fields</h3><p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Set who should receive the Task and any Azure DevOps fields it needs.</p><div class="mt-4 grid gap-5 sm:grid-cols-2"><div><TextField label="Assignee" schemaPath={`${taskPath()}.assignTo`} listId="task-assignee-directives" value={current().advanced.assignTo ?? ""} onInput={(value) => setAdvanced("assignTo", value || undefined)} placeholder={props.inherited.assignTo ?? "@ParentAssignee, @Me, or email"} /><datalist id="task-assignee-directives"><option value="@ParentAssignee">Inherit the parent Story assignee</option><option value="@Me">Assign to the connected user</option><option value="@Unassigned">Leave unassigned</option></datalist><TextField label="Priority" schemaPath={`${taskPath()}.priority`} value={current().advanced.priority === undefined ? "" : String(current().advanced.priority)} onInput={(value) => setAdvanced("priority", value.trim() === "" ? undefined : Number(value))} placeholder={props.inherited.priority ?? "1"} />
+            <section class="border-t border-slate-100 pt-6 dark:border-slate-800"><h3 class="text-sm font-bold">Work item fields</h3><p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Set who should receive the Task and any Azure DevOps fields it needs.</p><div class="mt-4 grid gap-5 sm:grid-cols-2"><div><TextField label="Assignee" schemaPath={`${taskPath()}.assignTo`} listId="task-assignee-directives" value={current().advanced.assignTo ?? ""} onInput={(value) => setAdvanced("assignTo", value || undefined)} placeholder={props.inherited.assignTo ?? "@ParentAssignee, @Me, or email"} /><datalist id="task-assignee-directives"><option value="@ParentAssignee">Inherit the Parent Work Item assignee</option><option value="@Me">Assign to the connected user</option><option value="@Unassigned">Leave unassigned</option></datalist><TextField label="Priority" schemaPath={`${taskPath()}.priority`} value={current().advanced.priority === undefined ? "" : String(current().advanced.priority)} onInput={(value) => setAdvanced("priority", value.trim() === "" ? undefined : Number(value))} placeholder={props.inherited.priority ?? "1"} />
               <Show
                 when={props.activityField}
                 keyed
@@ -252,7 +252,7 @@ function TaskDialog(props: { inherited: Inherited; store: TasksStore; index: () 
                 <SchemaInfo path={`${taskPath()}.condition`} label="When" />
                 </div>
                 <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">{conditionSummary(current().advanced.condition, props.conditionFields)}</p>
-                <Show when={showRules()}><Show when={current().advanced.condition} keyed fallback={<button class="mt-2 text-sm font-semibold text-indigo-600 hover:underline dark:text-indigo-300" type="button" onClick={() => setCondition(newCondition("clause"))}>+ Add condition</button>}>{(condition) => <div class="mt-3 space-y-2"><ConditionEditor schemaPath={`${taskPath()}.condition`} condition={condition} onChange={setCondition} groundedFields={props.conditionFields} storyFieldOptions={props.storyFieldOptions} /><button class="text-sm font-semibold text-rose-700 hover:underline dark:text-rose-300" type="button" onClick={() => setCondition(undefined)}>Remove condition</button></div>}</Show></Show>
+                <Show when={showRules()}><Show when={current().advanced.condition} keyed fallback={<button class="mt-2 text-sm font-semibold text-indigo-600 hover:underline dark:text-indigo-300" type="button" onClick={() => setCondition(newCondition("clause"))}>+ Add condition</button>}>{(condition) => <div class="mt-3 space-y-2"><ConditionEditor schemaPath={`${taskPath()}.condition`} condition={condition} onChange={setCondition} groundedFields={props.conditionFields} parentFieldOptions={props.parentFieldOptions} /><button class="text-sm font-semibold text-rose-700 hover:underline dark:text-rose-300" type="button" onClick={() => setCondition(undefined)}>Remove condition</button></div>}</Show></Show>
               </div>
             </div>
             <div><TextField label="Copies" schemaPath={`${taskPath()}.repeat`} value={current().fields.repeat} error={s.errors[`tasks.${props.index()}.repeat`]} onInput={(value) => s.updateRepeat(props.index(), value)} onBlur={s.validate} placeholder="1" /><p class="-mt-2 text-xs text-slate-500 dark:text-slate-400">Creates this many identical Tasks, titled “{current().fields.title || "Task"} (1)”, “(2)”… Each copy gets the full percentage.</p></div>
@@ -270,7 +270,7 @@ function TaskDialog(props: { inherited: Inherited; store: TasksStore; index: () 
               <SchemaInfo path={`${taskPath()}.estimationPercentCondition`} label="Conditional percentage rules" />
               </div>
               <Show when={showConditionalRules()}>
-                <div class="mt-3"><For each={current().advanced.estimationPercentCondition ?? []}>{(rule, ruleIndex) => <div class="mt-3 space-y-2 border-t border-indigo-100 pt-3 first:mt-0 first:border-0 first:pt-0 dark:border-indigo-900"><ConditionEditor schemaPath={`${taskPath()}.estimationPercentCondition[${ruleIndex()}].condition`} condition={rule.condition} onChange={(condition) => setAdvanced("estimationPercentCondition", (current().advanced.estimationPercentCondition ?? []).map((item, itemIndex) => itemIndex === ruleIndex() ? { ...item, condition } : item))} groundedFields={props.conditionFields} storyFieldOptions={props.storyFieldOptions} /><div class="flex items-center justify-between gap-3"><SchemaInfo path={`${taskPath()}.estimationPercentCondition[${ruleIndex()}].percent`} label="Conditional percentage" /><input class="w-24 rounded border border-slate-300 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-slate-900" type="number" min="0" max="100" value={rule.percent} aria-label="Conditional percentage" onInput={(event) => setAdvanced("estimationPercentCondition", (current().advanced.estimationPercentCondition ?? []).map((item, itemIndex) => itemIndex === ruleIndex() ? { ...item, percent: Number(event.currentTarget.value) } : item))} /><button class="text-sm font-semibold text-rose-700 hover:underline dark:text-rose-300" type="button" onClick={() => setAdvanced("estimationPercentCondition", (current().advanced.estimationPercentCondition ?? []).filter((_, itemIndex) => itemIndex !== ruleIndex()) || undefined)}>Remove rule</button></div></div>}</For><button class="mt-3 text-sm font-semibold text-indigo-600 hover:underline dark:text-indigo-300" type="button" onClick={() => setAdvanced("estimationPercentCondition", [...(current().advanced.estimationPercentCondition ?? []), { condition: newCondition("clause"), percent: 0 }])}>+ Add conditional percentage</button></div>
+                <div class="mt-3"><For each={current().advanced.estimationPercentCondition ?? []}>{(rule, ruleIndex) => <div class="mt-3 space-y-2 border-t border-indigo-100 pt-3 first:mt-0 first:border-0 first:pt-0 dark:border-indigo-900"><ConditionEditor schemaPath={`${taskPath()}.estimationPercentCondition[${ruleIndex()}].condition`} condition={rule.condition} onChange={(condition) => setAdvanced("estimationPercentCondition", (current().advanced.estimationPercentCondition ?? []).map((item, itemIndex) => itemIndex === ruleIndex() ? { ...item, condition } : item))} groundedFields={props.conditionFields} parentFieldOptions={props.parentFieldOptions} /><div class="flex items-center justify-between gap-3"><SchemaInfo path={`${taskPath()}.estimationPercentCondition[${ruleIndex()}].percent`} label="Conditional percentage" /><input class="w-24 rounded border border-slate-300 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-slate-900" type="number" min="0" max="100" value={rule.percent} aria-label="Conditional percentage" onInput={(event) => setAdvanced("estimationPercentCondition", (current().advanced.estimationPercentCondition ?? []).map((item, itemIndex) => itemIndex === ruleIndex() ? { ...item, percent: Number(event.currentTarget.value) } : item))} /><button class="text-sm font-semibold text-rose-700 hover:underline dark:text-rose-300" type="button" onClick={() => setAdvanced("estimationPercentCondition", (current().advanced.estimationPercentCondition ?? []).filter((_, itemIndex) => itemIndex !== ruleIndex()) || undefined)}>Remove rule</button></div></div>}</For><button class="mt-3 text-sm font-semibold text-indigo-600 hover:underline dark:text-indigo-300" type="button" onClick={() => setAdvanced("estimationPercentCondition", [...(current().advanced.estimationPercentCondition ?? []), { condition: newCondition("clause"), percent: 0 }])}>+ Add conditional percentage</button></div>
               </Show>
             </div>
           </aside>
@@ -307,7 +307,7 @@ export function TasksSection(props: { inherited?: () => Inherited; store: TasksS
   const groundedFields = createMemo(() => editableTaskFields(props.grounding?.options()));
   const conditionFields = createMemo(() => groundedConditionFields(props.grounding?.options(), props.conditionWorkItemTypes));
   const activityField = createMemo(() => groundedActivityField(props.grounding?.options()));
-  const storyFieldOptions = createMemo<StoryFieldGroundedOptions>(() => {
+  const parentFieldOptions = createMemo<ParentFieldGroundedOptions>(() => {
     const options = props.grounding?.options();
     return {
       type: options?.workItemTypes ?? [],
@@ -354,6 +354,6 @@ export function TasksSection(props: { inherited?: () => Inherited; store: TasksS
         <p><span class="block text-slate-500">Task IDs</span><span class="font-semibold text-emerald-600">{idCount()} set</span></p><p><span class="block text-slate-500">Dependencies</span><span class="font-semibold text-emerald-600">{dependencyCount()} linked</span></p><p><span class="block text-slate-500">Percentage total</span><span class="font-semibold text-amber-600">{percentageTotal()}%</span></p><p><span class="block text-slate-500">Grounding</span><span class="font-semibold text-slate-600 dark:text-slate-300">{props.grounding?.state?.() === "ready" ? "Connected" : "Offline ready"}</span></p>
       </div>
     </aside>
-    <Show when={selectedIndex() >= 0}><TaskDialog inherited={props.inherited?.() ?? NO_INHERITED_DEFAULTS} store={s} index={selectedIndex} groundedFields={groundedFields()} conditionFields={conditionFields()} storyFieldOptions={storyFieldOptions()} groundedFieldOptions={groundedFieldOptions()} activityField={activityField()} autoNormalize={props.autoNormalize} onClose={() => setSelectedKey("")} /></Show>
+    <Show when={selectedIndex() >= 0}><TaskDialog inherited={props.inherited?.() ?? NO_INHERITED_DEFAULTS} store={s} index={selectedIndex} groundedFields={groundedFields()} conditionFields={conditionFields()} parentFieldOptions={parentFieldOptions()} groundedFieldOptions={groundedFieldOptions()} activityField={activityField()} autoNormalize={props.autoNormalize} onClose={() => setSelectedKey("")} /></Show>
   </div>;
 }

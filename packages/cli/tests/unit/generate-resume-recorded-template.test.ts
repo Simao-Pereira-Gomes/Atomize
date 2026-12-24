@@ -11,13 +11,13 @@ const baseOptions: GenerateCommandOptions = {
   platform: "mock",
   execute: false,
   continueOnError: false,
-  storyConcurrency: "1",
+  parentConcurrency: "1",
   taskConcurrency: "1",
   dependencyConcurrency: "1",
   verbose: false,
   includeSensitiveReportData: false,
   resume: true,
-  story: ["1", "2"],
+  parent: ["1", "2"],
 };
 
 function authRequiringPlatform() {
@@ -42,14 +42,14 @@ async function run(
   templateArg: string | undefined,
   recorded: { ok: true; ref: string } | { ok: false; message: string; fileTemplateName?: string },
   platformFake: ReturnType<typeof authRequiringPlatform> = authRequiringPlatform(),
-  session: { tty?: boolean; quiet?: boolean; autoApprove?: boolean; story?: string[]; platform?: string; answer?: boolean; files?: string[]; execute?: boolean; profile?: string } = {},
+  session: { tty?: boolean; quiet?: boolean; autoApprove?: boolean; parent?: string[]; platform?: string; answer?: boolean; files?: string[]; execute?: boolean; profile?: string } = {},
 ) {
   const asked: string[] = [];
   const prompted: Array<Record<string, unknown>> = [];
   const searched: string[] = [];
   const loaded: string[] = [];
   const cancelled: string[] = [];
-  const workflowOptions: Array<{ templateSource?: unknown; connected?: boolean; storyIds?: string[] }> = [];
+  const workflowOptions: Array<{ templateSource?: unknown; connected?: boolean; parentIds?: string[] }> = [];
   const lookedUp: string[][] = [];
   const output = { startSpinner: () => ({ stop: () => {}, fail: () => {} }), print: () => {}, info: () => {}, warn: () => {}, cancel: (m: string) => { cancelled.push(m); }, outro: () => {} };
   const deps = {
@@ -72,12 +72,12 @@ async function run(
       loaded.push(path);
       return { name: "T" };
     },
-    parseConcurrency: () => ({ storyConcurrency: 1, taskConcurrency: 1, dependencyConcurrency: 1 }),
+    parseConcurrency: () => ({ parentConcurrency: 1, taskConcurrency: 1, dependencyConcurrency: 1 }),
     initPlatform: async () => platformFake,
     resolveNormalization: async () => false,
     renderFilterCriteria: () => {},
     confirmLiveExecution: async () => {},
-    runWorkflow: async (_t: unknown, _p: unknown, options: { templateSource?: unknown; connected?: boolean; storyIds?: string[] }) => {
+    runWorkflow: async (_t: unknown, _p: unknown, options: { templateSource?: unknown; connected?: boolean; parentIds?: string[] }) => {
       workflowOptions.push(options);
       return {};
     },
@@ -87,7 +87,7 @@ async function run(
   try {
     await runGenerateCommandApplication({
       templateArg,
-      options: { ...baseOptions, ...(session.story ? { story: session.story } : {}), autoApprove: session.autoApprove, execute: session.execute ?? false },
+      options: { ...baseOptions, ...(session.parent ? { parent: session.parent } : {}), autoApprove: session.autoApprove, execute: session.execute ?? false },
       config: { profile: session.profile } as never,
       prompts: { confirm: async (o: { message: string; initialValue?: boolean }) => { asked.push(`${o.message}|${o.initialValue}`); return session.answer ?? false; } } as never,
       isTTYSession: session.tty ?? false,
@@ -102,8 +102,8 @@ async function run(
   return { lookedUp, prompted, loaded, cancelled, workflowOptions, error, platformFake, asked, searched };
 }
 
-describe("generate --resume --story without a Template", () => {
-  test("uses the Catalog Template the Stories record", async () => {
+describe("generate --resume --parent without a Template", () => {
+  test("uses the Catalog Template the Parent Work Items record", async () => {
     const result = await run(undefined, { ok: true, ref: "template:backend-api" });
     expect(result.loaded).toEqual(["template:backend-api"]);
     expect(result.workflowOptions[0]?.templateSource).toEqual({ kind: "catalog", ref: "backend-api" });
@@ -116,22 +116,22 @@ describe("generate --resume --story without a Template", () => {
     expect(result.workflowOptions[0]?.connected).toBe(true);
   });
 
-  test("a comma list names the same Stories as a space list, for the lookup and the run", async () => {
-    const comma = await run(undefined, { ok: true, ref: "template:backend-api" }, undefined, { story: ["39,67"] });
-    const spaced = await run(undefined, { ok: true, ref: "template:backend-api" }, undefined, { story: ["39", "67"] });
+  test("a comma list names the same Parent Work Items as a space list, for the lookup and the run", async () => {
+    const comma = await run(undefined, { ok: true, ref: "template:backend-api" }, undefined, { parent: ["39,67"] });
+    const spaced = await run(undefined, { ok: true, ref: "template:backend-api" }, undefined, { parent: ["39", "67"] });
     expect(comma.lookedUp).toEqual([["39", "67"]]);
-    expect(comma.workflowOptions[0]?.storyIds).toEqual(["39", "67"]);
+    expect(comma.workflowOptions[0]?.parentIds).toEqual(["39", "67"]);
     expect(comma.lookedUp).toEqual(spaced.lookedUp);
     expect(comma.platformFake.calls).toEqual(["authenticate", "query"]);
   });
 
   test("repeated IDs are looked up once", async () => {
-    const result = await run(undefined, { ok: true, ref: "template:backend-api" }, undefined, { story: ["1,1", "2", "1"] });
+    const result = await run(undefined, { ok: true, ref: "template:backend-api" }, undefined, { parent: ["1,1", "2", "1"] });
     expect(result.lookedUp).toEqual([["1", "2"]]);
   });
 
-  test("an invalid ID fails before authenticating or reading any Story", async () => {
-    const result = await run(undefined, { ok: true, ref: "template:backend-api" }, undefined, { story: ["39abc,67"], platform: "azure-devops" });
+  test("an invalid ID fails before authenticating or reading any Parent Work Item", async () => {
+    const result = await run(undefined, { ok: true, ref: "template:backend-api" }, undefined, { parent: ["39abc,67"], platform: "azure-devops" });
     expect(result.error).toBeInstanceOf(ExitError);
     expect(result.platformFake.calls).toEqual([]);
     expect(result.lookedUp).toEqual([]);
@@ -142,9 +142,9 @@ describe("generate --resume --story without a Template", () => {
     expect(result.prompted[0]).toMatchObject({ profile: "work", templateOptional: true });
   });
 
-  test("refuses with the reason when the Stories don't record one usable Template", async () => {
-    const result = await run(undefined, { ok: false, message: "STORY 1 records no Template" });
-    expect(result.cancelled).toContain("STORY 1 records no Template");
+  test("refuses with the reason when the Parent Work Items don't record one usable Template", async () => {
+    const result = await run(undefined, { ok: false, message: "PARENT 1 records no Template" });
+    expect(result.cancelled).toContain("PARENT 1 records no Template");
     expect(result.error).toBeInstanceOf(ExitError);
     expect(result.loaded).toEqual([]);
   });
@@ -170,7 +170,7 @@ describe("generate --resume --story without a Template", () => {
       const result = await run(undefined, file(), undefined, { tty: true, files: ["./checkout.atomize.yaml"], answer: false });
       expect(result.loaded).toEqual([]);
       expect(result.error).toBeInstanceOf(ExitError);
-      expect(result.cancelled[0]).toContain("atomize generate ./checkout.atomize.yaml --story 1 2 --resume");
+      expect(result.cancelled[0]).toContain("atomize generate ./checkout.atomize.yaml --parent 1 2 --resume");
     });
 
     test("several matches: lists each command and never asks", async () => {
@@ -178,8 +178,8 @@ describe("generate --resume --story without a Template", () => {
       expect(result.asked).toEqual([]);
       expect(result.loaded).toEqual([]);
       expect(result.error).toBeInstanceOf(ExitError);
-      expect(result.cancelled[0]).toContain("atomize generate ./a.yaml --story 1 2 --resume");
-      expect(result.cancelled[0]).toContain("atomize generate sub/b.yaml --story 1 2 --resume");
+      expect(result.cancelled[0]).toContain("atomize generate ./a.yaml --parent 1 2 --resume");
+      expect(result.cancelled[0]).toContain("atomize generate sub/b.yaml --parent 1 2 --resume");
     });
 
     test("no match: names the Template, the command to run and the Catalog route", async () => {
@@ -188,7 +188,7 @@ describe("generate --resume --story without a Template", () => {
       expect(result.error).toBeInstanceOf(ExitError);
       const message = result.cancelled[0] ?? "";
       expect(message).toContain('("Checkout")');
-      expect(message).toContain('atomize generate <path to "Checkout"> --story 1 2 --resume');
+      expect(message).toContain('atomize generate <path to "Checkout"> --parent 1 2 --resume');
       expect(message).toContain("atomize template install <file>");
     });
 
@@ -202,12 +202,12 @@ describe("generate --resume --story without a Template", () => {
       expect(result.loaded).toEqual([]);
       expect(result.error).toBeInstanceOf(ExitError);
       expect((result.error as ExitError).code).toBe(1);
-      expect(result.cancelled[0]).toContain("atomize generate ./checkout.atomize.yaml --story 1 2 --resume");
+      expect(result.cancelled[0]).toContain("atomize generate ./checkout.atomize.yaml --parent 1 2 --resume");
     });
 
     test("--execute carries into the suggested command", async () => {
       const result = await run(undefined, file(), undefined, { files: ["./c.yaml"], execute: true });
-      expect(result.cancelled[0]).toContain("atomize generate ./c.yaml --story 1 2 --resume --execute");
+      expect(result.cancelled[0]).toContain("atomize generate ./c.yaml --parent 1 2 --resume --execute");
     });
 
     test("quotes and sanitizes everything derived from the Template's name or path", async () => {
@@ -220,8 +220,8 @@ describe("generate --resume --story without a Template", () => {
   });
 
   test("mixed recorded Templates still refuse with their own message and no file search", async () => {
-    const result = await run(undefined, { ok: false, message: "The named Stories record different Templates (a, b)." }, undefined, { tty: true, files: ["./x.yaml"] });
-    expect(result.cancelled).toEqual(["The named Stories record different Templates (a, b)."]);
+    const result = await run(undefined, { ok: false, message: "The named Parent Work Items record different Templates (a, b)." }, undefined, { tty: true, files: ["./x.yaml"] });
+    expect(result.cancelled).toEqual(["The named Parent Work Items record different Templates (a, b)."]);
     expect(result.searched).toEqual([]);
     expect(result.asked).toEqual([]);
   });

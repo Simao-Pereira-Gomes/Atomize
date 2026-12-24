@@ -46,23 +46,23 @@ describe("Atomizer", () => {
   };
 
   describe("atomize", () => {
-    test("skip reports the Story as skipped with a reason and creates nothing for it", async () => {
+    test("skip reports the Parent Work Item as skipped with a reason and creates nothing for it", async () => {
       await platform.authenticate();
       const unestimated = { ...basicTemplate, filter: { workItemTypes: ["User Story"] } };
-      const stories = await platform.queryWorkItems(unestimated.filter);
-      const target = stories[0];
-      if (!target) throw new Error("mock data has no stories");
-      // The Mock adapter hands out its shared Story objects, so restore the estimate afterwards.
+      const parents = await platform.queryWorkItems(unestimated.filter);
+      const target = parents[0];
+      if (!target) throw new Error("mock data has no Parent Work Items");
+      // The Mock adapter hands out its shared Parent Work Item objects, so restore the estimate afterwards.
       const originalEstimate = target.estimation;
       target.estimation = undefined;
       try {
         const report = await atomizer.atomize(
           { ...unestimated, estimation: { strategy: "percentage", rounding: "none", ifParentHasNoEstimation: "skip" } },
-          { dryRun: true, storyIds: [target.id] },
+          { dryRun: true, parentIds: [target.id] },
         );
 
-        const result = report.results.find((r) => r.story.id === target.id);
-        expect(result?.skipReason).toContain("Story has no estimate");
+        const result = report.results.find((r) => r.parent.id === target.id);
+        expect(result?.skipReason).toContain("Parent Work Item has no estimate");
         expect(result?.tasksCalculated).toHaveLength(0);
         expect(report.warnings.some((w) => w.startsWith(`${target.id}:`) && w.includes("skipped"))).toBe(true);
       } finally {
@@ -70,11 +70,11 @@ describe("Atomizer", () => {
       }
     });
 
-    test("reads the Story Estimate from the Template's source field during generation", async () => {
+    test("reads the Parent Estimate from the Template's source field during generation", async () => {
       await platform.authenticate();
-      const stories = await platform.queryWorkItems(basicTemplate.filter);
-      const target = stories[0];
-      if (!target) throw new Error("mock data has no stories");
+      const parents = await platform.queryWorkItems(basicTemplate.filter);
+      const target = parents[0];
+      if (!target) throw new Error("mock data has no Parent Work Items");
       const originalFields = target.customFields;
       target.customFields = { ...originalFields, "Custom.TShirtSize": "L" };
       try {
@@ -88,13 +88,13 @@ describe("Atomizer", () => {
               conversion: { table: { L: 10 } },
             },
           },
-          { dryRun: true, storyIds: [target.id] },
+          { dryRun: true, parentIds: [target.id] },
         );
 
-        const result = report.results.find((r) => r.story.id === target.id);
+        const result = report.results.find((r) => r.parent.id === target.id);
         expect(result?.tasksCalculated.map((t) => t.estimation)).toEqual([2, 5, 3]);
-        expect(result?.estimationSummary?.storyEstimation).toBe(10);
-        expect(result?.storyEstimate).toBe("L");
+        expect(result?.estimationSummary?.parentEstimation).toBe(10);
+        expect(result?.parentEstimate).toBe("L");
       } finally {
         target.customFields = originalFields;
       }
@@ -212,25 +212,25 @@ describe("Atomizer", () => {
       expect(tasks.every((t) => t.estimateFields === undefined)).toBe(true);
     });
 
-    test("should process stories end-to-end", async () => {
+    test("should process Parent Work Items end-to-end", async () => {
       await platform.authenticate();
 
       const report = await atomizer.atomize(basicTemplate, { dryRun: false });
 
       expect(report.templateName).toBe("Test Template");
-      expect(report.storiesProcessed).toBeGreaterThan(0);
+      expect(report.parentsProcessed).toBeGreaterThan(0);
       expect(report.tasksCalculated).toBeGreaterThan(0);
       expect(report.tasksCreated).toBeGreaterThan(0);
     });
 
-    test("should filter stories correctly", async () => {
+    test("should filter Parent Work Items correctly", async () => {
       await platform.authenticate();
 
       const report = await atomizer.atomize(basicTemplate);
 
-      // Should only find backend stories in "New" state without existing tasks
-      // Based on mock data, this should be 3 stories (STORY-001, STORY-003, STORY-005)
-      expect(report.storiesProcessed).toBe(3);
+      // Should only find backend Parent Work Items in "New" state without existing tasks
+      // Based on mock data, this should be 3 Parent Work Items (STORY-001, STORY-003, STORY-005)
+      expect(report.parentsProcessed).toBe(3);
     });
 
     test("should calculate correct number of tasks", async () => {
@@ -259,17 +259,17 @@ describe("Atomizer", () => {
       expect(report.tasksCalculated).toBeGreaterThan(0);
     });
 
-    test("should handle stories with different estimations", async () => {
+    test("should handle Parent Work Items with different estimations", async () => {
       await platform.authenticate();
 
       const report = await atomizer.atomize(basicTemplate, { dryRun: false });
 
-      // Check that different stories got different task estimations
+      // Check that different Parent Work Items got different task estimations
       const results = report.results.filter((r) => r.success);
       expect(results.length).toBeGreaterThan(0);
       results.forEach((result) => {
         expect(result.estimationSummary).toBeDefined();
-        expect(result.estimationSummary?.storyEstimation).toBeGreaterThan(0);
+        expect(result.estimationSummary?.parentEstimation).toBeGreaterThan(0);
       });
     });
 
@@ -278,10 +278,10 @@ describe("Atomizer", () => {
 
       const report = await atomizer.atomize(basicTemplate);
 
-      expect(report.storiesSuccess).toBeDefined();
-      expect(report.storiesFailed).toBeDefined();
-      expect(report.storiesSuccess + report.storiesFailed).toBe(
-        report.storiesProcessed
+      expect(report.parentsSuccess).toBeDefined();
+      expect(report.parentsFailed).toBeDefined();
+      expect(report.parentsSuccess + report.parentsFailed).toBe(
+        report.parentsProcessed
       );
     });
 
@@ -294,7 +294,7 @@ describe("Atomizer", () => {
       expect(typeof report.executionTime).toBe("number");
     });
 
-    test("should handle empty results (no matching stories)", async () => {
+    test("should handle empty results (no matching Parent Work Items)", async () => {
       await platform.authenticate();
 
       const noMatchTemplate: TaskTemplate = {
@@ -306,7 +306,7 @@ describe("Atomizer", () => {
 
       const report = await atomizer.atomize(noMatchTemplate);
 
-      expect(report.storiesProcessed).toBe(0);
+      expect(report.parentsProcessed).toBe(0);
       expect(report.tasksCalculated).toBe(0);
       expect(report.tasksCreated).toBe(0);
     });
@@ -318,7 +318,7 @@ describe("Atomizer", () => {
         continueOnError: true,
       });
 
-      expect(report.storiesProcessed).toBeGreaterThan(0);
+      expect(report.parentsProcessed).toBeGreaterThan(0);
     });
 
     test("should include warnings in report", async () => {
@@ -339,15 +339,15 @@ describe("Atomizer", () => {
       expect(Array.isArray(report.errors)).toBe(true);
     });
 
-    test("should include detailed results for each story", async () => {
+    test("should include detailed results for each Parent Work Item", async () => {
       await platform.authenticate();
 
       const report = await atomizer.atomize(basicTemplate);
 
-      expect(report.results.length).toBe(report.storiesProcessed);
+      expect(report.results.length).toBe(report.parentsProcessed);
 
       report.results.forEach((result) => {
-        expect(result.story).toBeDefined();
+        expect(result.parent).toBeDefined();
         expect(result.tasksCalculated).toBeDefined();
         expect(result.tasksCreated).toBeDefined();
         expect(result.success).toBeDefined();
@@ -378,29 +378,29 @@ describe("Atomizer", () => {
         },
       });
 
-      // basicTemplate matches 3 stories × 3 tasks = 9 tasks total
+      // basicTemplate matches 3 Parent Work Items × 3 tasks = 9 tasks total
       expect(createdTasks).toHaveLength(report.tasksCreated);
       expect(createdTasks.length).toBeGreaterThan(0);
     });
 
-    test("task_created carries the running counts of completed Stories and created Tasks", async () => {
+    test("task_created carries the running counts of completed Parent Work Items and created Tasks", async () => {
       await platform.authenticate();
 
-      const events: Array<{ type: string; completedStories?: number; tasksCreated?: number }> = [];
+      const events: Array<{ type: string; completedParents?: number; tasksCreated?: number }> = [];
       const report = await atomizer.atomize(basicTemplate, {
         dryRun: false,
-        storyConcurrency: 1,
+        parentConcurrency: 1,
         onProgress: (event) => events.push(event),
       });
 
       const taskEvents = events.filter((event) => event.type === "task_created");
       expect(taskEvents.map((event) => event.tasksCreated)).toEqual(taskEvents.map((_, index) => index + 1));
-      expect(taskEvents.every((event) => typeof event.completedStories === "number")).toBe(true);
-      const lastComplete = events.filter((event) => event.type === "story_complete").at(-1);
+      expect(taskEvents.every((event) => typeof event.completedParents === "number")).toBe(true);
+      const lastComplete = events.filter((event) => event.type === "parent_complete").at(-1);
       expect(lastComplete?.tasksCreated).toBe(report.tasksCreated);
     });
 
-    describe("storyIds option", () => {
+    describe("parentIds option", () => {
       const minimalTemplate: TaskTemplate = {
         version: "1.0",
         name: "Minimal Template",
@@ -415,14 +415,14 @@ describe("Atomizer", () => {
         await platform.authenticate();
 
         // STORY-002 has state "Active" — it would be excluded by the template filter
-        // but storyIds should bypass that and return it directly
+        // but parentIds should bypass that and return it directly
         const report = await atomizer.atomize(minimalTemplate, {
           dryRun: true,
-          storyIds: ["STORY-002"],
+          parentIds: ["STORY-002"],
         });
 
-        expect(report.storiesProcessed).toBe(1);
-        expect(report.results[0]?.story.id).toBe("STORY-002");
+        expect(report.parentsProcessed).toBe(1);
+        expect(report.results[0]?.parent.id).toBe("STORY-002");
       });
 
       test("multiple IDs are all fetched", async () => {
@@ -430,17 +430,17 @@ describe("Atomizer", () => {
 
         const report = await atomizer.atomize(minimalTemplate, {
           dryRun: true,
-          storyIds: ["STORY-001", "STORY-002", "STORY-003"],
+          parentIds: ["STORY-001", "STORY-002", "STORY-003"],
         });
 
-        expect(report.storiesProcessed).toBe(3);
-        const ids = report.results.map((r) => r.story.id);
+        expect(report.parentsProcessed).toBe(3);
+        const ids = report.results.map((r) => r.parent.id);
         expect(ids).toContain("STORY-001");
         expect(ids).toContain("STORY-002");
         expect(ids).toContain("STORY-003");
       });
 
-      test("excludeIfHasTasks still applies when storyIds is set", async () => {
+      test("excludeIfHasTasks still applies when parentIds is set", async () => {
         await platform.authenticate();
 
         // STORY-007 has children in mock data — should be excluded
@@ -451,15 +451,15 @@ describe("Atomizer", () => {
 
         const report = await atomizer.atomize(templateWithExclude, {
           dryRun: true,
-          storyIds: ["STORY-007"],
+          parentIds: ["STORY-007"],
         });
 
-        expect(report.storiesProcessed).toBe(0);
+        expect(report.parentsProcessed).toBe(0);
       });
     });
 
     describe("cancellation (signal)", () => {
-      test("a pre-aborted signal skips all stories", async () => {
+      test("a pre-aborted signal skips all Parent Work Items", async () => {
         await platform.authenticate();
 
         const controller = new AbortController();
@@ -478,69 +478,69 @@ describe("Atomizer", () => {
 
         const controller = new AbortController();
 
-        // basicTemplate matches 3 stories (STORY-001, STORY-003, STORY-005); forcing
-        // concurrency to 1 gives one batch per story, so aborting during the first
-        // story's processing should let only that story complete.
+        // basicTemplate matches 3 Parent Work Items (STORY-001, STORY-003, STORY-005); forcing
+        // concurrency to 1 gives one batch per Parent, so aborting during the first
+        // Parent's processing should let only that Parent Work Item complete.
         const report = await atomizer.atomize(basicTemplate, {
           dryRun: true,
-          storyConcurrency: 1,
+          parentConcurrency: 1,
           signal: controller.signal,
           onProgress: (event) => {
-            if (event.type === "story_start" && event.storyIndex === 0) {
+            if (event.type === "parent_start" && event.parentIndex === 0) {
               controller.abort();
             }
           },
         });
 
         expect(report.results).toHaveLength(1);
-        expect(report.results[0]?.story.id).toBe("STORY-001");
+        expect(report.results[0]?.parent.id).toBe("STORY-001");
       });
     });
   });
 
-  describe("queryStories", () => {
-    test("returns exactly the Stories a dry run processes", async () => {
+  describe("queryParents", () => {
+    test("returns exactly the Parent Work Items a dry run processes", async () => {
       await platform.authenticate();
 
-      const stories = await atomizer.queryStories(basicTemplate);
+      const parents = await atomizer.queryParents(basicTemplate);
       const report = await atomizer.atomize(basicTemplate, { dryRun: true });
 
-      expect(stories.length).toBeGreaterThan(0);
-      expect(report.results.map((result) => result.story.id).sort()).toEqual(stories.map((story) => story.id).sort());
+      expect(parents.length).toBeGreaterThan(0);
+      expect(report.results.map((result) => result.parent.id).sort()).toEqual(parents.map((parent) => parent.id).sort());
     });
 
     test("applies limit the way a run does", async () => {
       await platform.authenticate();
 
-      const stories = await atomizer.queryStories(basicTemplate, { limit: 1 });
+      const parents = await atomizer.queryParents(basicTemplate, { limit: 1 });
       const report = await atomizer.atomize(basicTemplate, { dryRun: true, limit: 1 });
 
-      expect(stories).toHaveLength(1);
-      expect(report.storiesProcessed).toBe(1);
+      expect(parents).toHaveLength(1);
+      expect(report.parentsProcessed).toBe(1);
     });
 
-    test("uses Story IDs instead of the filter when given", async () => {
+    test("uses Parent IDs instead of the filter when given", async () => {
       await platform.authenticate();
-      const [first] = await atomizer.queryStories(basicTemplate);
-      if (!first) throw new Error("mock data has no matching stories");
+      const [first] = await atomizer.queryParents(basicTemplate);
+      if (!first) throw new Error("mock data has no matching Parent Work Items");
 
-      const stories = await atomizer.queryStories(basicTemplate, { storyIds: [first.id] });
+      const parents = await atomizer.queryParents(basicTemplate, { parentIds: [first.id] });
 
-      expect(stories.map((story) => story.id)).toEqual([first.id]);
+      expect(parents.map((parent) => parent.id)).toEqual([first.id]);
     });
 
     test("rejects an invalid filter, as a run does", async () => {
       await platform.authenticate();
       const invalid = { ...basicTemplate, filter: { ...basicTemplate.filter, workItemTypes: [] } };
 
-      await expectToReject(atomizer.queryStories(invalid), "Invalid filter");
+      await expectToReject(atomizer.queryParents(invalid), "Invalid filter");
       await expectToReject(atomizer.atomize(invalid, { dryRun: true }), "Invalid filter");
     });
 
-    test("returns no Stories when nothing matches", async () => {
+    test("returns no Parent Work Items when nothing matches", async () => {
       await platform.authenticate();
 
-      expect(await atomizer.queryStories({ ...basicTemplate, filter: { states: ["NonExistent"] } })).toEqual([]);
+      expect(await atomizer.queryParents({ ...basicTemplate, filter: { states: ["NonExistent"] } })).toEqual([]);
     });
   });
 
@@ -570,7 +570,7 @@ describe("Atomizer", () => {
 
       const report = await atomizer.atomize(backendTemplate);
 
-      expect(report.storiesProcessed).toBeGreaterThan(0);
+      expect(report.parentsProcessed).toBeGreaterThan(0);
       inspect;
       expect(report.tasksCalculated).toBeGreaterThan(5);
 

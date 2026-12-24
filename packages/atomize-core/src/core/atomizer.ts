@@ -1,7 +1,7 @@
 import { logger } from "../logger";
 import type { FilterCriteria } from "../platforms/interfaces/filter.interface";
 import type { GenerationPlatform } from "../platforms/interfaces/platform-capabilities";
-import type { StoryEstimate, WorkItem } from "../platforms/interfaces/work-item.interface";
+import type { ParentEstimate, WorkItem } from "../platforms/interfaces/work-item.interface";
 import type {
   TaskTemplate,
   TaskDefinition as TemplateTaskDefinition,
@@ -9,13 +9,13 @@ import type {
 import { applyTaskDefaults } from "../templates/task-defaults";
 import { runWithConcurrency } from "../utils/concurrency";
 import { GenerationTimeoutError, getErrorMessage } from "../utils/errors";
-import { type RunTimings, type StoryOutcome, timePhase } from "../utils/run-timings";
+import { type RunTimings, type ParentOutcome, timePhase } from "../utils/run-timings";
 import { differingTemplateWarnings } from "./resume-template";
 import { formatProvenanceMarker, newRunId, type ProvenanceTemplate, type TemplateSource } from "./provenance";
 import { DependencyResolver } from "./dependency-resolver.js";
 import type { CalculatedTask } from "./estimation-calculator";
 import { FilterEngine } from "./filter-engine";
-import { StoryProcessor } from "./story-processor";
+import { ParentProcessor } from "./parent-processor";
 
 /**
  * Progress event types
@@ -23,9 +23,9 @@ import { StoryProcessor } from "./story-processor";
 export type ProgressEventType =
   | "query_start"
   | "query_complete"
-  | "story_start"
-  | "story_complete"
-  | "story_error"
+  | "parent_start"
+  | "parent_complete"
+  | "parent_error"
   | "task_created";
 
 /**
@@ -33,17 +33,17 @@ export type ProgressEventType =
  */
 export interface ProgressEvent {
   type: ProgressEventType;
-  /** Current story index (0-based) */
-  storyIndex?: number;
-  /** Total number of stories */
-  totalStories?: number;
-  /** Number of stories completed so far */
-  completedStories?: number;
-  /** Current story being processed */
-  story?: WorkItem;
+  /** Current Parent Work Item index (0-based) */
+  parentIndex?: number;
+  /** Total number of Parent Work Items */
+  totalParents?: number;
+  /** Number of Parent Work Items completed so far */
+  completedParents?: number;
+  /** Current Parent Work Item being processed */
+  parent?: WorkItem;
   /** Number of tasks created so far */
   tasksCreated?: number;
-  /** Error message if type is story_error */
+  /** Error message if type is parent_error */
   error?: string;
   /** The task that was just created (type: task_created) */
   task?: WorkItem;
@@ -69,8 +69,8 @@ export interface AtomizationOptions {
   /** Stop on first error or continue */
   continueOnError?: boolean;
 
-  /** Maximum concurrent stories to process (default: DEFAULT_STORY_CONCURRENCY) */
-  storyConcurrency?: number;
+  /** Maximum concurrent Parent Work Items to process (default: DEFAULT_PARENT_CONCURRENCY) */
+  parentConcurrency?: number;
 
   /** Maximum concurrent dependency links to create (default: 5) */
   dependencyConcurrency?: number;
@@ -85,22 +85,22 @@ export interface AtomizationOptions {
   forceNormalize?: boolean;
 
   /** Fetch these specific work item IDs directly, bypassing the template filter (excludeIfHasTasks still applies) */
-  storyIds?: string[];
+  parentIds?: string[];
 
   /**
-   * Resume each of `storyIds` as a Partly Created Story: create only the planned Tasks whose title
-   * isn't already among the Story's child Tasks. Ignores excludeIfHasTasks for those Stories.
+   * Resume each of `parentIds` as a Partly Created Parent: create only the planned Tasks whose title
+   * isn't already among the Parent's child Tasks. Ignores excludeIfHasTasks for those Parent Work Items.
    */
   resume?: boolean;
 
-  /** Cancels the run: no further Story or Task starts once aborted; requests already sent finish and created Tasks are kept (see ADR-0057). */
+  /** Cancels the run: no further Parent Work Item or Task starts once aborted; requests already sent finish and created Tasks are kept (see ADR-0057). */
   signal?: AbortSignal;
 
   /**
-   * How long the run may go without progress (a Story query, Story or Task finishing) before it is
-   * given up as stuck: the run's signal is aborted, so no new Story or Task work starts, and `atomize`
+   * How long the run may go without progress (a Parent query, Parent Work Item or Task finishing) before it is
+   * given up as stuck: the run's signal is aborted, so no new Parent Work Item or Task work starts, and `atomize`
    * resolves with what was done so far (`stopped.reason: "timedOut"`), or rejects with a
-   * GenerationTimeoutError if it was still querying Stories. A run that keeps making progress never times out, however
+   * GenerationTimeoutError if it was still querying Parent Work Items. A run that keeps making progress never times out, however
    * long it takes. No deadline when omitted.
    */
   stallTimeoutMs?: number;
@@ -111,12 +111,12 @@ export interface AtomizationOptions {
    */
   templateSource?: TemplateSource;
 
-  /** Records where the run spends its time (`generate --timings`): the Story query, Story processing, and each Story. */
+  /** Records where the run spends its time (`generate --timings`): the Parent query, Parent processing, and each Parent Work Item. */
   timings?: RunTimings;
 }
 
-/** What every Story in one run is processed with. */
-interface StoryRun {
+/** What every Parent Work Item in one run is processed with. */
+interface ParentRun {
   orderedTasks: TemplateTaskDefinition[];
   template: TaskTemplate;
   connectUserEmail: string;
@@ -126,8 +126,8 @@ interface StoryRun {
   parentLinkComment?: string;
 }
 
-/** A Story the run has started and not finished: what it plans to create and has created so far. */
-interface InFlightStory {
+/** A Parent Work Item the run has started and not finished: what it plans to create and has created so far. */
+interface InFlightParent {
   planned?: CalculatedTask[];
   created: WorkItem[];
 }
@@ -138,14 +138,14 @@ interface RunState {
   runId?: string;
   startTime: number;
   queried: boolean;
-  stories: WorkItem[];
-  results: Array<StoryAtomizationResult | undefined>;
-  inFlight: Map<number, InFlightStory>;
+  parents: WorkItem[];
+  results: Array<ParentAtomizationResult | undefined>;
+  inFlight: Map<number, InFlightParent>;
   started: Set<number>;
-  errors: Array<{ storyId: string; error: string }>;
+  errors: Array<{ parentId: string; error: string }>;
   warnings: string[];
   partlyCreated: AtomizationReport["partlyCreated"];
-  /** Resume only: a note per Story whose Tasks record a different Template than the one named. Also in `warnings`. */
+  /** Resume only: a note per Parent whose Tasks record a different Template than the one named. Also in `warnings`. */
   templateWarnings: string[];
 }
 
@@ -154,7 +154,7 @@ function newRunState(options: AtomizationOptions): RunState {
     ...(options.dryRun ? {} : { runId: newRunId() }),
     startTime: Date.now(),
     queried: false,
-    stories: [],
+    parents: [],
     results: [],
     inFlight: new Map(),
     started: new Set(),
@@ -165,9 +165,9 @@ function newRunState(options: AtomizationOptions): RunState {
   };
 }
 
-/** Which Stories a run covers: specific Story IDs, or the Template's filter. */
-export type StoryScopeOptions = Pick<AtomizationOptions, "storyIds" | "limit" | "resume"> & {
-  /** Keep Stories that already have Tasks (ignore excludeIfHasTasks), to pick Partly Created Stories to finish. */
+/** Which Parent Work Items a run covers: specific Parent IDs, or the Template's filter. */
+export type ParentScopeOptions = Pick<AtomizationOptions, "parentIds" | "limit" | "resume"> & {
+  /** Keep Parent Work Items that already have Tasks (ignore excludeIfHasTasks), to pick Partly Created Parents to finish. */
   withTasks?: boolean;
 };
 
@@ -179,17 +179,23 @@ export type StoryScopeOptions = Pick<AtomizationOptions, "storyIds" | "limit" | 
 export const DEFAULT_GENERATION_STALL_TIMEOUT_MS = 6 * 60 * 1_000;
 
 /**
- * How many Stories a Generation Run works on at once unless told otherwise. Azure DevOps creates each
- * Story's Tasks in one batch request, so this is how many requests are in flight; 10 was measured
+ * How many Parent Work Items a Generation Run works on at once unless told otherwise. Azure DevOps creates each
+ * Parent's Tasks in one batch request, so this is how many requests are in flight; 10 was measured
  * fastest with no throttling (#337).
  */
-export const DEFAULT_STORY_CONCURRENCY = 10;
+export const DEFAULT_PARENT_CONCURRENCY = 10;
 
 /**
- * Result for a single story
+ * The shape of the report and of the CLI's JSON stream. Raise it when a field is renamed, removed or
+ * changes meaning (ADR-0082). Reports without it are version 1, which said "story" for Parent Work Item.
  */
-export interface StoryAtomizationResult {
-  story: WorkItem;
+export const REPORT_SCHEMA_VERSION = 2;
+
+/**
+ * Result for a single Parent Work Item
+ */
+export interface ParentAtomizationResult {
+  parent: WorkItem;
   tasksCalculated: CalculatedTask[];
   tasksCreated: WorkItem[];
   tasksSkipped?: Array<{
@@ -198,10 +204,10 @@ export interface StoryAtomizationResult {
   }>;
   success: boolean;
   error?: string;
-  /** Present when the Story was skipped because its Story Estimate could not be resolved. */
+  /** Present when the Parent Work Item was skipped because its Parent Estimate could not be resolved. */
   skipReason?: string;
   /**
-   * Present when the Story was resumed: the planned Tasks a child Task already stands for (the rest
+   * Present when the Parent Work Item was resumed: the planned Tasks a child Task already stands for (the rest
    * are `tasksCalculated`), the child Tasks no planned Task matched, and whether nothing was missing.
    */
   resume?: {
@@ -210,16 +216,16 @@ export interface StoryAtomizationResult {
     notInPlan: Array<{ title: string; workItemId: string; url?: string }>;
     complete: boolean;
   };
-  /** True when the run was cancelled or timed out before all of this Story's Tasks were created; those created are kept. */
+  /** True when the run was cancelled or timed out before all of this Parent's Tasks were created; those created are kept. */
   stoppedEarly?: boolean;
-  /** Why the Story Estimate could not be resolved, and whether Task Estimates were left blank or the Story skipped. */
+  /** Why the Parent Estimate could not be resolved, and whether Task Estimates were left blank or the Parent Work Item skipped. */
   unresolvedEstimate?: { action: "blank" | "skip"; reason: string };
   /** Unit of the Task Estimates when they go to the platform's default fields (e.g. "hours"); absent when the unit is unknown. */
   estimateUnit?: string;
-  /** The raw Story Estimate as read through the effective source (e.g. "L" from an overridden size field); absent when the Story has none. */
-  storyEstimate?: StoryEstimate;
+  /** The raw Parent Estimate as read through the effective source (e.g. "L" from an overridden size field); absent when the Parent Work Item has none. */
+  parentEstimate?: ParentEstimate;
   estimationSummary?: {
-    storyEstimation: number;
+    parentEstimation: number;
     totalTaskEstimation: number;
     difference: number;
     percentageUsed: number;
@@ -230,17 +236,20 @@ export interface StoryAtomizationResult {
  * Overall atomization report
  */
 export interface AtomizationReport {
+  /** {@link REPORT_SCHEMA_VERSION} */
+  schemaVersion: number;
+
   /** Template used */
   templateName: string;
 
-  /** Number of stories processed */
-  storiesProcessed: number;
+  /** Number of parents processed */
+  parentsProcessed: number;
 
-  /** Number of stories successfully atomized */
-  storiesSuccess: number;
+  /** Number of Parent Work Items successfully atomized */
+  parentsSuccess: number;
 
-  /** Number of stories that failed */
-  storiesFailed: number;
+  /** Number of Parent Work Items that failed */
+  parentsFailed: number;
 
   /** Total tasks calculated */
   tasksCalculated: number;
@@ -251,30 +260,30 @@ export interface AtomizationReport {
   /** Total tasks skipped (conditional tasks not met) */
   tasksSkipped: number;
 
-  /** Results for each story */
-  results: StoryAtomizationResult[];
+  /** Results for each Parent Work Item */
+  results: ParentAtomizationResult[];
 
   /** Errors encountered */
-  errors: Array<{ storyId: string; error: string }>;
+  errors: Array<{ parentId: string; error: string }>;
 
   /** Warnings */
   warnings: string[];
 
   /**
    * Present when the run stopped before finishing: cancelled through `signal`, or given up after
-   * `stallTimeoutMs` without progress. Stories it was working on are in `results` with `stoppedEarly`.
+   * `stallTimeoutMs` without progress. Parent Work Items it was working on are in `results` with `stoppedEarly`.
    */
   stopped?: {
     reason: "cancelled" | "timedOut";
     message: string;
-    /** Stories the query matched that the run never started. */
-    storiesNotStarted: string[];
+    /** Parent Work Items the query matched that the run never started. */
+    parentsNotStarted: string[];
   };
 
-  /** Stories excludeIfHasTasks skipped that look partly created: some planned Tasks exist, some are missing. */
-  partlyCreated: Array<{ storyId: string; title: string; tasksExisting: number; tasksPlanned: number }>;
+  /** Parent Work Items excludeIfHasTasks skipped that look partly created: some planned Tasks exist, some are missing. */
+  partlyCreated: Array<{ parentId: string; title: string; tasksExisting: number; tasksPlanned: number }>;
   /**
-   * Resume only: one note per Story whose Tasks record a different Template than the one named
+   * Resume only: one note per Parent whose Tasks record a different Template than the one named
    * (also in `warnings`). Absent when there are none.
    */
   templateWarnings?: string[];
@@ -291,19 +300,19 @@ export interface AtomizationReport {
 
 /**
  * Atomizer
- * Main orchestrator that generates tasks from user stories based on templates
+ * Main orchestrator that generates tasks from Work Items based on templates
  */
 export class Atomizer {
   private readonly filterEngine = new FilterEngine();
   private readonly dependencyResolver = new DependencyResolver();
-  private readonly storyProcessor: StoryProcessor;
+  private readonly parentProcessor: ParentProcessor;
 
   constructor(private readonly platform: GenerationPlatform) {
-    this.storyProcessor = new StoryProcessor(platform);
+    this.parentProcessor = new ParentProcessor(platform);
   }
 
   /**
-   * Atomize user stories into tasks
+   * Atomize Work Items into tasks
    */
   async atomize(
     template: TaskTemplate,
@@ -341,7 +350,7 @@ export class Atomizer {
     try {
       return await Promise.race([run, stalled]);
     } catch (error) {
-      // Stuck before any Story was found: there is nothing to report.
+      // Stuck before any Parent Work Item was found: there is nothing to report.
       if (!(error instanceof GenerationTimeoutError) || !state.queried) throw error;
       return this.buildReport(template, options, state, { reason: "timedOut", message: error.message });
     } finally {
@@ -364,74 +373,74 @@ export class Atomizer {
     logger.info(`Dry run: ${options.dryRun ? "Yes" : "No"}`);
 
     const connectUserEmail = await this.platform.getConnectUserEmail();
-    const platformFilter = this.storyQuery(template, options, connectUserEmail);
+    const platformFilter = this.parentQuery(template, options, connectUserEmail);
 
     const onProgress = options.onProgress;
 
-    // Query user stories
-    logger.info("Querying user stories...");
+    // Query Work Items
+    logger.info("Querying Work Items...");
     onProgress?.({ type: "query_start" });
     const excluded: WorkItem[] = [];
     const missing: number[] = [];
     const query = () =>
       this.platform.queryWorkItems(platformFilter, {
-        onExcluded: (story) => excluded.push(story),
+        onExcluded: (parent) => excluded.push(parent),
         onMissing: (ids) => missing.push(...ids),
       });
-    const stories = await timePhase(options.timings, "storyQuery", query);
-    state.stories = stories;
+    const parents = await timePhase(options.timings, "parentQuery", query);
+    state.parents = parents;
     state.queried = true;
-    logger.info(`Found ${stories.length} stories`);
-    onProgress?.({ type: "query_complete", totalStories: stories.length });
+    logger.info(`Found ${parents.length} Parent Work Items`);
+    onProgress?.({ type: "query_complete", totalParents: parents.length });
 
-    if (stories.length === 0) {
-      logger.warn("No stories found matching filter criteria");
+    if (parents.length === 0) {
+      logger.warn("No Parent Work Items found matching filter criteria");
     }
 
     const warnings = state.warnings;
-    for (const id of missing) warnings.push(`${id}: Story not found, or not visible to this account; skipped`);
+    for (const id of missing) warnings.push(`${id}: Parent Work Item not found, or not visible to this account; skipped`);
     if (options.resume) {
-      state.templateWarnings = differingTemplateWarnings(stories, options.templateSource ?? { kind: "file" }, template.name);
+      state.templateWarnings = differingTemplateWarnings(parents, options.templateSource ?? { kind: "file" }, template.name);
       warnings.push(...state.templateWarnings);
     }
 
-    // Resolve task dependencies once (same for all stories)
+    // Resolve task dependencies once (same for all Parent Work Items)
     const orderedTasks = this.dependencyResolver.resolveDependencies(
       applyTaskDefaults(template).tasks,
     );
     logger.debug(`Resolved ${orderedTasks.length} tasks in dependency order`);
 
-    state.partlyCreated = excluded.flatMap((story) => {
-      const partly = this.storyProcessor.partlyCreated(story, orderedTasks, template, connectUserEmail, options.forceNormalize);
+    state.partlyCreated = excluded.flatMap((parent) => {
+      const partly = this.parentProcessor.partlyCreated(parent, orderedTasks, template, connectUserEmail, options.forceNormalize);
       if (!partly) return [];
       warnings.push(
-        `${story.id} skipped (excludeIfHasTasks): ${partly.tasksExisting} of ${partly.tasksPlanned} planned Tasks exist; resume it to create the rest`,
+        `${parent.id} skipped (excludeIfHasTasks): ${partly.tasksExisting} of ${partly.tasksPlanned} planned Tasks exist; resume it to create the rest`,
       );
-      return [{ storyId: story.id, title: story.title, ...partly }];
+      return [{ parentId: parent.id, title: parent.title, ...partly }];
     });
 
-    const storyConcurrency = options.storyConcurrency ?? DEFAULT_STORY_CONCURRENCY;
+    const parentConcurrency = options.parentConcurrency ?? DEFAULT_PARENT_CONCURRENCY;
     logger.info(
-      `Processing ${stories.length} stories (concurrency: ${storyConcurrency})`,
+      `Processing ${parents.length} Parent Work Items (concurrency: ${parentConcurrency})`,
     );
     options.timings?.setRun({
       template: template.name,
       dryRun: options.dryRun === true,
-      storyConcurrency,
+      parentConcurrency,
       taskConcurrency: this.platform.taskConcurrency ?? 5,
       dependencyConcurrency: options.dependencyConcurrency ?? 5,
       taskCreation: this.platform.createsTasksInBatch ? "batch" : "single",
-      stories: stories.length,
+      parents: parents.length,
     });
 
     const process = () =>
-      this.processStories(
-        stories,
+      this.processParents(
+        parents,
         { orderedTasks, template, connectUserEmail, options, warnings, ...provenanceOf(template, options, state.runId) },
-        storyConcurrency,
+        parentConcurrency,
         state,
       );
-    await timePhase(options.timings, "processStories", process);
+    await timePhase(options.timings, "processParents", process);
 
     const report = this.buildReport(
       template,
@@ -444,7 +453,7 @@ export class Atomizer {
   }
 
   /**
-   * The report for what `state` holds. A Story still in flight (the run stopped while it was
+   * The report for what `state` holds. A Parent Work Item still in flight (the run stopped while it was
    * creating Tasks) is reported as stopped early with the Tasks it got so far.
    */
   private buildReport(
@@ -453,23 +462,24 @@ export class Atomizer {
     state: RunState,
     stopped?: { reason: "cancelled" | "timedOut"; message: string },
   ): AtomizationReport {
-    const results = state.stories.flatMap((story, index): StoryAtomizationResult[] => {
+    const results = state.parents.flatMap((parent, index): ParentAtomizationResult[] => {
       const finished = state.results[index];
       if (finished) return [finished];
       const inFlight = state.inFlight.get(index);
       if (!inFlight) return [];
       return [
-        { story, tasksCalculated: inFlight.planned ?? [], tasksCreated: [...inFlight.created], success: true, stoppedEarly: true },
+        { parent, tasksCalculated: inFlight.planned ?? [], tasksCreated: [...inFlight.created], success: true, stoppedEarly: true },
       ];
     });
-    const sum = (count: (r: StoryAtomizationResult) => number) => results.reduce((total, r) => total + count(r), 0);
-    const storiesNotStarted = state.stories.filter((_, index) => !state.started.has(index)).map((story) => story.id);
+    const sum = (count: (r: ParentAtomizationResult) => number) => results.reduce((total, r) => total + count(r), 0);
+    const parentsNotStarted = state.parents.filter((_, index) => !state.started.has(index)).map((parent) => parent.id);
 
     return {
+      schemaVersion: REPORT_SCHEMA_VERSION,
       templateName: template.name,
-      storiesProcessed: state.stories.length,
-      storiesSuccess: results.filter((r) => r.success).length,
-      storiesFailed: results.filter((r) => !r.success).length,
+      parentsProcessed: state.parents.length,
+      parentsSuccess: results.filter((r) => r.success).length,
+      parentsFailed: results.filter((r) => !r.success).length,
       tasksCalculated: sum((r) => r.tasksCalculated.length),
       tasksCreated: sum((r) => r.tasksCreated.length),
       tasksSkipped: sum((r) => r.tasksSkipped?.length || 0),
@@ -478,7 +488,7 @@ export class Atomizer {
       warnings: [...state.warnings],
       partlyCreated: state.partlyCreated,
       ...(state.templateWarnings.length > 0 ? { templateWarnings: [...state.templateWarnings] } : {}),
-      ...(stopped ? { stopped: { ...stopped, storiesNotStarted } } : {}),
+      ...(stopped ? { stopped: { ...stopped, parentsNotStarted } } : {}),
       executionTime: Date.now() - state.startTime,
       dryRun: options.dryRun || false,
       ...(state.runId ? { runId: state.runId } : {}),
@@ -490,9 +500,9 @@ export class Atomizer {
     logger.info("ATOMIZATION COMPLETE");
     logger.info("=".repeat(60));
     logger.info(`Template:          ${report.templateName}`);
-    logger.info(`Stories processed: ${report.storiesProcessed}`);
-    logger.info(`Stories success:   ${report.storiesSuccess}`);
-    logger.info(`Stories failed:    ${report.storiesFailed}`);
+    logger.info(`Parents processed: ${report.parentsProcessed}`);
+    logger.info(`Parents success:   ${report.parentsSuccess}`);
+    logger.info(`Parents failed:    ${report.parentsFailed}`);
     logger.info(`Tasks calculated:  ${report.tasksCalculated}`);
     logger.info(`Tasks created:     ${report.tasksCreated}`);
     logger.info(`Tasks skipped:     ${report.tasksSkipped}`);
@@ -502,7 +512,7 @@ export class Atomizer {
 
     if (report.errors.length > 0) {
       logger.error(`\n${report.errors.length} error(s) encountered:`);
-      for (const err of report.errors) logger.error(`  • ${err.storyId}: ${err.error}`);
+      for (const err of report.errors) logger.error(`  • ${err.parentId}: ${err.error}`);
     }
 
     if (report.warnings.length > 0) {
@@ -512,20 +522,20 @@ export class Atomizer {
   }
 
   /**
-   * Processes Stories through a concurrency pool: the next Story starts as soon as a slot frees
-   * up. Stops starting Stories on the first failure (unless continueOnError) or once the signal is
-   * aborted; Stories already started still finish.
+   * Processes Parent Work Items through a concurrency pool: the next Parent Work Item starts as soon as a slot frees
+   * up. Stops starting Parent Work Items on the first failure (unless continueOnError) or once the signal is
+   * aborted; Parent Work Items already started still finish.
    */
-  private async processStories(
-    stories: WorkItem[],
-    run: StoryRun,
+  private async processParents(
+    parents: WorkItem[],
+    run: ParentRun,
     concurrency: number,
     state: RunState,
   ): Promise<void> {
     const results = state.results;
     const errors = state.errors;
     let stopProcessing = false;
-    let completedStories = 0;
+    let completedParents = 0;
     let totalTasksCreated = 0;
     const onProgress = run.options.onProgress;
     const signal = run.options.signal;
@@ -534,14 +544,14 @@ export class Atomizer {
     const readyAt = timings?.now();
 
     await runWithConcurrency(
-      stories,
+      parents,
       concurrency,
-      async (story, storyIndex) => {
-        state.started.add(storyIndex);
-        const timer = timings?.startStory(story.id, readyAt as number);
-        const inFlight: InFlightStory = { created: [] };
-        state.inFlight.set(storyIndex, inFlight);
-        onProgress?.({ type: "story_start", storyIndex, totalStories: stories.length, story });
+      async (parent, parentIndex) => {
+        state.started.add(parentIndex);
+        const timer = timings?.startParent(parent.id, readyAt as number);
+        const inFlight: InFlightParent = { created: [] };
+        state.inFlight.set(parentIndex, inFlight);
+        onProgress?.({ type: "parent_start", parentIndex, totalParents: parents.length, parent });
 
         const onTaskCreated = (task: WorkItem) => {
           inFlight.created.push(task);
@@ -549,17 +559,17 @@ export class Atomizer {
           onProgress?.({
             type: "task_created",
             task,
-            story,
-            storyIndex,
-            totalStories: stories.length,
-            completedStories,
+            parent,
+            parentIndex,
+            totalParents: parents.length,
+            completedParents,
             tasksCreated: totalTasksCreated,
           });
         };
 
         try {
-          const result = await this.storyProcessor.process(
-            story,
+          const result = await this.parentProcessor.process(
+            parent,
             run.orderedTasks,
             run.template,
             run.connectUserEmail,
@@ -574,33 +584,33 @@ export class Atomizer {
             },
             run.warnings,
           );
-          results[storyIndex] = result;
-          state.inFlight.delete(storyIndex);
-          completedStories++;
+          results[parentIndex] = result;
+          state.inFlight.delete(parentIndex);
+          completedParents++;
           timer?.end(outcomeOf(result));
 
           onProgress?.({
-            type: "story_complete",
-            storyIndex,
-            totalStories: stories.length,
-            completedStories,
-            story,
+            type: "parent_complete",
+            parentIndex,
+            totalParents: parents.length,
+            completedParents,
+            parent,
             tasksCreated: totalTasksCreated,
           });
         } catch (error) {
-          const failedResult = this.buildFailedResult(story, error);
-          errors.push({ storyId: story.id, error: failedResult.error ?? "" });
-          results[storyIndex] = failedResult;
-          state.inFlight.delete(storyIndex);
+          const failedResult = this.buildFailedResult(parent, error);
+          errors.push({ parentId: parent.id, error: failedResult.error ?? "" });
+          results[parentIndex] = failedResult;
+          state.inFlight.delete(parentIndex);
           timer?.end("failed");
 
-          completedStories++;
+          completedParents++;
           onProgress?.({
-            type: "story_error",
-            storyIndex,
-            totalStories: stories.length,
-            completedStories,
-            story,
+            type: "parent_error",
+            parentIndex,
+            totalParents: parents.length,
+            completedParents,
+            parent,
             error: failedResult.error,
           });
 
@@ -615,14 +625,14 @@ export class Atomizer {
   }
 
   private buildFailedResult(
-    story: WorkItem,
+    parent: WorkItem,
     error: unknown,
-  ): StoryAtomizationResult {
+  ): ParentAtomizationResult {
     const errorMessage = getErrorMessage(error);
-    logger.error(`Error processing story ${story.id}: ${errorMessage}`);
+    logger.error(`Error processing Parent Work Item ${parent.id}: ${errorMessage}`);
 
     return {
-      story,
+      parent,
       tasksCalculated: [],
       tasksCreated: [],
       success: false,
@@ -631,15 +641,15 @@ export class Atomizer {
   }
 
   /**
-   * The Stories a run with these options would process: the given Story IDs, or the Template's
+   * The Parent Work Items a run with these options would process: the given Parent IDs, or the Template's
    * filter (validated, and capped by `limit`). The same step `atomize` starts with.
    */
-  async queryStories(
+  async queryParents(
     template: TaskTemplate,
-    options: StoryScopeOptions = {},
+    options: ParentScopeOptions = {},
   ): Promise<WorkItem[]> {
     const connectUserEmail = await this.platform.getConnectUserEmail();
-    return await this.platform.queryWorkItems(this.storyQuery(template, options, connectUserEmail));
+    return await this.platform.queryWorkItems(this.parentQuery(template, options, connectUserEmail));
   }
 
   /** The Work Item type this Template's Tasks are created as, when the Template or platform names one. */
@@ -648,22 +658,22 @@ export class Atomizer {
     return type ? { taskWorkItemTypes: [type] } : {};
   }
 
-  private storyQuery(
+  private parentQuery(
     template: TaskTemplate,
-    options: StoryScopeOptions,
+    options: ParentScopeOptions,
     connectUserEmail: string,
   ): FilterCriteria {
     const taskWorkItemTypes = this.taskWorkItemTypes(template);
-    const hasStoryIds = options.storyIds !== undefined && options.storyIds.length > 0;
+    const hasParentIds = options.parentIds !== undefined && options.parentIds.length > 0;
     if (options.resume) {
-      if (!hasStoryIds) throw new Error("Resume needs specific Story IDs (--story)");
-      logger.info(`Resuming ${options.storyIds?.length} specific work item(s) by ID`);
-      return { workItemIds: options.storyIds, includeTaskChildren: true, ...taskWorkItemTypes };
+      if (!hasParentIds) throw new Error("Resume needs specific Parent IDs (--parent)");
+      logger.info(`Resuming ${options.parentIds?.length} specific work item(s) by ID`);
+      return { workItemIds: options.parentIds, includeTaskChildren: true, ...taskWorkItemTypes };
     }
-    if (hasStoryIds) {
-      logger.info(`Fetching ${options.storyIds?.length} specific work item(s) by ID`);
+    if (hasParentIds) {
+      logger.info(`Fetching ${options.parentIds?.length} specific work item(s) by ID`);
       return {
-        workItemIds: options.storyIds,
+        workItemIds: options.parentIds,
         excludeIfHasTasks: template.filter.excludeIfHasTasks,
         ...(template.filter.excludeIfHasTasks ? taskWorkItemTypes : {}),
       };
@@ -681,8 +691,8 @@ export class Atomizer {
   }
 }
 
-/** How a processed Story ended, for its timings. */
-function outcomeOf(result: StoryAtomizationResult): StoryOutcome {
+/** How a processed Parent Work Item ended, for its timings. */
+function outcomeOf(result: ParentAtomizationResult): ParentOutcome {
   if (result.stoppedEarly) return "stopped";
   if (result.skipReason !== undefined) return "skipped";
   return result.success ? "success" : "failed";

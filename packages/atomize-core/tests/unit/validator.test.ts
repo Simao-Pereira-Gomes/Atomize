@@ -1175,7 +1175,7 @@ describe("TemplateValidator", () => {
 				version: "1.0",
 				name: "Test",
 				filter: {
-					savedQuery: { path: "My Queries/Active Stories" },
+					savedQuery: { path: "My Queries/Active Work Items" },
 					states: ["Active"],
 				},
 				tasks: [{ title: "Task", estimationPercent: 100 }],
@@ -1193,7 +1193,7 @@ describe("TemplateValidator", () => {
 				version: "1.0",
 				name: "Test",
 				filter: {
-					savedQuery: { path: "My Queries/Active Stories" },
+					savedQuery: { path: "My Queries/Active Work Items" },
 					workItemTypes: ["User Story"],
 				},
 				tasks: [{ title: "Task", estimationPercent: 100 }],
