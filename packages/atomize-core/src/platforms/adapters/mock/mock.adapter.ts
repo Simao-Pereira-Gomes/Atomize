@@ -14,12 +14,12 @@ import type {
   WikiInfo,
 } from "../../interfaces/platform.interface";
 import type { CreateTasksOptions, QueryWorkItemsOptions } from "../../interfaces/platform-capabilities";
-import type { WorkItemSearch } from "../../interfaces/work-item-search.interface";
 import type { TaskRevision, UndoPlatform } from "../../interfaces/undo-platform";
 import type {
   TaskDefinition,
   WorkItem,
 } from "../../interfaces/work-item.interface";
+import type { WorkItemSearch } from "../../interfaces/work-item-search.interface";
 import { getMockParentById, mockUserStories } from "./mock-data";
 import { MOCK_ESTIMATION_DEFAULTS } from "./mock-parent.platform";
 
