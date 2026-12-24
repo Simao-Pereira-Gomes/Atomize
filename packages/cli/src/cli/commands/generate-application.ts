@@ -33,6 +33,7 @@ export interface GenerateCommandOptions {
   output?: string;
   includeSensitiveReportData: boolean;
   quiet?: boolean;
+  json?: boolean;
   limit?: string;
   parent?: string[];
   resume?: boolean;
@@ -53,7 +54,7 @@ export interface GenerateConcurrencySettings {
 export interface GenerateCommandApplicationDeps {
   promptMissingArgs(
     templateArg: string | undefined,
-    options: { platform: string | undefined; execute: boolean; profile?: string; templateOptional?: boolean },
+    options: { platform: string | undefined; execute: boolean; profile?: string; templateOptional?: boolean; machineOutput?: boolean },
   ): Promise<{ templatePath: string | undefined; platform: string; dryRun: boolean }>;
   /** The Catalog Template a Resume's Parent Work Items record on their Tasks, or why there isn't one to use. */
   resolveRecordedTemplate(
@@ -117,6 +118,7 @@ export interface GenerateCommandApplicationDeps {
       isTTYSession: boolean;
       profileLabel?: string;
       jsonStream?: boolean;
+      quietOutput?: boolean;
       templateSource?: TemplateSource;
       timings?: RunTimings;
       /** The platform is already authenticated; the workflow must not connect again. */
@@ -164,7 +166,7 @@ export async function runGenerateCommandApplication(input: {
   const templateOptional = options.resume === true && templateArg === undefined;
   const { templatePath: namedTemplatePath, platform, dryRun } = await deps.promptMissingArgs(
     templateArg,
-    { platform: options.platform, execute: options.execute, profile: options.profile ?? config.profile, templateOptional },
+    { platform: options.platform, execute: options.execute, profile: options.profile ?? config.profile, templateOptional, machineOutput: options.json === true || options.jsonStream === true },
   );
 
   // The mock platform's Parent IDs are free-form (STORY-003); Azure DevOps IDs are whole numbers.
@@ -281,6 +283,7 @@ export async function runGenerateCommandApplication(input: {
         isTTYSession,
         profileLabel: options.profile,
         jsonStream: options.jsonStream,
+        quietOutput: isQuiet,
         templateSource: templateSourceOf(templatePath),
         timings,
         connected,
@@ -317,7 +320,9 @@ export async function runGenerateCommandApplication(input: {
     }
   }
 
+  const allSkipped = (report.partlyCreated?.length ?? 0) > 0 || report.skippedPlanDrift !== undefined;
   output.outro(
+    exitCode === ExitCode.NoMatch && allSkipped ? "Nothing to create" :
     exitCode === ExitCode.NoMatch ? "No Parent Work Items matched" :
     exitCode === ExitCode.Stopped ? "Generation stopped before finishing ✗" :
     dryRun ? "Dry run complete ✓" :

@@ -23,6 +23,7 @@ export interface GenerateWorkflowOptions {
   isTTYSession: boolean;
   profileLabel?: string;
   jsonStream?: boolean;
+  quietOutput?: boolean;
   templateSource?: TemplateSource;
   timings?: RunTimings;
   /** The caller already authenticated the platform. */
@@ -42,7 +43,7 @@ export async function runGenerateWorkflow(
     );
   }
 
-  await timePhase(timings, "fieldSchema", () => validateCustomFieldsPreFlight(template, platform));
+  await timePhase(timings, "fieldSchema", () => validateCustomFieldsPreFlight(template, platform, { quiet: options.quietOutput }));
 
   return runAtomization(template, platform, {
     dryRun: options.dryRun,
@@ -55,6 +56,7 @@ export async function runGenerateWorkflow(
     forceNormalize: options.forceNormalize,
     isTTYSession: options.isTTYSession,
     jsonStream: options.jsonStream,
+    quietOutput: options.quietOutput,
     templateSource: options.templateSource,
     timings,
   }, output);

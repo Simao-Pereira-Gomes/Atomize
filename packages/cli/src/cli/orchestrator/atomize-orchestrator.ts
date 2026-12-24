@@ -39,6 +39,8 @@ export interface AtomizeOptions {
   jsonStream?: boolean;
   templateSource?: TemplateSource;
   timings?: RunTimings;
+  /** --quiet, --json and --json-stream: draw no spinner or progress bar. */
+  quietOutput?: boolean;
 }
 
 const noopSpinner: SpinnerHandle = { message: () => {}, stop: () => {}, fail: () => {} };
@@ -150,13 +152,15 @@ export async function runAtomization(
   const atomizer = new Atomizer(platform);
   const parentProgressRef: { current: ProgressHandle | undefined } = { current: undefined };
 
-  const querySpinner = (!opts.jsonStream && opts.isTTYSession)
+  const querySpinner = (!opts.jsonStream && !opts.quietOutput && opts.isTTYSession)
     ? output.startSpinner("Querying work items...")
     : noopSpinner;
   if (!opts.jsonStream && !opts.isTTYSession) output.print("Querying work items...");
 
   const onProgress = opts.jsonStream
     ? createJsonStreamProgressHandler((line) => process.stdout.write(`${line}\n`))
+    : opts.quietOutput
+    ? undefined
     : createProgressHandler(
         opts.isTTYSession,
         querySpinner,
@@ -170,7 +174,7 @@ export async function runAtomization(
 
   // Log lines printed under a progress bar break its redraw. Every warning is in the report at the
   // end, so while the bar is drawn the log stays quiet unless the user asked for more (--verbose).
-  const drawsProgress = !opts.jsonStream && opts.isTTYSession;
+  const drawsProgress = !opts.jsonStream && !opts.quietOutput && opts.isTTYSession;
   const quiet = drawsProgress && (coreLogger.level === "warn" || coreLogger.level === "error");
   const report = await stopOnInterrupt(
     (signal) =>
@@ -193,13 +197,10 @@ export async function runAtomization(
     () => process.stderr.write("\nStopping: no new work will start. Press Ctrl+C again to quit now.\n"),
   );
 
-  if (!opts.jsonStream && report.parentsProcessed > 0) {
-    if (opts.isTTYSession && parentProgressRef.current) {
-      parentProgressRef.current.stop("Processing complete");
-    } else {
-      output.print("Processing complete");
-    }
-  }
+  // A bar that was started is always stopped, even when every Parent Work Item turned out to be skipped:
+  // Clack prints "Something went wrong" for one still running when the process exits non-zero.
+  if (parentProgressRef.current) parentProgressRef.current.stop("Processing complete");
+  else if (!opts.jsonStream && report.parentsProcessed > 0) output.print("Processing complete");
 
   return report;
 }

@@ -137,7 +137,7 @@ interface ConcurrencySettings {
 
 export async function promptMissingArgs(
   templateArg: string | undefined,
-  options: { platform: string | undefined; execute: boolean; profile?: string; templateOptional?: boolean },
+  options: { platform: string | undefined; execute: boolean; profile?: string; templateOptional?: boolean; machineOutput?: boolean },
 ): Promise<{ templatePath: string | undefined; platform: string; dryRun: boolean }> {
   const interactive = isInteractiveTerminal();
 
@@ -193,8 +193,9 @@ export async function promptMissingArgs(
     ? await (await import("@config/profile-resolver")).resolveConnectionPlatform(options.profile)
     : undefined;
 
+  // --json and --json-stream keep stdout to JSON, so they take the default rather than asking.
   const platform = options.platform ?? connectionPlatform ?? (
-    interactive
+    interactive && !options.machineOutput
       ? (assertNotCancelled(
           await select({
             message: "Select platform:",
@@ -445,7 +446,8 @@ export function printReport(
     if (report.partlyCreated.length > 0 || report.skippedPlanDrift) {
       output.printAlways(chalk.yellow("Every matching Parent Work Item already has Tasks, so excludeIfHasTasks skipped them all."));
       printPlanDrift(report, options.templateRef, output.print);
-      printFinishCommands(report, options.templateRef, output.printAlways);
+      // --quiet prints no Plan Drift, so there the partly created list is all that names them.
+      printFinishCommands(report, options.templateRef, output.printAlways, !options.quiet);
     } else if (parentIds && parentIds.length > 0) {
       output.printAlways(chalk.yellow("None of the specified Parent Work Items were found."));
     } else {
@@ -551,7 +553,7 @@ export function printReport(
   }
 
   printPlanDrift(report, options.templateRef, output.print);
-  printFinishCommands(report, options.templateRef, output.print);
+  printFinishCommands(report, options.templateRef, output.print, !options.quiet);
 
   if (report.errors.length > 0) {
     output.print(chalk.red.bold("Errors:\n"));
@@ -668,7 +670,12 @@ function finishCommand(templateRef: string | undefined, parentIds: string[]): st
  * excludeIfHasTasks skipped that look partly created, the same. Each list ends with the command
  * that finishes it.
  */
-function printFinishCommands(report: AtomizationReport, templateRef: string | undefined, print: (msg: string) => void): void {
+function printFinishCommands(
+  report: AtomizationReport,
+  templateRef: string | undefined,
+  print: (msg: string) => void,
+  driftPrinted = false,
+): void {
   if (report.stopped) {
     const stoppedEarly = report.results.filter((result) => result.stoppedEarly);
     print(chalk.yellow.bold(report.stopped.reason === "timedOut" ? "Stopped: timed out\n" : "Stopped: cancelled\n"));
@@ -688,25 +695,33 @@ function printFinishCommands(report: AtomizationReport, templateRef: string | un
     print("");
   }
 
-  if (report.partlyCreated.length > 0) {
+  // A Parent Work Item whose missing Tasks Plan Drift just listed, with the command to add them, is not listed again.
+  const inPlanDrift = new Set(
+    driftPrinted
+      ? (report.skippedPlanDrift ?? []).filter((skipped) => skipped.planDrift.missing.length > 0).map((skipped) => skipped.parentId)
+      : [],
+  );
+  const listed = report.partlyCreated.filter((parent) => !inPlanDrift.has(parent.parentId));
+  const partlyIds = report.partlyCreated.map((parent) => parent.parentId);
+  // A Resume of a Parent Work Item with no Tasks creates all of them, so a dry run's Parent Work Items and the partly
+  // created ones can be previewed, then created, as one run.
+  const previewed = report.dryRun ? report.results.filter((result) => result.success).map((result) => result.parent.id) : [];
+
+  if (listed.length > 0) {
     print(chalk.yellow.bold("Partly created (skipped by excludeIfHasTasks):\n"));
-    for (const parent of report.partlyCreated) {
+    for (const parent of listed) {
       print(
         chalk.yellow(
           `  • ${sanitizeTty(parent.parentId)}: ${sanitizeTty(parent.title)} · ${parent.tasksExisting} of ${parent.tasksPlanned} planned Tasks exist`,
         ),
       );
     }
-    const partlyIds = report.partlyCreated.map((parent) => parent.parentId);
-    print(chalk.bold(`  ${finishCommand(templateRef, partlyIds)}`));
-    // A Resume of a Parent Work Item with no Tasks creates all of them, so a dry run's Parent Work Items and the partly
-    // created ones can be previewed, then created, as one run.
-    const previewed = report.dryRun ? report.results.filter((result) => result.success).map((result) => result.parent.id) : [];
-    if (previewed.length > 0) {
-      print(chalk.bold(`  To include them in this run: ${resumeCommand(templateRef, [...previewed, ...partlyIds])}`));
-    }
-    print("");
+    print(chalk.bold(`  ${finishCommand(templateRef, listed.map((parent) => parent.parentId))}`));
   }
+  if (partlyIds.length > 0 && previewed.length > 0) {
+    print(chalk.bold(`  To include them in this run: ${resumeCommand(templateRef, [...previewed, ...partlyIds])}`));
+  }
+  if (listed.length > 0 || (partlyIds.length > 0 && previewed.length > 0)) print("");
 }
 
 function renderFilterCriteria(input: {

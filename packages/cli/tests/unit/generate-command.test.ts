@@ -772,6 +772,34 @@ describe("printReport for a run that stopped or skipped partly created Parent Wo
     expect(printed()).toContain("--parent 7 --resume --execute");
   });
 
+  test("does not list a skipped Parent Work Item as partly created when Plan Drift already lists its missing Tasks", () => {
+    const report = makeReport({
+      parentsProcessed: 0,
+      dryRun: true,
+      parentsWithDrift: 1,
+      partlyCreated: [{ parentId: "7", title: "Login", tasksExisting: 2, tasksPlanned: 3 }],
+      skippedPlanDrift: [{ parentId: "7", title: "Login", planDrift: { ...noDrift, missing: [{ title: "Test" }] } }],
+    });
+
+    printReport(report, { verbose: false, templateRef: "template:backend-api" }, true);
+
+    expect(printed()).not.toContain("Partly created");
+    expect(printed().split("--parent 7 --resume --execute")).toHaveLength(2);
+  });
+
+  test("--quiet, which prints no Plan Drift, still lists the partly created Parent Work Item", () => {
+    const report = makeReport({
+      parentsProcessed: 0,
+      dryRun: true,
+      partlyCreated: [{ parentId: "7", title: "Login", tasksExisting: 2, tasksPlanned: 3 }],
+      skippedPlanDrift: [{ parentId: "7", title: "Login", planDrift: { ...noDrift, missing: [{ title: "Test" }] } }],
+    });
+
+    printReport(report, { verbose: false, quiet: true, templateRef: "template:backend-api" }, true);
+
+    expect(printed()).toContain("Partly created");
+  });
+
   test("a Resume lists as not in plan only the children Plan Drift does not cover", () => {
     const result = {
       ...parentWith("1", { notInPlan: [{ title: "Spike", workItemId: "E9" }], coveredNotInPlan: ["E9", "E10"] }),

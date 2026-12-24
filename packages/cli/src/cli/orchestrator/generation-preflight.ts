@@ -14,6 +14,7 @@ import { createManagedSpinner } from "@/cli/utilities/prompt-utilities";
 export async function validateCustomFieldsPreFlight(
   template: TaskTemplate,
   platform: ProjectMetadataReader & Partial<EstimationDefaultsProvider>,
+  options: { quiet?: boolean } = {},
 ): Promise<void> {
   if (!platform.getFieldSchemas) return;
 
@@ -25,7 +26,7 @@ export async function validateCustomFieldsPreFlight(
     return;
   }
 
-  const spinner = createManagedSpinner();
+  const spinner = options.quiet ? { start: () => {}, stop: () => {} } : createManagedSpinner();
   spinner.start("Validating custom fields against ADO schema...");
 
   // The Template was validated when it was loaded; only its project references are new here.
